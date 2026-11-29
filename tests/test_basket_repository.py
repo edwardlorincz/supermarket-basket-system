@@ -186,6 +186,22 @@ class TestReplaceAllBaskets(unittest.TestCase):
             message = str(error)
         self.assertTrue("could not be saved" in message)
 
+    # Counting
+
+    def test_count_is_zero_for_an_empty_database(self):
+        self.assertEqual(self.repository.count_baskets(), 0)
+
+    def test_count_is_the_number_of_baskets_not_lines(self):
+        self.repository.replace_all_baskets(RECORDS)
+        self.assertEqual(self.repository.count_baskets(), 3)
+
+    def test_count_is_refused_when_the_database_is_damaged(self):
+        with closing(self.manager.connect()) as con:
+            con.execute("DROP TABLE basket_items")
+            con.execute("DROP TABLE transactions")
+        with self.assertRaises(BasketRepositoryError):
+            self.repository.count_baskets()
+
     # The real dataset, from file to database
 
     def test_real_dataset_is_stored_in_full(self):
@@ -197,6 +213,7 @@ class TestReplaceAllBaskets(unittest.TestCase):
         self.repository.replace_all_baskets(records)
 
         self.assertEqual(self.counts(), [3898, 167, 14963, 38006])
+        self.assertEqual(self.repository.count_baskets(), 14963)
         total = self.fetch("SELECT SUM(quantity) FROM basket_items")[0][0]
         self.assertEqual(total, 38765)
         self.assertEqual(total, cleaner.rows_received)

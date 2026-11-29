@@ -1,0 +1,37 @@
+# How the Supermarket Basket system looks: dark, one blue accent, the
+# Inter font. This file belongs to Streamlit; the system's own settings
+# (file locations, list sizes) are in settings.ini.
+
+[server]
+# Lets the system use the Inter font file kept in the "static" folder,
+# so it works with no internet connection.
+enableStaticServing = true
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "dark"
+primaryColor = "#2F6FED"
+backgroundColor = "#16181D"
+secondaryBackgroundColor = "#22252C"
+textColor = "#E6E8EC"
+borderColor = "#2C3038"
+# Amber for the "rows were left out" strip on the Dataset page.
+yellowColor = "#F5A524"
+font = "Inter, sans-serif"
+baseRadius = "medium"
+showSidebarBorder = false
+
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/Inter-Variable.ttf"
+weight = "100 900"
+style = "normal"
+
+[theme.sidebar]
+backgroundColor = "#101216"
+secondaryBackgroundColor = "#1D2026"

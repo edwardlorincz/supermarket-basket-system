@@ -1,0 +1,44 @@
+"""Starts the Supermarket Basket Data Management and AI-Ready Analytics
+System.
+
+Run from the Project folder with:  streamlit run main.py
+
+This file creates the objects the system is made of, hands them to the
+user interface and starts it. It holds no other logic.
+"""
+
+from basket_system.basket_repository import BasketRepository
+from basket_system.data_cleaner import DataCleaner
+from basket_system.data_loader import DataLoader
+from basket_system.database_manager import (
+    DatabaseManager,
+    DatabaseManagerError,
+)
+from basket_system.input_validator import InputValidator
+from basket_system.settings import Settings, SettingsError
+from basket_system.user_interface import UserInterface
+
+
+def main():
+    """Create the system's objects and start the user interface."""
+    try:
+        settings = Settings("settings.ini")
+        database_manager = DatabaseManager.get_instance(
+            settings.database_path
+        )
+    except (SettingsError, DatabaseManagerError) as error:
+        UserInterface.show_start_up_error(str(error))
+        return
+
+    data_loader = DataLoader(settings.dataset_path)
+    data_cleaner = DataCleaner(InputValidator(), settings.date_format)
+    basket_repository = BasketRepository(database_manager)
+
+    user_interface = UserInterface(
+        settings, data_loader, data_cleaner, basket_repository
+    )
+    user_interface.run()
+
+
+if __name__ == "__main__":
+    main()

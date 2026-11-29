@@ -4,8 +4,8 @@ The BasketRepository class is the only class that writes SQL about
 baskets. Every other class asks it, so no SQL is written anywhere else.
 
 Part 1 (this file so far): putting the cleaned records into the four
-tables. Finding, adding, updating and deleting baskets are added with
-the Records page.
+tables, and counting the baskets. Finding, adding, updating and deleting
+baskets are added with the Records page.
 """
 
 import sqlite3
@@ -112,6 +112,22 @@ class BasketRepository:
                 "The baskets could not be saved, so the database was "
                 "left as it was: " + str(error)
             )
+
+    def count_baskets(self):
+        """Return how many baskets the database holds.
+
+        Raises BasketRepositoryError if the database cannot be read.
+        """
+        try:
+            with closing(self._database_manager.connect()) as con:
+                row = con.execute(
+                    "SELECT COUNT(*) FROM transactions"
+                ).fetchone()
+        except sqlite3.Error as error:
+            raise BasketRepositoryError(
+                "The baskets could not be counted: " + str(error)
+            )
+        return row[0]
 
     def _basket_code(self, member_number, date):
         """Return the code for one member's basket on one date.

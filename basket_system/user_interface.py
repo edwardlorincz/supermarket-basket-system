@@ -1,0 +1,301 @@
+"""The screen the user sees.
+
+The UserInterface class draws the pages with Streamlit and passes on
+what the user clicks. It holds no cleaning, checking or database logic:
+it asks the other classes and shows what they return.
+
+So far it has the sidebar and the Dataset page. The other pages are
+added one at a time.
+"""
+
+import os
+
+import streamlit as st
+
+from basket_system.basket_repository import BasketRepositoryError
+from basket_system.data_loader import DataLoadError
+from basket_system.database_manager import DatabaseManagerError
+
+
+class UserInterface:
+    """Draws the pages and passes the user's actions to the system."""
+
+    SYSTEM_NAME = (
+        "Supermarket Basket Data Management and AI-Ready Analytics System"
+    )
+
+    # The sidebar: each heading and the pages under it, in order.
+    PAGE_GROUPS = [
+        ("Insights", ["Overview", "Statistics", "Item links"]),
+        ("Data", ["Records", "SQL queries", "Dataset"]),
+        ("Output", ["Export"]),
+    ]
+
+    # The page shown when the program opens.
+    FIRST_PAGE = "Dataset"
+
+    CLEANING_RULES = [
+        "Bad rows are left out and listed with their line number.",
+        "Item names are trimmed and put in small letters.",
+        "Repeated rows are counted as quantity, not thrown away.",
+        "Dates are stored year first, so they sort in order.",
+    ]
+
+    def __init__(self, settings, data_loader, data_cleaner,
+                 basket_repository):
+        """Remember the objects the pages ask."""
+        self._settings = settings
+        self._data_loader = data_loader
+        self._data_cleaner = data_cleaner
+        self._basket_repository = basket_repository
+
+    @staticmethod
+    def show_start_up_error(message):
+        """Show why the system could not start, and nothing else."""
+        st.set_page_config(page_title=UserInterface.SYSTEM_NAME)
+        st.title("The system could not start")
+        st.error(message)
+
+    def run(self):
+        """Draw the sidebar and the page the user is on."""
+        st.set_page_config(page_title=self.SYSTEM_NAME, layout="wide")
+
+        if "cleaning_report" not in st.session_state:
+            self._start_up()
+
+        pages = self._make_pages()
+        current_page = st.navigation(
+            list(pages.values()), position="hidden"
+        )
+        self._draw_sidebar(pages)
+        current_page.run()
+
+    # Starting up and loading
+
+    def _start_up(self):
+        """Work out the cleaning report when the program opens.
+
+        If the database is empty (the first time the program runs), the
+        cleaned records are stored as well. A database that already
+        holds baskets is never changed here.
+        """
+        st.session_state["cleaning_report"] = None
+        st.session_state["problem"] = None
+        try:
+            records = self._clean_dataset_file()
+            if self._basket_repository.count_baskets() == 0:
+                self._basket_repository.replace_all_baskets(records)
+        except (DataLoadError, BasketRepositoryError,
+                DatabaseManagerError) as error:
+            st.session_state["problem"] = str(error)
+
+    def _reload_dataset(self):
+        """Replace everything in the database with the dataset file."""
+        st.session_state["problem"] = None
+        try:
+            records = self._clean_dataset_file()
+            self._basket_repository.replace_all_baskets(records)
+        except (DataLoadError, BasketRepositoryError,
+                DatabaseManagerError) as error:
+            st.session_state["problem"] = str(error)
+
+    def _clean_dataset_file(self):
+        """Read and clean the dataset file and keep the cleaning report.
+
+        Returns the cleaned records. The database is not touched.
+        """
+        rows = self._data_loader.load()
+        records = self._data_cleaner.clean(rows)
+
+        # One list of every row that was not used: those the loader
+        # could not read and those the cleaner rejected, in file order.
+        lines_and_reasons = []
+        for line, reason in self._data_loader.skipped:
+            lines_and_reasons.append((line, reason))
+        for line, reasons in self._data_cleaner.rejected:
+            lines_and_reasons.append((line, "; ".join(reasons)))
+        lines_and_reasons.sort()
+
+        rows_left_out = []
+        for line, reason in lines_and_reasons:
+            rows_left_out.append({"Line": line, "Reason": reason})
+
+        names_tidied = []
+        for old_name, new_name, count in self._data_cleaner.name_changes:
+            names_tidied.append({
+                "In the file": '"' + old_name + '"',
+                "Stored as": '"' + new_name + '"',
+                "Rows": count,
+            })
+
+        st.session_state["cleaning_report"] = {
+            "rows_in_file": self._data_loader.rows_read,
+            "rows_left_out": rows_left_out,
+            "repeats_merged": self._data_cleaner.repeats_merged,
+            "records_kept": self._data_cleaner.records_produced,
+            "names_tidied": names_tidied,
+        }
+        return records
+
+    # The sidebar
+
+    def _make_pages(self):
+        """Return one Streamlit page for each page in PAGE_GROUPS."""
+        builders = {"Dataset": self._dataset_page}
+
+        pages = {}
+        for heading, titles in self.PAGE_GROUPS:
+            for title in titles:
+                if title in builders:
+                    builder = builders[title]
+                else:
+                    builder = self._page_not_built_yet
+                pages[title] = st.Page(
+                    builder,
+                    title=title,
+                    url_path=title.lower().replace(" ", "-"),
+                    default=(title == self.FIRST_PAGE),
+                )
+        return pages
+
+    def _draw_sidebar(self, pages):
+        """Draw the system's name and the grouped list of pages."""
+        with st.sidebar:
+            st.markdown("**" + self.SYSTEM_NAME + "**")
+            for heading, titles in self.PAGE_GROUPS:
+                st.caption(heading)
+                for title in titles:
+                    st.page_link(pages[title], label=title)
+
+    def _page_not_built_yet(self):
+        """Stand in for a page that is built in a later step."""
+        st.info("This page is built in a later step.")
+
+    # The Dataset page
+
+    def _dataset_page(self):
+        """Show what cleaning the dataset file found, and the Reload button."""
+        file_name = os.path.basename(self._settings.dataset_path)
+
+        title_column, button_column = st.columns(
+            [3, 1], vertical_alignment="center"
+        )
+        with title_column:
+            st.title("Dataset")
+            st.caption(file_name)
+        with button_column:
+            if st.button(
+                "Reload dataset",
+                type="primary",
+                icon=":material/refresh:",
+                width="stretch",
+            ):
+                self._ask_before_reloading()
+
+        if st.session_state["problem"] is not None:
+            st.error(st.session_state["problem"])
+
+        report = st.session_state["cleaning_report"]
+        if report is None:
+            st.info(
+                "The cleaning report cannot be shown because the dataset "
+                "file could not be read. Baskets already in the database "
+                "are not affected."
+            )
+            return
+
+        self._show_verdict(report)
+        self._show_totals(report)
+        self._show_names_tidied(report)
+        self._show_rows_left_out(report)
+
+        with st.expander("How the data is cleaned"):
+            st.write(
+                "Cleaning is automatic. It runs every time the dataset "
+                "is loaded."
+            )
+            for rule in self.CLEANING_RULES:
+                st.markdown("- " + rule)
+
+    def _show_verdict(self, report):
+        """Say in one line whether every row of the file was used."""
+        left_out = len(report["rows_left_out"])
+        if left_out == 0:
+            st.success(
+                "The dataset is clean. Every row was used.",
+                icon=":material/check_circle:",
+            )
+        elif left_out == 1:
+            st.warning(
+                "1 row was left out and needs fixing in the file. It is "
+                "listed below.",
+                icon=":material/warning:",
+            )
+        else:
+            st.warning(
+                self._number(left_out) + " rows were left out and need "
+                "fixing in the file. They are listed below.",
+                icon=":material/warning:",
+            )
+
+    def _show_totals(self, report):
+        """Show the four totals and the line that proves they add up."""
+        st.subheader("What cleaning the dataset file found")
+
+        rows_in_file = self._number(report["rows_in_file"])
+        left_out = self._number(len(report["rows_left_out"]))
+        merged = self._number(report["repeats_merged"])
+        kept = self._number(report["records_kept"])
+
+        columns = st.columns(4)
+        columns[0].metric("Rows in the file", rows_in_file, border=True)
+        columns[1].metric("Rows left out", left_out, border=True)
+        columns[2].metric("Repeats merged", merged, border=True)
+        columns[3].metric("Records kept", kept, border=True)
+
+        st.caption(
+            kept + " kept + " + merged + " merged + " + left_out
+            + " left out = " + rows_in_file + " rows"
+        )
+
+    def _show_names_tidied(self, report):
+        """List the item names that were changed, and how many rows each."""
+        st.subheader("Item names tidied")
+        if len(report["names_tidied"]) == 0:
+            st.write("No item names needed tidying.")
+        else:
+            st.dataframe(
+                report["names_tidied"], hide_index=True, width="stretch"
+            )
+
+    def _show_rows_left_out(self, report):
+        """List each row that was not used, with its line and the reason."""
+        st.subheader("Rows left out")
+        if len(report["rows_left_out"]) == 0:
+            st.write("No rows were left out.")
+        else:
+            st.dataframe(
+                report["rows_left_out"], hide_index=True, width="stretch"
+            )
+
+    def _ask_before_reloading(self):
+        """Open the pop-up that asks the user to confirm a reload."""
+        ask = st.dialog("Reload dataset")(self._reload_pop_up)
+        ask()
+
+    def _reload_pop_up(self):
+        """Warn what a reload does; reload only if Confirm is pressed."""
+        st.write(
+            "This replaces everything in the database with the dataset "
+            "file. Baskets you have added or changed will be lost."
+        )
+        confirm_column, cancel_column = st.columns(2)
+        if confirm_column.button("Confirm", type="primary", width="stretch"):
+            self._reload_dataset()
+            st.rerun()
+        if cancel_column.button("Cancel", width="stretch"):
+            st.rerun()
+
+    def _number(self, value):
+        """Return a whole number as text with commas, such as 38,765."""
+        return format(value, ",")
