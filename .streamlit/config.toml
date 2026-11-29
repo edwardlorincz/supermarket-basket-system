@@ -1,6 +1,6 @@
-# How the Supermarket Basket system looks: dark, one blue accent, the
-# Inter font. This file belongs to Streamlit; the system's own settings
-# (file locations, list sizes) are in settings.ini.
+# How the Supermarket Basket system looks: neutral charcoal, one blue
+# accent, the Inter font. This file belongs to Streamlit; the system's
+# own settings (file locations, list sizes) are in settings.ini.
 
 [server]
 # Lets the system use the Inter font file kept in the "static" folder,
@@ -16,10 +16,11 @@ toolbarMode = "minimal"
 [theme]
 base = "dark"
 primaryColor = "#2F6FED"
-backgroundColor = "#16181D"
-secondaryBackgroundColor = "#22252C"
+backgroundColor = "#141414"
+secondaryBackgroundColor = "#232323"
 textColor = "#E6E8EC"
-borderColor = "#2C3038"
+borderColor = "#2C2C2C"
+dataframeHeaderBackgroundColor = "#1C1C1C"
 # Amber for the "rows were left out" strip on the Dataset page.
 yellowColor = "#F5A524"
 font = "Inter, sans-serif"
@@ -33,5 +34,5 @@ weight = "100 900"
 style = "normal"
 
 [theme.sidebar]
-backgroundColor = "#101216"
-secondaryBackgroundColor = "#1D2026"
+backgroundColor = "#0D0D0D"
+secondaryBackgroundColor = "#1C1C1C"
