@@ -84,6 +84,11 @@ class UserInterface:
             background: #1F1F1F !important;
             border-color: transparent !important;
         }
+        .st-key-basket_panel {
+            background: #1F1F1F;
+            border-radius: 0.5rem;
+            padding: 1rem;
+        }
         </style>
     """
 
@@ -99,6 +104,9 @@ class UserInterface:
 
     # How many basket codes of each kind the reset pop-up lists.
     CODES_LISTED = 20
+
+    # How tall the Records table is, in pixels.
+    TABLE_HEIGHT = 560
 
     def __init__(self, settings, data_loader, input_validator, data_cleaner,
                  basket_repository, activity_logger):
@@ -501,6 +509,27 @@ class UserInterface:
                 st.info("No baskets pass these filters.")
             return
 
+        # The table remembers which row is selected under its key, so
+        # the layout can be chosen before the table is drawn.
+        table_key = "records_table_" + str(st.session_state["table_version"])
+        chosen_rows = []
+        if table_key in st.session_state:
+            chosen_rows = st.session_state[table_key]["selection"]["rows"]
+
+        # The table is always drawn the same way inside the first
+        # column. Streamlit then treats it as the same table when the
+        # panel appears, so it stays scrolled where the user left it.
+        if len(chosen_rows) == 1:
+            table_column, basket_column = st.columns([1.7, 1])
+            with basket_column:
+                self._show_basket(baskets[chosen_rows[0]])
+        else:
+            table_column = st.columns(1)[0]
+        with table_column:
+            self._show_table(baskets, table_key)
+
+    def _show_table(self, baskets, table_key):
+        """Show one row per basket, with a box to select one of them."""
         rows = []
         for basket in baskets:
             rows.append({
@@ -511,22 +540,19 @@ class UserInterface:
                 "Contents": self._contents(basket),
             })
 
-        chosen = st.dataframe(
+        st.dataframe(
             rows,
             hide_index=True,
             width="stretch",
+            height=self.TABLE_HEIGHT,
             on_select="rerun",
             selection_mode="single-row",
-            key="records_table_" + str(st.session_state["table_version"]),
+            key=table_key,
         )
         st.caption(
             self._count(len(baskets), "basket")
             + ". Click the box beside a basket to see its items."
         )
-
-        chosen_rows = chosen["selection"]["rows"]
-        if len(chosen_rows) == 1:
-            self._show_basket(baskets[chosen_rows[0]])
 
     def _contents(self, basket):
         """Return a basket's items on one line, such as "beef, milk x2"."""
@@ -539,14 +565,22 @@ class UserInterface:
         return ", ".join(names)
 
     def _show_basket(self, basket):
-        """Show the chosen basket with its items, Update and Delete."""
-        with st.container(border=True):
-            with st.container(horizontal=True, vertical_alignment="center"):
-                st.markdown(
-                    "**Basket " + basket["basket_code"] + "**  \n"
-                    "Member " + str(basket["member_number"]) + " on "
-                    + basket["date"]
+        """Show the selected basket with its items, Update and Delete."""
+        with st.container(key="basket_panel"):
+            st.markdown(
+                "**Basket " + basket["basket_code"] + "**  \n"
+                "Member " + str(basket["member_number"]) + " on "
+                + basket["date"]
+            )
+
+            lines = []
+            for line in basket["items"]:
+                lines.append(
+                    {"Item": line["item"], "Quantity": line["quantity"]}
                 )
+            st.dataframe(lines, hide_index=True, width="stretch")
+
+            with st.container(horizontal=True):
                 if st.button(
                     "Update", icon=":material/edit:", width="content"
                 ):
@@ -556,13 +590,6 @@ class UserInterface:
                 ):
                     ask = st.dialog("Delete basket")(self._delete_pop_up)
                     ask(basket)
-
-            lines = []
-            for line in basket["items"]:
-                lines.append(
-                    {"Item": line["item"], "Quantity": line["quantity"]}
-                )
-            st.dataframe(lines, hide_index=True, width="content")
 
     def _delete_pop_up(self, basket):
         """Ask before deleting a basket; delete only if Confirm is pressed."""
