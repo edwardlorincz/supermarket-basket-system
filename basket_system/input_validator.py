@@ -13,7 +13,8 @@ from datetime import datetime
 
 
 class InputValidator:
-    """Holds the rules for a valid member number, date and item name."""
+    """Holds the rules for valid values: member number, date, item name,
+    and the order of a date range and of a basket size range."""
 
     # A member number has four digits, as every one in the dataset has.
     MEMBER_NUMBER_MIN = 1000
@@ -82,6 +83,43 @@ class InputValidator:
 
         if the_date > today:
             return "Date cannot be in the future: " + text
+        return None
+
+    def check_date_order(self, date_from, date_to):
+        """Check that a date range does not end before it starts.
+
+        Both dates are text written YYYY-MM-DD, or None when that end of
+        the range is not set. Written year first, an earlier date is
+        also the smaller text, so the two can be compared directly.
+        Returns None if the order is valid, or the reason it is not.
+        """
+        if date_from is None or date_to is None:
+            return None
+        if date_from > date_to:
+            return (
+                "The from date (" + date_from + ") cannot be after the "
+                "to date (" + date_to + ")"
+            )
+        return None
+
+    def check_basket_sizes(self, smallest, largest):
+        """Check a range of basket sizes.
+
+        smallest and largest are whole numbers, or None when that end of
+        the range is not set. Each must be at least 1, and the smallest
+        cannot be above the largest.
+        Returns None if the range is valid, or the reason it is not.
+        """
+        for size in [smallest, largest]:
+            if size is not None and size < 1:
+                return "A basket size must be 1 or more, not " + str(size)
+        if smallest is None or largest is None:
+            return None
+        if smallest > largest:
+            return (
+                "The smallest basket size (" + str(smallest) + ") cannot "
+                "be above the largest (" + str(largest) + ")"
+            )
         return None
 
     def check_item_name(self, name):

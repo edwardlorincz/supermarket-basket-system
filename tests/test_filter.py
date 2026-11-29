@@ -1,0 +1,173 @@
+"""Tests for the Filter class.
+
+Run from the Project folder with:  python -m unittest
+
+These tests check the SQL text and values a Filter produces. That the
+SQL picks the right baskets is tested with the BasketRepository.
+"""
+
+import unittest
+
+from basket_system.filter import Filter
+
+
+class TestIsEmpty(unittest.TestCase):
+
+    def test_new_filter_is_empty(self):
+        self.assertTrue(Filter().is_empty())
+
+    def test_any_one_choice_makes_it_not_empty(self):
+        filters = [
+            Filter(member_number=2552),
+            Filter(item="whole milk"),
+            Filter(date_from="2015-01-01"),
+            Filter(date_to="2015-12-30"),
+            Filter(month=7),
+            Filter(year=2015),
+            Filter(smallest_basket=3),
+            Filter(largest_basket=5),
+        ]
+        for one_filter in filters:
+            self.assertFalse(one_filter.is_empty(), one_filter.describe())
+
+
+class TestWhereClause(unittest.TestCase):
+
+    def test_nothing_set_gives_no_sql(self):
+        self.assertEqual(Filter().where_clause(), ("", []))
+
+    def test_member_number(self):
+        sql, values = Filter(member_number=2552).where_clause()
+        self.assertEqual(sql, "WHERE transactions.member_number = ?")
+        self.assertEqual(values, [2552])
+
+    def test_date_range_includes_both_ends(self):
+        one_filter = Filter(date_from="2015-01-01", date_to="2015-03-31")
+        sql, values = one_filter.where_clause()
+        self.assertEqual(
+            sql, "WHERE transactions.date >= ? AND transactions.date <= ?"
+        )
+        self.assertEqual(values, ["2015-01-01", "2015-03-31"])
+
+    def test_only_one_end_of_the_date_range(self):
+        sql, values = Filter(date_to="2015-03-31").where_clause()
+        self.assertEqual(sql, "WHERE transactions.date <= ?")
+        self.assertEqual(values, ["2015-03-31"])
+
+    def test_year_matches_the_start_of_the_date(self):
+        sql, values = Filter(year=2015).where_clause()
+        self.assertEqual(sql, "WHERE transactions.date LIKE ?")
+        self.assertEqual(values, ["2015-%"])
+
+    # Boundary values for month: 1 | 9 | 10 | 12
+
+    def test_month_is_written_with_two_digits(self):
+        self.assertEqual(Filter(month=1).where_clause()[1], ["%-01-%"])
+        self.assertEqual(Filter(month=9).where_clause()[1], ["%-09-%"])
+        self.assertEqual(Filter(month=10).where_clause()[1], ["%-10-%"])
+        self.assertEqual(Filter(month=12).where_clause()[1], ["%-12-%"])
+
+    def test_several_choices_are_joined_with_and(self):
+        one_filter = Filter(member_number=2552, month=7, year=2015)
+        sql, values = one_filter.where_clause()
+        self.assertEqual(
+            sql,
+            "WHERE transactions.member_number = ? "
+            "AND transactions.date LIKE ? AND transactions.date LIKE ?",
+        )
+        self.assertEqual(values, [2552, "2015-%", "%-07-%"])
+
+    def test_item_and_size_are_not_in_the_where_clause(self):
+        one_filter = Filter(item="whole milk", smallest_basket=3)
+        self.assertEqual(one_filter.where_clause(), ("", []))
+
+    def test_typed_text_is_passed_as_a_value_never_as_sql(self):
+        attack = "2015-01-01'; DROP TABLE transactions; --"
+        sql, values = Filter(date_from=attack).where_clause()
+        self.assertEqual(sql, "WHERE transactions.date >= ?")
+        self.assertEqual(values, [attack])
+
+
+class TestHavingClause(unittest.TestCase):
+
+    def test_nothing_set_gives_no_sql(self):
+        self.assertEqual(Filter().having_clause(), ("", []))
+
+    def test_item(self):
+        sql, values = Filter(item="whole milk").having_clause()
+        self.assertEqual(
+            sql,
+            "HAVING SUM(CASE WHEN items.name = ? THEN 1 ELSE 0 END) > 0",
+        )
+        self.assertEqual(values, ["whole milk"])
+
+    def test_smallest_and_largest_basket(self):
+        one_filter = Filter(smallest_basket=3, largest_basket=5)
+        sql, values = one_filter.having_clause()
+        self.assertEqual(sql, "HAVING COUNT(*) >= ? AND COUNT(*) <= ?")
+        self.assertEqual(values, [3, 5])
+
+    def test_only_the_largest_basket(self):
+        sql, values = Filter(largest_basket=2).having_clause()
+        self.assertEqual(sql, "HAVING COUNT(*) <= ?")
+        self.assertEqual(values, [2])
+
+    def test_member_and_dates_are_not_in_the_having_clause(self):
+        one_filter = Filter(member_number=2552, year=2015)
+        self.assertEqual(one_filter.having_clause(), ("", []))
+
+    def test_item_name_is_passed_as_a_value_never_as_sql(self):
+        attack = "milk' OR '1'='1"
+        sql, values = Filter(item=attack).having_clause()
+        self.assertFalse(attack in sql)
+        self.assertEqual(values, [attack])
+
+
+class TestDescribe(unittest.TestCase):
+
+    def test_nothing_set_is_empty_text(self):
+        self.assertEqual(Filter().describe(), "")
+
+    def test_each_choice_in_plain_english(self):
+        one_filter = Filter(
+            member_number=2552, item="whole milk",
+            date_from="2015-01-01", date_to="2015-03-31",
+            month=7, year=2015,
+        )
+        self.assertEqual(
+            one_filter.describe(),
+            "Member 2552 · Item: whole milk · From 2015-01-01 · "
+            "To 2015-03-31 · Month: July · Year: 2015",
+        )
+
+    def test_month_names_at_both_ends_of_the_year(self):
+        self.assertEqual(Filter(month=1).describe(), "Month: January")
+        self.assertEqual(Filter(month=12).describe(), "Month: December")
+
+    def test_basket_size_wording(self):
+        both = Filter(smallest_basket=3, largest_basket=5)
+        self.assertEqual(both.describe(), "Basket size: 3 to 5")
+        self.assertEqual(
+            Filter(smallest_basket=3).describe(), "Basket size: 3 or more"
+        )
+        self.assertEqual(
+            Filter(largest_basket=5).describe(), "Basket size: 5 or fewer"
+        )
+
+
+class TestChoicesCanBeReadBack(unittest.TestCase):
+
+    def test_every_choice_is_remembered(self):
+        one_filter = Filter(
+            member_number=2552, item="whole milk",
+            date_from="2015-01-01", date_to="2015-03-31", month=7,
+            year=2015, smallest_basket=3, largest_basket=5,
+        )
+        self.assertEqual(one_filter.member_number, 2552)
+        self.assertEqual(one_filter.item, "whole milk")
+        self.assertEqual(one_filter.date_from, "2015-01-01")
+        self.assertEqual(one_filter.date_to, "2015-03-31")
+        self.assertEqual(one_filter.month, 7)
+        self.assertEqual(one_filter.year, 2015)
+        self.assertEqual(one_filter.smallest_basket, 3)
+        self.assertEqual(one_filter.largest_basket, 5)

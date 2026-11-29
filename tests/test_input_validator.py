@@ -124,6 +124,85 @@ class TestDate(unittest.TestCase):
         self.assertTrue("21-07-2015" in reason)
 
 
+class TestDateOrder(unittest.TestCase):
+
+    def setUp(self):
+        self.validator = InputValidator()
+
+    def check(self, date_from, date_to):
+        """Return what the validator says about this date range."""
+        return self.validator.check_date_order(date_from, date_to)
+
+    def test_from_before_to_is_valid(self):
+        self.assertTrue(self.check("2015-01-01", "2015-03-31") is None)
+
+    def test_either_end_missing_is_valid(self):
+        self.assertTrue(self.check(None, "2015-03-31") is None)
+        self.assertTrue(self.check("2015-01-01", None) is None)
+        self.assertTrue(self.check(None, None) is None)
+
+    # Boundary values: the day before | the same day | the day after
+
+    def test_same_day_is_valid(self):
+        self.assertTrue(self.check("2015-07-21", "2015-07-21") is None)
+
+    def test_to_one_day_before_from_is_refused(self):
+        self.assertFalse(self.check("2015-07-21", "2015-07-20") is None)
+
+    def test_order_is_right_across_a_month_and_a_year(self):
+        self.assertTrue(self.check("2015-09-30", "2015-10-01") is None)
+        self.assertTrue(self.check("2014-12-31", "2015-01-01") is None)
+        self.assertFalse(self.check("2015-01-01", "2014-12-31") is None)
+
+    def test_reason_shows_both_dates(self):
+        reason = self.check("2015-07-21", "2015-07-20")
+        self.assertTrue("2015-07-21" in reason)
+        self.assertTrue("2015-07-20" in reason)
+
+
+class TestBasketSizes(unittest.TestCase):
+
+    def setUp(self):
+        self.validator = InputValidator()
+
+    def check(self, smallest, largest):
+        """Return what the validator says about this range of sizes."""
+        return self.validator.check_basket_sizes(smallest, largest)
+
+    def test_smallest_below_largest_is_valid(self):
+        self.assertTrue(self.check(3, 5) is None)
+
+    def test_either_end_missing_is_valid(self):
+        self.assertTrue(self.check(None, 5) is None)
+        self.assertTrue(self.check(3, None) is None)
+        self.assertTrue(self.check(None, None) is None)
+
+    # Boundary values: smallest one below | equal to | one above largest
+
+    def test_equal_sizes_are_valid(self):
+        self.assertTrue(self.check(4, 4) is None)
+
+    def test_smallest_one_above_largest_is_refused(self):
+        self.assertFalse(self.check(5, 4) is None)
+
+    # Boundary values for one size: 0 | 1
+
+    def test_size_of_zero_is_refused(self):
+        self.assertFalse(self.check(0, 5) is None)
+        self.assertFalse(self.check(None, 0) is None)
+
+    def test_size_of_one_is_valid(self):
+        self.assertTrue(self.check(1, 1) is None)
+
+    def test_negative_size_is_refused(self):
+        self.assertFalse(self.check(-2, None) is None)
+
+    def test_reason_shows_both_sizes(self):
+        reason = self.check(5, 4)
+        self.assertTrue("5" in reason)
+        self.assertTrue("4" in reason)
+
+
 class TestItemName(unittest.TestCase):
 
     def setUp(self):
