@@ -137,7 +137,7 @@ class UserInterface:
                 DatabaseManagerError) as error:
             st.session_state["problem"] = str(error)
 
-    def _reload_dataset(self):
+    def _reset_to_dataset_file(self):
         """Replace everything in the database with the dataset file."""
         st.session_state["problem"] = None
         try:
@@ -222,7 +222,7 @@ class UserInterface:
     # The Dataset page
 
     def _dataset_page(self):
-        """Show what cleaning the dataset file found, and the Reload button."""
+        """Show what cleaning the dataset file found, and the Reset button."""
         file_name = os.path.basename(self._settings.dataset_path)
 
         # The title on the left and the button on the right, in one row.
@@ -233,12 +233,12 @@ class UserInterface:
         ):
             st.title("Dataset", width="content")
             if st.button(
-                "Reload dataset",
+                "Reset to dataset file",
                 type="primary",
                 icon=":material/refresh:",
                 width="content",
             ):
-                self._ask_before_reloading()
+                self._ask_before_resetting()
         st.caption(file_name)
 
         if st.session_state["problem"] is not None:
@@ -327,20 +327,20 @@ class UserInterface:
                 report["rows_left_out"], hide_index=True, width="stretch"
             )
 
-    def _ask_before_reloading(self):
-        """Open the pop-up that asks the user to confirm a reload."""
-        ask = st.dialog("Reload dataset")(self._reload_pop_up)
+    def _ask_before_resetting(self):
+        """Open the pop-up that asks the user to confirm a reset."""
+        ask = st.dialog("Reset to dataset file")(self._reset_pop_up)
         ask()
 
-    def _reload_pop_up(self):
-        """Warn what a reload does; reload only if Confirm is pressed."""
+    def _reset_pop_up(self):
+        """Warn what a reset does; reset only if Confirm is pressed."""
         st.write(
-            "This replaces everything in the database with the dataset "
-            "file. Baskets you have added or changed will be lost."
+            "This resets the database to the dataset file. Baskets you "
+            "have added or changed will be lost."
         )
         confirm_column, cancel_column = st.columns(2)
         if confirm_column.button("Confirm", type="primary", width="stretch"):
-            self._reload_dataset()
+            self._reset_to_dataset_file()
             st.rerun()
         if cancel_column.button("Cancel", width="stretch"):
             st.rerun()
