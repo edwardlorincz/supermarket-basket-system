@@ -32,15 +32,16 @@ def main():
         return
 
     data_loader = DataLoader(settings.dataset_path)
-    data_cleaner = DataCleaner(InputValidator(), settings.date_format)
+    input_validator = InputValidator()
+    data_cleaner = DataCleaner(input_validator, settings.date_format)
     basket_repository = BasketRepository(database_manager)
     activity_logger = ActivityLogger(settings.log_path)
     # The logger hears about every basket added, updated or deleted.
     basket_repository.subscribe(activity_logger)
 
     user_interface = UserInterface(
-        settings, data_loader, data_cleaner, basket_repository,
-        activity_logger,
+        settings, data_loader, input_validator, data_cleaner,
+        basket_repository, activity_logger,
     )
     user_interface.run()
 

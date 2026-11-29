@@ -4,11 +4,12 @@ The UserInterface class draws the pages with Streamlit and passes on
 what the user clicks. It holds no cleaning, checking or database logic:
 it asks the other classes and shows what they return.
 
-So far it has the sidebar and the Dataset page. The other pages are
-added one at a time.
+So far it has the sidebar, the Dataset page and the Records page. The
+other pages are added one at a time.
 """
 
 import os
+from datetime import datetime
 
 import streamlit as st
 
@@ -19,6 +20,7 @@ from basket_system.activity_logger import (
 from basket_system.basket_repository import BasketRepositoryError
 from basket_system.data_loader import DataLoadError
 from basket_system.database_manager import DatabaseManagerError
+from basket_system.filter import Filter
 
 
 class UserInterface:
@@ -92,11 +94,18 @@ class UserInterface:
         "Dates are stored year first, so they sort in order.",
     ]
 
-    def __init__(self, settings, data_loader, data_cleaner,
+    # How dates are written inside the system, such as 2015-07-21.
+    STORED_DATE = "%Y-%m-%d"
+
+    # How many basket codes of each kind the reset pop-up lists.
+    CODES_LISTED = 20
+
+    def __init__(self, settings, data_loader, input_validator, data_cleaner,
                  basket_repository, activity_logger):
         """Remember the objects the pages ask."""
         self._settings = settings
         self._data_loader = data_loader
+        self._input_validator = input_validator
         self._data_cleaner = data_cleaner
         self._basket_repository = basket_repository
         self._activity_logger = activity_logger
@@ -115,6 +124,12 @@ class UserInterface:
 
         if "cleaning_report" not in st.session_state:
             self._start_up()
+            # What the Records page remembers between clicks.
+            st.session_state["filter"] = Filter()
+            st.session_state["notice"] = None
+            st.session_state["table_version"] = 0
+            st.session_state["filters_version"] = 0
+            st.session_state["form_version"] = 0
 
         pages = self._make_pages()
         current_page = st.navigation(
@@ -222,7 +237,10 @@ class UserInterface:
 
     def _make_pages(self):
         """Return one Streamlit page for each page in PAGE_GROUPS."""
-        builders = {"Dataset": self._dataset_page}
+        builders = {
+            "Dataset": self._dataset_page,
+            "Records": self._records_page,
+        }
 
         pages = {}
         for heading, titles in self.PAGE_GROUPS:
@@ -377,17 +395,514 @@ class UserInterface:
         ask()
 
     def _reset_pop_up(self):
-        """Warn what a reset does; reset only if Confirm is pressed."""
-        st.write(
-            "This resets the database to the dataset file. Baskets you "
-            "have added or changed will be lost."
+        """Say exactly what a reset will do; reset only on Confirm."""
+        try:
+            records = self._clean_dataset_file()
+            differences = self._basket_repository.differences_from(records)
+        except (DataLoadError, BasketRepositoryError,
+                DatabaseManagerError) as error:
+            st.error(str(error))
+            st.write("The database cannot be reset, so nothing will change.")
+            if st.button("Close", width="stretch"):
+                st.rerun()
+            return
+
+        to_remove = differences["to_remove"]
+        to_replace = differences["to_replace"]
+        to_add = differences["to_add"]
+
+        st.write("This resets the database to the dataset file.")
+        if len(to_remove) + len(to_replace) + len(to_add) == 0:
+            st.write(
+                "The database already matches the dataset file. "
+                "Resetting will change nothing."
+            )
+        self._show_codes(
+            to_remove, "in the database but not in the file",
+            "will be removed",
         )
+        self._show_codes(
+            to_replace, "different from the file",
+            "will be replaced with the file's version",
+        )
+        self._show_codes(
+            to_add, "in the file but not in the database", "will be added"
+        )
+
         confirm_column, cancel_column = st.columns(2)
         if confirm_column.button("Confirm", type="primary", width="stretch"):
             self._reset_to_dataset_file()
+            st.session_state["table_version"] += 1
             st.rerun()
         if cancel_column.button("Cancel", width="stretch"):
             st.rerun()
+
+    def _show_codes(self, codes, where, what_happens):
+        """Show one line of the reset warning and the baskets it covers.
+
+        Nothing is shown when codes is empty. Only the first few codes
+        are listed, with a count of the rest.
+        """
+        if len(codes) == 0:
+            return
+        if len(codes) == 1:
+            st.markdown(
+                "**1 basket** is " + where + ". It " + what_happens + "."
+            )
+        else:
+            st.markdown(
+                "**" + self._number(len(codes)) + " baskets** are " + where
+                + ". They " + what_happens + "."
+            )
+        listed = ", ".join(codes[:self.CODES_LISTED])
+        if len(codes) > self.CODES_LISTED:
+            more = len(codes) - self.CODES_LISTED
+            listed = listed + " and " + self._number(more) + " more"
+        st.caption(listed)
+
+    # The Records page
+
+    def _records_page(self):
+        """Show the baskets, the Filters bar and the three basket actions."""
+        with st.container(
+            horizontal=True,
+            horizontal_alignment="distribute",
+            vertical_alignment="center",
+        ):
+            st.title("Records", width="content")
+            if st.button(
+                "Add basket",
+                type="primary",
+                icon=":material/add:",
+                width="content",
+            ):
+                self._open_basket_form(None)
+
+        # Always there, so the rest of the page keeps its place whether
+        # or not there is something to say.
+        with st.container():
+            if st.session_state["notice"] is not None:
+                st.success(st.session_state["notice"])
+                st.session_state["notice"] = None
+
+        try:
+            self._filters_bar()
+            baskets = self._basket_repository.find_baskets(
+                st.session_state["filter"]
+            )
+        except (BasketRepositoryError, DatabaseManagerError) as error:
+            st.error(str(error))
+            return
+
+        if len(baskets) == 0:
+            if st.session_state["filter"].is_empty():
+                st.info("There are no baskets in the database.")
+            else:
+                st.info("No baskets pass these filters.")
+            return
+
+        rows = []
+        for basket in baskets:
+            rows.append({
+                "Basket": basket["basket_code"],
+                "Member": str(basket["member_number"]),
+                "Date": basket["date"],
+                "Items": len(basket["items"]),
+                "Contents": self._contents(basket),
+            })
+
+        chosen = st.dataframe(
+            rows,
+            hide_index=True,
+            width="stretch",
+            on_select="rerun",
+            selection_mode="single-row",
+            key="records_table_" + str(st.session_state["table_version"]),
+        )
+        st.caption(
+            self._count(len(baskets), "basket")
+            + ". Click the box beside a basket to see its items."
+        )
+
+        chosen_rows = chosen["selection"]["rows"]
+        if len(chosen_rows) == 1:
+            self._show_basket(baskets[chosen_rows[0]])
+
+    def _contents(self, basket):
+        """Return a basket's items on one line, such as "beef, milk x2"."""
+        names = []
+        for line in basket["items"]:
+            if line["quantity"] > 1:
+                names.append(line["item"] + " x" + str(line["quantity"]))
+            else:
+                names.append(line["item"])
+        return ", ".join(names)
+
+    def _show_basket(self, basket):
+        """Show the chosen basket with its items, Update and Delete."""
+        with st.container(border=True):
+            with st.container(horizontal=True, vertical_alignment="center"):
+                st.markdown(
+                    "**Basket " + basket["basket_code"] + "**  \n"
+                    "Member " + str(basket["member_number"]) + " on "
+                    + basket["date"]
+                )
+                if st.button(
+                    "Update", icon=":material/edit:", width="content"
+                ):
+                    self._open_basket_form(basket)
+                if st.button(
+                    "Delete", icon=":material/delete:", width="content"
+                ):
+                    ask = st.dialog("Delete basket")(self._delete_pop_up)
+                    ask(basket)
+
+            lines = []
+            for line in basket["items"]:
+                lines.append(
+                    {"Item": line["item"], "Quantity": line["quantity"]}
+                )
+            st.dataframe(lines, hide_index=True, width="content")
+
+    def _delete_pop_up(self, basket):
+        """Ask before deleting a basket; delete only if Confirm is pressed."""
+        st.write(
+            "This removes basket " + basket["basket_code"] + " and its "
+            + self._count(len(basket["items"]), "item")
+            + ". It cannot be undone."
+        )
+        confirm_column, cancel_column = st.columns(2)
+        if confirm_column.button("Confirm", type="primary", width="stretch"):
+            try:
+                self._basket_repository.delete_basket(basket["basket_code"])
+            except (BasketRepositoryError, DatabaseManagerError,
+                    ActivityLoggerError) as error:
+                st.error(str(error))
+                return
+            self._basket_was_changed(
+                "Basket " + basket["basket_code"] + " was deleted."
+            )
+        if cancel_column.button("Cancel", width="stretch"):
+            st.rerun()
+
+    def _basket_was_changed(self, notice):
+        """Go back to the Records page and say what was done."""
+        st.session_state["notice"] = notice
+        # A new table, so the old row is no longer selected.
+        st.session_state["table_version"] += 1
+        st.rerun()
+
+    # The Filters bar
+
+    def _filters_bar(self):
+        """Show the Filters bar, and apply the choices when asked."""
+        current = st.session_state["filter"]
+        key = "filters_" + str(st.session_state["filters_version"]) + "_"
+        any_choice = "Any"
+
+        label = "Filters"
+        if not current.is_empty():
+            label = "Filters · " + current.describe()
+
+        item_choices = [any_choice] + self._basket_repository.item_names()
+        year_choices = [any_choice]
+        for year in self._basket_repository.years():
+            year_choices.append(str(year))
+        month_choices = [any_choice] + Filter.MONTHS
+
+        # A form, so the choices are sent together when a button is
+        # pressed and not one at a time as they are typed.
+        with st.expander(label), st.form(key + "form", border=False):
+            first_row = st.columns(4)
+            member_text = first_row[0].text_input(
+                "Member number", placeholder=any_choice, key=key + "member"
+            )
+            item_choice = first_row[1].selectbox(
+                "Item", item_choices, key=key + "item"
+            )
+            month_choice = first_row[2].selectbox(
+                "Month", month_choices, key=key + "month"
+            )
+            year_choice = first_row[3].selectbox(
+                "Year", year_choices, key=key + "year"
+            )
+
+            second_row = st.columns(4)
+            date_from = second_row[0].date_input(
+                "Date from", value=None, format="YYYY-MM-DD",
+                min_value="2000-01-01", max_value="today", key=key + "from",
+            )
+            date_to = second_row[1].date_input(
+                "Date to", value=None, format="YYYY-MM-DD",
+                min_value="2000-01-01", max_value="today", key=key + "to",
+            )
+            smallest = second_row[2].number_input(
+                "Smallest basket", value=None, min_value=1, step=1,
+                placeholder=any_choice, key=key + "smallest",
+            )
+            largest = second_row[3].number_input(
+                "Largest basket", value=None, min_value=1, step=1,
+                placeholder=any_choice, key=key + "largest",
+            )
+
+            with st.container(horizontal=True, horizontal_alignment="right"):
+                clear = st.form_submit_button(
+                    "Clear filters", width="content"
+                )
+                apply = st.form_submit_button(
+                    "Apply", type="primary", width="content"
+                )
+
+            if clear:
+                st.session_state["filter"] = Filter()
+                # New keys give every field back its empty starting value.
+                st.session_state["filters_version"] += 1
+                st.session_state["table_version"] += 1
+                st.rerun()
+
+            if apply:
+                problems = []
+
+                member_number = None
+                if member_text.strip() != "":
+                    reason = self._input_validator.check_member_number(
+                        member_text
+                    )
+                    if reason is None:
+                        member_number = int(member_text.strip())
+                    else:
+                        problems.append(reason)
+
+                from_text = self._stored_date(date_from)
+                to_text = self._stored_date(date_to)
+                reason = self._input_validator.check_date_order(
+                    from_text, to_text
+                )
+                if reason is not None:
+                    problems.append(reason)
+                reason = self._input_validator.check_basket_sizes(
+                    smallest, largest
+                )
+                if reason is not None:
+                    problems.append(reason)
+
+                if len(problems) > 0:
+                    for problem in problems:
+                        st.error(problem)
+                    return
+
+                item = None
+                if item_choice != any_choice:
+                    item = item_choice
+                month = None
+                if month_choice != any_choice:
+                    month = Filter.MONTHS.index(month_choice) + 1
+                year = None
+                if year_choice != any_choice:
+                    year = int(year_choice)
+
+                st.session_state["filter"] = Filter(
+                    member_number=member_number, item=item,
+                    date_from=from_text, date_to=to_text, month=month,
+                    year=year, smallest_basket=smallest,
+                    largest_basket=largest,
+                )
+                st.session_state["table_version"] += 1
+                st.rerun()
+
+    def _stored_date(self, chosen_date):
+        """Return a date from a date picker as YYYY-MM-DD text, or None."""
+        if chosen_date is None:
+            return None
+        return chosen_date.strftime(self.STORED_DATE)
+
+    # The Add and Update form
+
+    def _open_basket_form(self, basket):
+        """Open the form: empty to add a basket, filled in to update one."""
+        version = st.session_state["form_version"] + 1
+        st.session_state["form_version"] = version
+        key = "form_" + str(version) + "_"
+
+        # Each item line has a number; the form remembers which exist.
+        if basket is None:
+            title = "Add basket"
+            code = None
+            st.session_state["form_lines"] = [0]
+        else:
+            title = "Update basket " + basket["basket_code"]
+            code = basket["basket_code"]
+            st.session_state[key + "member"] = str(basket["member_number"])
+            st.session_state[key + "date"] = datetime.strptime(
+                basket["date"], self.STORED_DATE
+            )
+            line_numbers = []
+            for number, line in enumerate(basket["items"]):
+                st.session_state[key + "item_" + str(number)] = line["item"]
+                st.session_state[key + "quantity_" + str(number)] = (
+                    line["quantity"]
+                )
+                line_numbers.append(number)
+            st.session_state["form_lines"] = line_numbers
+
+        st.session_state["form_waiting"] = None
+        ask = st.dialog(title)(self._basket_form)
+        ask(code)
+
+    def _basket_form(self, basket_code):
+        """The Add / Update form. basket_code is None when adding."""
+        key = "form_" + str(st.session_state["form_version"]) + "_"
+
+        # A basket with a new item waits here for the user to confirm.
+        waiting = st.session_state["form_waiting"]
+        if waiting is not None:
+            new_names = '", "'.join(waiting["new_names"])
+            if len(waiting["new_names"]) == 1:
+                st.warning('This adds a new item: "' + new_names + '"')
+            else:
+                st.warning('This adds new items: "' + new_names + '"')
+            confirm_column, back_column = st.columns(2)
+            if confirm_column.button(
+                "Confirm", type="primary", width="stretch"
+            ):
+                self._save_basket(basket_code, waiting)
+            if back_column.button("Go back", width="stretch"):
+                st.session_state["form_waiting"] = None
+                st.rerun(scope="fragment")
+            return
+
+        member_text = st.text_input("Member number", key=key + "member")
+        if key + "date" in st.session_state:
+            chosen_date = st.date_input(
+                "Date", format="YYYY-MM-DD", min_value="2000-01-01",
+                max_value="today", key=key + "date",
+            )
+        else:
+            chosen_date = st.date_input(
+                "Date", value=None, format="YYYY-MM-DD",
+                min_value="2000-01-01", max_value="today", key=key + "date",
+            )
+
+        st.caption("Items and quantities")
+        item_names = self._basket_repository.item_names()
+        line_numbers = st.session_state["form_lines"]
+        entered = []
+        for number in line_numbers:
+            item_key = key + "item_" + str(number)
+            quantity_key = key + "quantity_" + str(number)
+            if quantity_key not in st.session_state:
+                st.session_state[quantity_key] = 1
+
+            columns = st.columns([6, 3, 1], vertical_alignment="bottom")
+            name = columns[0].selectbox(
+                "Item", item_names, index=None,
+                placeholder="Choose or type an item",
+                accept_new_options=True, key=item_key,
+                label_visibility="collapsed",
+            )
+            quantity = columns[1].number_input(
+                "Quantity", min_value=1, step=1, key=quantity_key,
+                label_visibility="collapsed",
+            )
+            if columns[2].button(
+                "", icon=":material/close:", key=key + "remove_" + str(number),
+                disabled=(len(line_numbers) == 1), help="Remove this item",
+            ):
+                line_numbers.remove(number)
+                st.rerun(scope="fragment")
+            entered.append((name, quantity))
+
+        if st.button("Add another item", icon=":material/add:"):
+            line_numbers.append(max(line_numbers) + 1)
+            st.rerun(scope="fragment")
+
+        save_column, cancel_column = st.columns(2)
+        if save_column.button("Save", type="primary", width="stretch"):
+            self._check_and_save(
+                basket_code, member_text, chosen_date, entered, item_names
+            )
+        if cancel_column.button("Cancel", width="stretch"):
+            st.rerun()
+
+    def _check_and_save(self, basket_code, member_text, chosen_date,
+                        entered, item_names):
+        """Check what was typed in the form; save it if every value is valid.
+
+        A problem is shown in the form and nothing is saved. A basket
+        with an item the system has not seen waits for confirmation.
+        """
+        problems = []
+
+        reason = self._input_validator.check_member_number(member_text)
+        if reason is not None:
+            problems.append(reason)
+
+        if chosen_date is None:
+            problems.append("Date must not be empty")
+        else:
+            date_text = self._stored_date(chosen_date)
+            reason = self._input_validator.check_date(
+                date_text, self.STORED_DATE
+            )
+            if reason is not None:
+                problems.append(reason)
+
+        items = []
+        new_names = []
+        for name, quantity in entered:
+            if name is None:
+                name = ""
+            # The same tidying the dataset file gets.
+            name = self._data_cleaner.tidy_item_name(name)
+            reason = self._input_validator.check_item_name(name)
+            if reason is not None:
+                problems.append(reason)
+                continue
+            items.append((name, int(quantity)))
+            if name not in item_names and name not in new_names:
+                new_names.append(name)
+
+        if len(problems) > 0:
+            for problem in problems:
+                st.error(problem)
+            return
+
+        basket = {
+            "member_number": int(member_text.strip()),
+            "date": date_text,
+            "items": items,
+            "new_names": new_names,
+        }
+        if len(new_names) > 0:
+            st.session_state["form_waiting"] = basket
+            st.rerun(scope="fragment")
+        self._save_basket(basket_code, basket)
+
+    def _save_basket(self, basket_code, basket):
+        """Save the checked basket: a new one, or a change to basket_code."""
+        try:
+            if basket_code is None:
+                self._basket_repository.add_basket(
+                    basket["member_number"], basket["date"], basket["items"]
+                )
+                notice = "The basket was added."
+            else:
+                self._basket_repository.update_basket(
+                    basket_code, basket["member_number"], basket["date"],
+                    basket["items"],
+                )
+                notice = "Basket " + basket_code + " was updated."
+        except (BasketRepositoryError, DatabaseManagerError,
+                ActivityLoggerError) as error:
+            st.error(str(error))
+            return
+        self._basket_was_changed(notice)
+
+    def _count(self, count, word):
+        """Return count and word, such as "1 basket" or "8 baskets"."""
+        if count == 1:
+            return "1 " + word
+        return self._number(count) + " " + word + "s"
 
     def _number(self, value):
         """Return a whole number as text with commas, such as 38,765."""
