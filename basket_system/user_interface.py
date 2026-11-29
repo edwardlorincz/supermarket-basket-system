@@ -36,16 +36,35 @@ class UserInterface:
 
     # Streamlit leaves a tall empty strip at the top of the page and of
     # the sidebar, and its theme file has no setting for it. This moves
-    # the page title and the system's name up.
+    # the page title and the system's name up to the top, and moves the
+    # arrow that folds the sidebar away down beside the system's name.
     SPACING_STYLE = """
         <style>
         [data-testid="stMainBlockContainer"] {
-            padding-top: 2.5rem;
+            padding-top: 0.5rem !important;
+        }
+        [data-testid="stHeader"] {
+            background: transparent !important;
+        }
+        [data-testid="stHeader"], [data-testid="stToolbar"] {
+            pointer-events: none !important;
+        }
+        [data-testid="stExpandSidebarButton"] {
+            pointer-events: auto !important;
         }
         [data-testid="stSidebarHeader"] {
-            height: 2.5rem;
-            padding-top: 0.5rem;
-            padding-bottom: 0;
+            height: 0 !important;
+            padding: 0 !important;
+            position: relative;
+        }
+        [data-testid="stSidebarCollapseButton"] {
+            position: absolute;
+            top: 4.6rem;
+            right: 0.6rem;
+            z-index: 2;
+        }
+        [data-testid="stSidebarUserContent"] {
+            padding-top: 1.5rem !important;
         }
         </style>
     """
