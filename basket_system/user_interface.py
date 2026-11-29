@@ -509,12 +509,14 @@ class UserInterface:
                 st.info("No baskets pass these filters.")
             return
 
-        # The table remembers which row is selected under its key, so
-        # the layout can be chosen before the table is drawn.
+        # The table remembers which cell was clicked under its key, so
+        # the layout can be chosen before the table is drawn. A cell is
+        # given as (row, column name); its row is the selected basket.
         table_key = "records_table_" + str(st.session_state["table_version"])
         chosen_rows = []
         if table_key in st.session_state:
-            chosen_rows = st.session_state[table_key]["selection"]["rows"]
+            for cell in st.session_state[table_key]["selection"]["cells"]:
+                chosen_rows.append(cell[0])
 
         # The table is always drawn the same way inside the first
         # column. Streamlit then treats it as the same table when the
@@ -529,7 +531,7 @@ class UserInterface:
             self._show_table(baskets, table_key)
 
     def _show_table(self, baskets, table_key):
-        """Show one row per basket, with a box to select one of them."""
+        """Show one row per basket. Clicking a row selects that basket."""
         rows = []
         for basket in baskets:
             rows.append({
@@ -546,12 +548,12 @@ class UserInterface:
             width="stretch",
             height=self.TABLE_HEIGHT,
             on_select="rerun",
-            selection_mode="single-row",
+            selection_mode="single-cell",
             key=table_key,
         )
         st.caption(
             self._count(len(baskets), "basket")
-            + ". Click the box beside a basket to see its items."
+            + ". Click a basket to see its items."
         )
 
     def _contents(self, basket):
