@@ -39,7 +39,9 @@ class UserInterface:
     # the page title and the system's name up to the top, and moves the
     # arrow that folds the sidebar away, and the arrow that brings it
     # back, to the same bottom left corner, clear of any text.
-    SPACING_STYLE = """
+    # It also turns the boxes that hold a total into grey panels with no
+    # outline.
+    PAGE_STYLE = """
         <style>
         [data-testid="stMainBlockContainer"] {
             padding-top: 0.5rem !important;
@@ -72,6 +74,10 @@ class UserInterface:
         [data-testid="stSidebarUserContent"] {
             padding-top: 1.5rem !important;
         }
+        [data-testid="stMetric"] {
+            background: #1F1F1F !important;
+            border-color: transparent !important;
+        }
         </style>
     """
 
@@ -100,7 +106,7 @@ class UserInterface:
     def run(self):
         """Draw the sidebar and the page the user is on."""
         st.set_page_config(page_title=self.SYSTEM_NAME, layout="wide")
-        st.html(self.SPACING_STYLE)
+        st.html(self.PAGE_STYLE)
 
         if "cleaning_report" not in st.session_state:
             self._start_up()
