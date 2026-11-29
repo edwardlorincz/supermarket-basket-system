@@ -34,6 +34,22 @@ class UserInterface:
     # The page shown when the program opens.
     FIRST_PAGE = "Dataset"
 
+    # Streamlit leaves a tall empty strip at the top of the page and of
+    # the sidebar, and its theme file has no setting for it. This moves
+    # the page title and the system's name up.
+    SPACING_STYLE = """
+        <style>
+        [data-testid="stMainBlockContainer"] {
+            padding-top: 2.5rem;
+        }
+        [data-testid="stSidebarHeader"] {
+            height: 2.5rem;
+            padding-top: 0.5rem;
+            padding-bottom: 0;
+        }
+        </style>
+    """
+
     CLEANING_RULES = [
         "Bad rows are left out and listed with their line number.",
         "Item names are trimmed and put in small letters.",
@@ -59,6 +75,7 @@ class UserInterface:
     def run(self):
         """Draw the sidebar and the page the user is on."""
         st.set_page_config(page_title=self.SYSTEM_NAME, layout="wide")
+        st.html(self.SPACING_STYLE)
 
         if "cleaning_report" not in st.session_state:
             self._start_up()
