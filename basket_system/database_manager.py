@@ -1,0 +1,182 @@
+"""Looking after the database file.
+
+The DatabaseManager class is the one place that knows where the SQLite
+database is. It creates the four tables and hands out connections to
+them. It is a Singleton: the program only ever has one manager.
+
+It does not keep a connection open. Each piece of work asks for a
+connection, uses it and closes it:
+
+    with closing(manager.connect()) as con:
+        with con:
+            con.execute(...)
+"""
+
+import os
+import sqlite3
+from contextlib import closing
+
+
+class DatabaseManagerError(Exception):
+    """Raised when the database cannot be set up or opened."""
+
+
+class DatabaseManager:
+    """Knows where the database is, creates its tables and opens connections.
+
+    Do not create one directly. Ask for it with
+    DatabaseManager.get_instance(), which always gives the same manager.
+    """
+
+    # The one manager, once it has been created.
+    _instance = None
+
+    # One customer.
+    CREATE_MEMBERS = """
+        CREATE TABLE IF NOT EXISTS "members" (
+            "member_number" INTEGER NOT NULL,
+            PRIMARY KEY("member_number")
+        )
+    """
+
+    # One product. Its name is stored once, here.
+    CREATE_ITEMS = """
+        CREATE TABLE IF NOT EXISTS "items" (
+            "id"   INTEGER NOT NULL,
+            "name" TEXT NOT NULL UNIQUE CHECK("name" <> ''),
+            PRIMARY KEY("id" AUTOINCREMENT)
+        )
+    """
+
+    # One basket: one member on one date.
+    CREATE_TRANSACTIONS = """
+        CREATE TABLE IF NOT EXISTS "transactions" (
+            "id"            INTEGER NOT NULL,
+            "basket_code"   TEXT NOT NULL UNIQUE,
+            "member_number" INTEGER NOT NULL,
+            "date"          TEXT NOT NULL,
+            PRIMARY KEY("id" AUTOINCREMENT),
+            UNIQUE("member_number", "date"),
+            FOREIGN KEY("member_number") REFERENCES "members"("member_number")
+        )
+    """
+
+    # One product in one basket, and how many of it.
+    CREATE_BASKET_ITEMS = """
+        CREATE TABLE IF NOT EXISTS "basket_items" (
+            "transaction_id" INTEGER NOT NULL,
+            "item_id"        INTEGER NOT NULL,
+            "quantity"       INTEGER NOT NULL CHECK("quantity" > 0),
+            PRIMARY KEY("transaction_id", "item_id"),
+            FOREIGN KEY("transaction_id") REFERENCES "transactions"("id"),
+            FOREIGN KEY("item_id") REFERENCES "items"("id")
+        )
+    """
+
+    # Indexes make looking baskets up by date or item quicker. Looking up
+    # by member already has one: SQLite makes it for the UNIQUE rule on
+    # member number and date.
+    CREATE_INDEXES = [
+        """
+        CREATE INDEX IF NOT EXISTS "idx_transactions_date"
+        ON "transactions"("date")
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS "idx_basket_items_item_id"
+        ON "basket_items"("item_id")
+        """,
+    ]
+
+    @staticmethod
+    def get_instance(database_path=None):
+        """Return the one DatabaseManager, creating it on the first call.
+
+        database_path is where the database file is (or will be made).
+        It must be given on the first call. Later calls can leave it
+        out; giving a different path is an error, because the program
+        has one database.
+        """
+        if DatabaseManager._instance is None:
+            if database_path is None:
+                raise DatabaseManagerError(
+                    "The database location must be given the first time "
+                    "the database manager is asked for"
+                )
+            DatabaseManager._instance = DatabaseManager(database_path)
+        elif database_path is not None:
+            current_path = DatabaseManager._instance.database_path
+            if os.path.abspath(database_path) != current_path:
+                raise DatabaseManagerError(
+                    "The database manager already uses " + current_path
+                    + " and cannot be changed to " + database_path
+                )
+        return DatabaseManager._instance
+
+    def __init__(self, database_path):
+        """Remember where the database is and make sure its tables exist.
+
+        Called by get_instance() only.
+        """
+        self._database_path = os.path.abspath(database_path)
+        self._make_folder()
+        self.create_tables()
+
+    def _make_folder(self):
+        """Create the folder the database file lives in, if it is missing."""
+        folder = os.path.dirname(self._database_path)
+        try:
+            os.makedirs(folder, exist_ok=True)
+        except OSError:
+            raise DatabaseManagerError(
+                "The folder for the database could not be created: " + folder
+            )
+
+    def connect(self):
+        """Open and return a new connection to the database.
+
+        Foreign keys are switched on, so the database refuses a link to
+        a member, basket or item that does not exist. SQLite leaves this
+        check off unless each connection asks for it.
+
+        The caller closes the connection, normally with closing():
+
+            with closing(manager.connect()) as con:
+        """
+        try:
+            con = sqlite3.connect(self._database_path)
+            con.execute("PRAGMA foreign_keys = ON")
+        except sqlite3.Error:
+            raise DatabaseManagerError(
+                "The database could not be opened: " + self._database_path
+            )
+        return con
+
+    def create_tables(self):
+        """Create the four tables and two indexes if they do not exist.
+
+        Doing this again changes nothing and loses no data. If it is
+        ever stopped part of the way through, running it again creates
+        whatever is still missing.
+        """
+        statements = [
+            self.CREATE_MEMBERS,
+            self.CREATE_ITEMS,
+            self.CREATE_TRANSACTIONS,
+            self.CREATE_BASKET_ITEMS,
+        ] + self.CREATE_INDEXES
+
+        try:
+            with closing(self.connect()) as con:
+                # SQLite saves each CREATE statement as soon as it runs.
+                for statement in statements:
+                    con.execute(statement)
+        except sqlite3.Error:
+            raise DatabaseManagerError(
+                "The database tables could not be created in "
+                + self._database_path
+            )
+
+    @property
+    def database_path(self):
+        """The full path of the database file."""
+        return self._database_path
