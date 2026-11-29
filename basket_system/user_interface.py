@@ -37,7 +37,8 @@ class UserInterface:
     # Streamlit leaves a tall empty strip at the top of the page and of
     # the sidebar, and its theme file has no setting for it. This moves
     # the page title and the system's name up to the top, and moves the
-    # arrow that folds the sidebar away down beside the system's name.
+    # arrow that folds the sidebar away to the bottom corner of the
+    # sidebar, where it cannot sit on top of any text.
     SPACING_STYLE = """
         <style>
         [data-testid="stMainBlockContainer"] {
@@ -52,15 +53,17 @@ class UserInterface:
         [data-testid="stExpandSidebarButton"] {
             pointer-events: auto !important;
         }
+        [data-testid="stSidebarContent"] {
+            position: relative;
+        }
         [data-testid="stSidebarHeader"] {
             height: 0 !important;
             padding: 0 !important;
-            position: relative;
         }
         [data-testid="stSidebarCollapseButton"] {
             position: absolute;
-            top: 4.6rem;
-            right: 0.6rem;
+            bottom: 0.75rem;
+            right: 0.75rem;
             z-index: 2;
         }
         [data-testid="stSidebarUserContent"] {
@@ -213,20 +216,21 @@ class UserInterface:
         """Show what cleaning the dataset file found, and the Reload button."""
         file_name = os.path.basename(self._settings.dataset_path)
 
-        title_column, button_column = st.columns(
-            [3, 1], vertical_alignment="center"
-        )
-        with title_column:
-            st.title("Dataset")
-            st.caption(file_name)
-        with button_column:
+        # The title on the left and the button on the right, in one row.
+        with st.container(
+            horizontal=True,
+            horizontal_alignment="distribute",
+            vertical_alignment="center",
+        ):
+            st.title("Dataset", width="content")
             if st.button(
                 "Reload dataset",
                 type="primary",
                 icon=":material/refresh:",
-                width="stretch",
+                width="content",
             ):
                 self._ask_before_reloading()
+        st.caption(file_name)
 
         if st.session_state["problem"] is not None:
             st.error(st.session_state["problem"])
