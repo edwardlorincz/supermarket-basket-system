@@ -12,13 +12,19 @@ A line looks like this:
 import os
 from datetime import datetime
 
+from basket_system.observer import Observer
+
 
 class ActivityLoggerError(Exception):
     """Raised when the log file cannot be written or read."""
 
 
-class ActivityLogger:
-    """Writes the activity log and answers questions about it."""
+class ActivityLogger(Observer):
+    """Writes the activity log and answers questions about it.
+
+    It is an Observer, so it can subscribe to the BasketRepository and
+    be told about each basket that is added, updated or deleted.
+    """
 
     # The three parts of a line are separated by this.
     SEPARATOR = " | "

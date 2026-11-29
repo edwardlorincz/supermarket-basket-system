@@ -1,4 +1,4 @@
-"""Tests for the BasketRepository class (part 1: loading).
+"""Tests for the BasketRepository class.
 
 Run from the Project folder with:  python -m unittest
 
@@ -17,6 +17,7 @@ from basket_system.basket_repository import (
 from basket_system.data_cleaner import DataCleaner
 from basket_system.data_loader import DataLoader
 from basket_system.database_manager import DatabaseManager
+from basket_system.filter import Filter
 from basket_system.input_validator import InputValidator
 from basket_system.settings import Settings
 
@@ -40,7 +41,18 @@ RECORDS = [
 ]
 
 
-class TestReplaceAllBaskets(unittest.TestCase):
+class Listener:
+    """Stands in for an observer: remembers what it was told."""
+
+    def __init__(self):
+        self.heard = []
+
+    def notify(self, observable, action, detail):
+        self.heard.append((action, detail))
+
+
+class RepositoryTestCase(unittest.TestCase):
+    """Gives each test a throwaway database and a repository."""
 
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
@@ -81,6 +93,16 @@ class TestReplaceAllBaskets(unittest.TestCase):
             self.count("transactions"),
             self.count("basket_items"),
         ]
+
+    def codes(self, baskets):
+        """Return the basket codes of baskets, in the order given."""
+        found = []
+        for basket in baskets:
+            found.append(basket["basket_code"])
+        return found
+
+
+class TestReplaceAllBaskets(RepositoryTestCase):
 
     def test_each_table_gets_the_right_number_of_rows(self):
         self.repository.replace_all_baskets(RECORDS)
@@ -217,3 +239,433 @@ class TestReplaceAllBaskets(unittest.TestCase):
         total = self.fetch("SELECT SUM(quantity) FROM basket_items")[0][0]
         self.assertEqual(total, 38765)
         self.assertEqual(total, cleaner.rows_received)
+
+
+class TestFindBaskets(RepositoryTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.repository.replace_all_baskets(RECORDS)
+
+    def find(self, **choices):
+        """Return the codes of the baskets that pass these choices."""
+        return self.codes(self.repository.find_baskets(Filter(**choices)))
+
+    def test_empty_filter_gives_every_basket_newest_first(self):
+        self.assertEqual(self.find(), [
+            "1808_2015-07-21", "1808_2015-01-05", "2552_2015-01-05",
+        ])
+
+    def test_a_basket_is_handed_out_whole(self):
+        baskets = self.repository.find_baskets(Filter())
+        self.assertEqual(baskets[0], {
+            "basket_code": "1808_2015-07-21",
+            "member_number": 1808,
+            "date": "2015-07-21",
+            "items": [
+                {"item": "beef", "quantity": 1},
+                {"item": "whole milk", "quantity": 2},
+            ],
+        })
+
+    def test_empty_database_gives_no_baskets(self):
+        self.repository.replace_all_baskets([])
+        self.assertEqual(self.find(), [])
+
+    def test_by_member(self):
+        self.assertEqual(self.find(member_number=2552), ["2552_2015-01-05"])
+        self.assertEqual(self.find(member_number=4000), [])
+
+    def test_by_item_keeps_the_whole_basket(self):
+        self.assertEqual(
+            self.find(item="whole milk"),
+            ["1808_2015-07-21", "1808_2015-01-05"],
+        )
+        baskets = self.repository.find_baskets(Filter(item="beef"))
+        self.assertEqual(len(baskets[0]["items"]), 2)
+
+    def test_by_item_nobody_bought(self):
+        self.assertEqual(self.find(item="caviar"), [])
+
+    # Boundary values for the date range: the day before | the day | after
+
+    def test_date_range_includes_both_ends(self):
+        self.assertEqual(
+            self.find(date_from="2015-01-05", date_to="2015-01-05"),
+            ["1808_2015-01-05", "2552_2015-01-05"],
+        )
+
+    def test_date_from_one_day_later_leaves_the_day_out(self):
+        self.assertEqual(
+            self.find(date_from="2015-01-06"), ["1808_2015-07-21"]
+        )
+
+    def test_date_to_one_day_earlier_leaves_the_day_out(self):
+        self.assertEqual(self.find(date_to="2015-01-04"), [])
+
+    def test_by_month_and_by_year(self):
+        self.assertEqual(self.find(month=7), ["1808_2015-07-21"])
+        self.assertEqual(self.find(month=2), [])
+        self.assertEqual(len(self.find(year=2015)), 3)
+        self.assertEqual(self.find(year=2014), [])
+
+    def test_month_does_not_match_the_day_of_the_month(self):
+        # 2015-01-05 has "05" as its day, not its month.
+        self.assertEqual(self.find(month=5), [])
+
+    # Boundary values for basket size: 1 | 2 different items
+
+    def test_by_basket_size(self):
+        self.assertEqual(
+            self.find(smallest_basket=2), ["1808_2015-07-21"]
+        )
+        self.assertEqual(
+            self.find(largest_basket=1),
+            ["1808_2015-01-05", "2552_2015-01-05"],
+        )
+        self.assertEqual(self.find(smallest_basket=3), [])
+
+    def test_basket_size_counts_different_items_not_quantity(self):
+        # 2552's basket holds 3 of one item: its size is 1.
+        self.assertEqual(
+            self.find(member_number=2552, largest_basket=1),
+            ["2552_2015-01-05"],
+        )
+
+    def test_filters_combine(self):
+        self.assertEqual(
+            self.find(member_number=1808, item="whole milk", month=1),
+            ["1808_2015-01-05"],
+        )
+        self.assertEqual(
+            self.find(member_number=2552, item="whole milk"), []
+        )
+
+    def test_typed_text_cannot_run_as_sql(self):
+        self.assertEqual(self.find(item="milk' OR '1'='1"), [])
+        self.assertEqual(self.counts(), [2, 3, 3, 4])
+
+    def test_item_names_in_order(self):
+        self.assertEqual(
+            self.repository.item_names(), ["beef", "soda", "whole milk"]
+        )
+
+    def test_years_from_earliest_to_latest(self):
+        self.assertEqual(self.repository.years(), [2015])
+        self.repository.add_basket(3000, "2013-03-09", [("butter", 1)])
+        self.assertEqual(self.repository.years(), [2013, 2014, 2015])
+
+    def test_no_years_for_an_empty_database(self):
+        self.repository.replace_all_baskets([])
+        self.assertEqual(self.repository.years(), [])
+
+
+class TestChangingOneBasket(RepositoryTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.repository.replace_all_baskets(RECORDS)
+        self.listener = Listener()
+        self.repository.subscribe(self.listener)
+
+    def basket(self, code):
+        """Return the basket with this code, or None."""
+        for basket in self.repository.find_baskets(Filter()):
+            if basket["basket_code"] == code:
+                return basket
+        return None
+
+    # Adding
+
+    def test_add_a_basket_for_a_known_member_and_items(self):
+        self.repository.add_basket(
+            1808, "2015-03-14", [("whole milk", 2), ("beef", 1)]
+        )
+        self.assertEqual(self.counts(), [2, 3, 4, 6])
+        self.assertEqual(self.basket("1808_2015-03-14")["items"], [
+            {"item": "beef", "quantity": 1},
+            {"item": "whole milk", "quantity": 2},
+        ])
+
+    def test_add_creates_a_new_member_and_a_new_item(self):
+        self.repository.add_basket(3000, "2015-03-14", [("butter", 1)])
+        self.assertEqual(self.counts(), [3, 4, 4, 5])
+
+    def test_add_merges_the_same_item_given_twice(self):
+        self.repository.add_basket(
+            1808, "2015-03-14", [("whole milk", 1), ("whole milk", 2)]
+        )
+        self.assertEqual(
+            self.basket("1808_2015-03-14")["items"],
+            [{"item": "whole milk", "quantity": 3}],
+        )
+
+    def test_add_is_announced(self):
+        self.repository.add_basket(
+            1808, "2015-03-14", [("whole milk", 2), ("beef", 1)]
+        )
+        self.assertEqual(
+            self.listener.heard,
+            [("Basket added", "1808_2015-03-14 with 2 items")],
+        )
+
+    def test_second_basket_for_a_member_on_one_date_is_refused(self):
+        message = ""
+        try:
+            self.repository.add_basket(1808, "2015-07-21", [("soda", 1)])
+        except BasketRepositoryError as error:
+            message = str(error)
+        self.assertEqual(
+            message, "Member 1808 already has a basket on 2015-07-21"
+        )
+        self.assertEqual(self.counts(), [2, 3, 3, 4])
+        self.assertEqual(self.listener.heard, [])
+
+    def test_basket_with_no_items_is_refused(self):
+        with self.assertRaises(BasketRepositoryError):
+            self.repository.add_basket(1808, "2015-03-14", [])
+        self.assertEqual(self.counts(), [2, 3, 3, 4])
+
+    def test_a_refused_add_leaves_nothing_behind(self):
+        # A new member and a good item, then a quantity of zero.
+        with self.assertRaises(BasketRepositoryError):
+            self.repository.add_basket(
+                3000, "2015-03-14", [("butter", 1), ("soda", 0)]
+            )
+        self.assertEqual(self.counts(), [2, 3, 3, 4])
+        self.assertEqual(self.listener.heard, [])
+
+    # Updating
+
+    def test_update_the_items_only(self):
+        self.repository.update_basket(
+            "1808_2015-07-21", 1808, "2015-07-21",
+            [("whole milk", 1), ("soda", 4)],
+        )
+        self.assertEqual(self.basket("1808_2015-07-21")["items"], [
+            {"item": "soda", "quantity": 4},
+            {"item": "whole milk", "quantity": 1},
+        ])
+        self.assertEqual(self.counts(), [2, 3, 3, 4])
+        self.assertEqual(
+            self.listener.heard,
+            [("Basket updated", "1808_2015-07-21 now has 2 items")],
+        )
+
+    def test_update_the_date_changes_the_code_and_keeps_the_id(self):
+        before = self.fetch(
+            "SELECT id FROM transactions "
+            "WHERE basket_code = '1808_2015-07-21'"
+        )
+        self.repository.update_basket(
+            "1808_2015-07-21", 1808, "2015-07-22",
+            [("whole milk", 2), ("beef", 1)],
+        )
+        after = self.fetch(
+            "SELECT id FROM transactions "
+            "WHERE basket_code = '1808_2015-07-22'"
+        )
+        self.assertEqual(before, after)
+        self.assertTrue(self.basket("1808_2015-07-21") is None)
+        self.assertEqual(
+            self.listener.heard,
+            [("Basket updated", "1808_2015-07-21 is now 1808_2015-07-22")],
+        )
+
+    def test_update_to_a_new_member_creates_the_member(self):
+        self.repository.update_basket(
+            "2552_2015-01-05", 3000, "2015-01-05", [("soda", 3)]
+        )
+        self.assertEqual(self.count("members"), 3)
+        self.assertEqual(
+            self.basket("3000_2015-01-05")["member_number"], 3000
+        )
+
+    def test_update_onto_another_basket_is_refused(self):
+        message = ""
+        try:
+            self.repository.update_basket(
+                "1808_2015-07-21", 1808, "2015-01-05", [("beef", 1)]
+            )
+        except BasketRepositoryError as error:
+            message = str(error)
+        self.assertEqual(
+            message, "Member 1808 already has a basket on 2015-01-05"
+        )
+        self.assertEqual(len(self.basket("1808_2015-07-21")["items"]), 2)
+        self.assertEqual(self.listener.heard, [])
+
+    def test_update_of_a_basket_that_does_not_exist_is_refused(self):
+        with self.assertRaises(BasketRepositoryError):
+            self.repository.update_basket(
+                "9999_2015-01-01", 9999, "2015-01-01", [("beef", 1)]
+            )
+        self.assertEqual(self.counts(), [2, 3, 3, 4])
+
+    def test_update_to_no_items_is_refused(self):
+        with self.assertRaises(BasketRepositoryError):
+            self.repository.update_basket(
+                "1808_2015-07-21", 1808, "2015-07-21", []
+            )
+        self.assertEqual(len(self.basket("1808_2015-07-21")["items"]), 2)
+
+    def test_a_refused_update_leaves_the_basket_as_it_was(self):
+        # The date changes, then a quantity of zero is refused.
+        with self.assertRaises(BasketRepositoryError):
+            self.repository.update_basket(
+                "1808_2015-07-21", 1808, "2015-07-22", [("beef", 0)]
+            )
+        self.assertEqual(self.basket("1808_2015-07-21")["items"], [
+            {"item": "beef", "quantity": 1},
+            {"item": "whole milk", "quantity": 2},
+        ])
+        self.assertEqual(self.listener.heard, [])
+
+    # Deleting
+
+    def test_delete_removes_the_basket_and_its_lines(self):
+        self.repository.delete_basket("1808_2015-07-21")
+        self.assertTrue(self.basket("1808_2015-07-21") is None)
+        self.assertEqual(self.count("transactions"), 2)
+        self.assertEqual(self.count("basket_items"), 2)
+
+    def test_delete_keeps_the_member_and_the_items(self):
+        self.repository.delete_basket("2552_2015-01-05")
+        self.assertEqual(self.count("members"), 2)
+        self.assertEqual(self.count("items"), 3)
+
+    def test_delete_is_announced(self):
+        self.repository.delete_basket("1808_2015-07-21")
+        self.repository.delete_basket("2552_2015-01-05")
+        self.assertEqual(self.listener.heard, [
+            ("Basket deleted", "1808_2015-07-21 with 2 items"),
+            ("Basket deleted", "2552_2015-01-05 with 1 item"),
+        ])
+
+    def test_delete_of_a_basket_that_does_not_exist_is_refused(self):
+        message = ""
+        try:
+            self.repository.delete_basket("9999_2015-01-01")
+        except BasketRepositoryError as error:
+            message = str(error)
+        self.assertEqual(message, "There is no basket 9999_2015-01-01")
+        self.assertEqual(self.counts(), [2, 3, 3, 4])
+        self.assertEqual(self.listener.heard, [])
+
+    def test_a_deleted_basket_can_be_added_again(self):
+        self.repository.delete_basket("2552_2015-01-05")
+        self.repository.add_basket(2552, "2015-01-05", [("soda", 3)])
+        self.assertEqual(self.counts(), [2, 3, 3, 4])
+
+    # Observers
+
+    def test_every_observer_is_told(self):
+        second = Listener()
+        self.repository.subscribe(second)
+        self.repository.delete_basket("2552_2015-01-05")
+        self.assertEqual(self.listener.heard, second.heard)
+        self.assertEqual(len(second.heard), 1)
+
+    def test_changes_work_with_no_observers(self):
+        repository = BasketRepository(self.manager)
+        repository.delete_basket("2552_2015-01-05")
+        self.assertEqual(self.count("transactions"), 2)
+
+
+class TestDifferencesFrom(RepositoryTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.repository.replace_all_baskets(RECORDS)
+
+    def differences(self):
+        """Return how the database differs from the records it was given."""
+        return self.repository.differences_from(RECORDS)
+
+    def test_nothing_differs_straight_after_a_load(self):
+        self.assertEqual(
+            self.differences(),
+            {"to_remove": [], "to_replace": [], "to_add": []},
+        )
+
+    def test_an_added_basket_would_be_removed(self):
+        self.repository.add_basket(3000, "2015-03-14", [("butter", 1)])
+        self.assertEqual(self.differences()["to_remove"], ["3000_2015-03-14"])
+
+    def test_a_deleted_basket_would_be_added(self):
+        self.repository.delete_basket("2552_2015-01-05")
+        self.assertEqual(self.differences()["to_add"], ["2552_2015-01-05"])
+
+    def test_changed_items_or_quantity_would_be_replaced(self):
+        self.repository.update_basket(
+            "1808_2015-07-21", 1808, "2015-07-21",
+            [("whole milk", 5), ("beef", 1)],
+        )
+        self.repository.update_basket(
+            "1808_2015-01-05", 1808, "2015-01-05", [("soda", 1)]
+        )
+        self.assertEqual(
+            self.differences()["to_replace"],
+            ["1808_2015-01-05", "1808_2015-07-21"],
+        )
+
+    def test_a_moved_basket_is_one_removed_and_one_added(self):
+        self.repository.update_basket(
+            "2552_2015-01-05", 2552, "2015-01-06", [("soda", 3)]
+        )
+        self.assertEqual(self.differences(), {
+            "to_remove": ["2552_2015-01-06"],
+            "to_replace": [],
+            "to_add": ["2552_2015-01-05"],
+        })
+
+    def test_an_edited_file_is_compared_as_it_is_now(self):
+        newer_file = RECORDS + [make_record(3000, "2015-03-14", "butter", 1)]
+        self.assertEqual(
+            self.repository.differences_from(newer_file)["to_add"],
+            ["3000_2015-03-14"],
+        )
+
+    def test_empty_database_means_everything_would_be_added(self):
+        self.repository.replace_all_baskets([])
+        self.assertEqual(len(self.differences()["to_add"]), 3)
+
+    def test_a_reset_leaves_nothing_different(self):
+        self.repository.add_basket(3000, "2015-03-14", [("butter", 1)])
+        self.repository.delete_basket("2552_2015-01-05")
+        self.repository.replace_all_baskets(RECORDS)
+        self.assertEqual(
+            self.differences(),
+            {"to_remove": [], "to_replace": [], "to_add": []},
+        )
+
+
+class TestDamagedDatabase(RepositoryTestCase):
+    """Every method gives a plain error when the tables are missing."""
+
+    def setUp(self):
+        super().setUp()
+        with closing(self.manager.connect()) as con:
+            con.execute("DROP TABLE basket_items")
+            con.execute("DROP TABLE transactions")
+            con.execute("DROP TABLE items")
+
+    def test_reading_is_refused(self):
+        with self.assertRaises(BasketRepositoryError):
+            self.repository.find_baskets(Filter())
+        with self.assertRaises(BasketRepositoryError):
+            self.repository.item_names()
+        with self.assertRaises(BasketRepositoryError):
+            self.repository.years()
+        with self.assertRaises(BasketRepositoryError):
+            self.repository.differences_from(RECORDS)
+
+    def test_changing_is_refused(self):
+        with self.assertRaises(BasketRepositoryError):
+            self.repository.add_basket(1808, "2015-03-14", [("beef", 1)])
+        with self.assertRaises(BasketRepositoryError):
+            self.repository.update_basket(
+                "1808_2015-07-21", 1808, "2015-07-21", [("beef", 1)]
+            )
+        with self.assertRaises(BasketRepositoryError):
+            self.repository.delete_basket("1808_2015-07-21")
