@@ -567,13 +567,23 @@ class UserInterface:
         return ", ".join(names)
 
     def _show_basket(self, basket):
-        """Show the selected basket with its items, Update and Delete."""
+        """Show the selected basket: its items, Update, Delete and Close."""
         with st.container(key="basket_panel"):
-            st.markdown(
-                "**Basket " + basket["basket_code"] + "**  \n"
-                "Member " + str(basket["member_number"]) + " on "
-                + basket["date"]
-            )
+            with st.container(
+                horizontal=True, horizontal_alignment="distribute"
+            ):
+                st.markdown(
+                    "**Basket " + basket["basket_code"] + "**  \n"
+                    "Member " + str(basket["member_number"]) + " on "
+                    + basket["date"]
+                )
+                if st.button(
+                    "Close", icon=":material/close:", type="tertiary",
+                    width="content",
+                ):
+                    # A new table, so no basket is selected.
+                    st.session_state["table_version"] += 1
+                    st.rerun()
 
             lines = []
             for line in basket["items"]:
