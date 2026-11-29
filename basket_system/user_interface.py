@@ -12,6 +12,10 @@ import os
 
 import streamlit as st
 
+from basket_system.activity_logger import (
+    ActivityLogger,
+    ActivityLoggerError,
+)
 from basket_system.basket_repository import BasketRepositoryError
 from basket_system.data_loader import DataLoadError
 from basket_system.database_manager import DatabaseManagerError
@@ -89,12 +93,13 @@ class UserInterface:
     ]
 
     def __init__(self, settings, data_loader, data_cleaner,
-                 basket_repository):
+                 basket_repository, activity_logger):
         """Remember the objects the pages ask."""
         self._settings = settings
         self._data_loader = data_loader
         self._data_cleaner = data_cleaner
         self._basket_repository = basket_repository
+        self._activity_logger = activity_logger
 
     @staticmethod
     def show_start_up_error(message):
@@ -129,13 +134,20 @@ class UserInterface:
         """
         st.session_state["cleaning_report"] = None
         st.session_state["problem"] = None
+        first_start = False
         try:
+            first_start = self._basket_repository.count_baskets() == 0
             records = self._clean_dataset_file()
-            if self._basket_repository.count_baskets() == 0:
+            if first_start:
                 self._basket_repository.replace_all_baskets(records)
+                self._log(
+                    ActivityLogger.DATASET_LOADED, self._load_detail(records)
+                )
         except (DataLoadError, BasketRepositoryError,
                 DatabaseManagerError) as error:
             st.session_state["problem"] = str(error)
+            if first_start:
+                self._log(ActivityLogger.LOAD_FAILED, str(error))
 
     def _reset_to_dataset_file(self):
         """Replace everything in the database with the dataset file."""
@@ -143,9 +155,30 @@ class UserInterface:
         try:
             records = self._clean_dataset_file()
             self._basket_repository.replace_all_baskets(records)
+            self._log(
+                ActivityLogger.DATABASE_RESET, self._load_detail(records)
+            )
         except (DataLoadError, BasketRepositoryError,
                 DatabaseManagerError) as error:
             st.session_state["problem"] = str(error)
+            self._log(ActivityLogger.LOAD_FAILED, str(error))
+
+    def _load_detail(self, records):
+        """Return the log detail for a load: how many records, which file."""
+        file_name = os.path.basename(self._settings.dataset_path)
+        return self._number(len(records)) + " records from " + file_name
+
+    def _log(self, action, detail):
+        """Write one line to the activity log.
+
+        If the log cannot be written, say so on the page; the action
+        itself has already happened and is not undone.
+        """
+        try:
+            self._activity_logger.log(action, detail)
+        except ActivityLoggerError as error:
+            if st.session_state["problem"] is None:
+                st.session_state["problem"] = str(error)
 
     def _clean_dataset_file(self):
         """Read and clean the dataset file and keep the cleaning report.
@@ -239,7 +272,7 @@ class UserInterface:
                 width="content",
             ):
                 self._ask_before_resetting()
-        st.caption(file_name)
+        st.caption(file_name + " · " + self._last_loaded())
 
         if st.session_state["problem"] is not None:
             st.error(st.session_state["problem"])
@@ -265,6 +298,17 @@ class UserInterface:
             )
             for rule in self.CLEANING_RULES:
                 st.markdown("- " + rule)
+
+    def _last_loaded(self):
+        """Return the "Last loaded" line, read from the activity log."""
+        loads = [ActivityLogger.DATASET_LOADED, ActivityLogger.DATABASE_RESET]
+        try:
+            when = self._activity_logger.last_time(loads)
+        except ActivityLoggerError:
+            when = None
+        if when is None:
+            return "Last loaded: not recorded"
+        return "Last loaded: " + when.strftime("%d %B %Y, %H:%M")
 
     def _show_verdict(self, report):
         """Say in one line whether every row of the file was used."""

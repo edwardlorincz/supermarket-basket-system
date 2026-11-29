@@ -7,6 +7,7 @@ This file creates the objects the system is made of, hands them to the
 user interface and starts it. It holds no other logic.
 """
 
+from basket_system.activity_logger import ActivityLogger
 from basket_system.basket_repository import BasketRepository
 from basket_system.data_cleaner import DataCleaner
 from basket_system.data_loader import DataLoader
@@ -33,9 +34,11 @@ def main():
     data_loader = DataLoader(settings.dataset_path)
     data_cleaner = DataCleaner(InputValidator(), settings.date_format)
     basket_repository = BasketRepository(database_manager)
+    activity_logger = ActivityLogger(settings.log_path)
 
     user_interface = UserInterface(
-        settings, data_loader, data_cleaner, basket_repository
+        settings, data_loader, data_cleaner, basket_repository,
+        activity_logger,
     )
     user_interface.run()
 
