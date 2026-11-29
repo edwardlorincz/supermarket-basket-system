@@ -37,8 +37,8 @@ class UserInterface:
     # Streamlit leaves a tall empty strip at the top of the page and of
     # the sidebar, and its theme file has no setting for it. This moves
     # the page title and the system's name up to the top, and moves the
-    # arrow that folds the sidebar away to the bottom corner of the
-    # sidebar, where it cannot sit on top of any text.
+    # arrow that folds the sidebar away, and the arrow that brings it
+    # back, to the same bottom left corner, clear of any text.
     SPACING_STYLE = """
         <style>
         [data-testid="stMainBlockContainer"] {
@@ -52,6 +52,9 @@ class UserInterface:
         }
         [data-testid="stExpandSidebarButton"] {
             pointer-events: auto !important;
+            position: fixed;
+            bottom: 0.75rem;
+            left: 1.375rem;
         }
         [data-testid="stSidebarContent"] {
             position: relative;
@@ -63,7 +66,7 @@ class UserInterface:
         [data-testid="stSidebarCollapseButton"] {
             position: absolute;
             bottom: 0.75rem;
-            right: 0.75rem;
+            left: 0.75rem;
             z-index: 2;
         }
         [data-testid="stSidebarUserContent"] {
