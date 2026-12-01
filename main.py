@@ -8,6 +8,8 @@ user interface and starts it. It holds no other logic.
 """
 
 from basket_system.activity_logger import ActivityLogger
+from basket_system.algorithm_service import AlgorithmService
+from basket_system.basket_analytics import BasketAnalytics
 from basket_system.basket_repository import BasketRepository
 from basket_system.data_cleaner import DataCleaner
 from basket_system.data_loader import DataLoader
@@ -18,6 +20,7 @@ from basket_system.database_manager import (
 from basket_system.input_validator import InputValidator
 from basket_system.settings import Settings, SettingsError
 from basket_system.user_interface import UserInterface
+from basket_system.visualisation_service import VisualisationService
 
 
 def main():
@@ -39,9 +42,14 @@ def main():
     # The logger hears about every basket added, updated or deleted.
     basket_repository.subscribe(activity_logger)
 
+    basket_analytics = BasketAnalytics(basket_repository, input_validator)
+    algorithm_service = AlgorithmService(basket_repository, input_validator)
+    visualisation_service = VisualisationService()
+
     user_interface = UserInterface(
         settings, data_loader, input_validator, data_cleaner,
-        basket_repository, activity_logger,
+        basket_repository, activity_logger, basket_analytics,
+        algorithm_service, visualisation_service,
     )
     user_interface.run()
 

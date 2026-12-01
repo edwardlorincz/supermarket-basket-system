@@ -24,6 +24,20 @@ class BasketAnalytics:
         self._repository = basket_repository
         self._validator = input_validator
 
+    def filter_totals(self, basket_filter):
+        """Return how much data passes basket_filter, as a dictionary.
+
+        "baskets": how many baskets, and "members": how many members
+        those baskets belong to. Each statistic is counted from these.
+        """
+        baskets = 0
+        for row in self._repository.basket_sizes(basket_filter):
+            baskets = baskets + row["baskets"]
+        return {
+            "baskets": baskets,
+            "members": self._repository.count_members(basket_filter),
+        }
+
     def most_active_members(self, basket_filter, how_many):
         """Return the how_many members with the most baskets.
 

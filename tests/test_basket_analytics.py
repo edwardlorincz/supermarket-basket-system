@@ -41,6 +41,24 @@ class AnalyticsTestCase(unittest.TestCase):
         self.folder.cleanup()
 
 
+class TestFilterTotals(AnalyticsTestCase):
+
+    def test_totals_with_no_filter(self):
+        self.assertEqual(self.analytics.filter_totals(Filter()),
+                         {"baskets": 8, "members": 5})
+
+    def test_totals_follow_the_filter(self):
+        # Butter is in member 4000's and member 5000's baskets.
+        self.assertEqual(self.analytics.filter_totals(Filter(item="butter")),
+                         {"baskets": 2, "members": 2})
+
+    def test_totals_when_nothing_passes(self):
+        self.assertEqual(
+            self.analytics.filter_totals(Filter(member_number=9999)),
+            {"baskets": 0, "members": 0},
+        )
+
+
 class TestMembers(AnalyticsTestCase):
 
     def test_most_active_members(self):
