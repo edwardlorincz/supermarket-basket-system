@@ -217,3 +217,43 @@ class TestActivityChart(ChartTestCase):
         with self.assertRaises(VisualisationServiceError) as caught:
             self.charts.activity_chart([], "week")
         self.assertTrue('"week"' in str(caught.exception))
+
+
+class TestWholeNumbers(ChartTestCase):
+
+    def whole(self, ticks):
+        """Return True if every tick mark is a whole number."""
+        for tick in ticks:
+            if tick != int(tick):
+                return False
+        return True
+
+    def test_few_baskets_count_in_whole_numbers(self):
+        figure = self.charts.activity_chart([
+            {"date": "2014-04-01", "baskets": 1},
+            {"date": "2015-05-01", "baskets": 1},
+        ], BasketAnalytics.DAY)
+        figure.canvas.draw()
+        self.assertTrue(self.whole(figure.axes[0].get_yticks()))
+
+    def test_month_axis_counts_in_whole_numbers(self):
+        figure = self.charts.activity_chart([
+            {"month": "2014-12", "baskets": 1},
+            {"month": "2015-01", "baskets": 2},
+        ], BasketAnalytics.MONTH)
+        figure.canvas.draw()
+        self.assertTrue(self.whole(figure.axes[0].get_yticks()))
+
+    def test_ranking_axis_counts_in_whole_numbers(self):
+        figure = self.charts.most_purchased_chart(
+            item_rows(("soda", 2), ("eggs", 1))
+        )
+        figure.canvas.draw()
+        self.assertTrue(self.whole(figure.axes[0].get_xticks()))
+
+    def test_basket_sizes_axis_counts_in_whole_numbers(self):
+        figure = self.charts.basket_sizes_chart(
+            [{"size": 1, "baskets": 1}, {"size": 2, "baskets": 2}]
+        )
+        figure.canvas.draw()
+        self.assertTrue(self.whole(figure.axes[0].get_yticks()))

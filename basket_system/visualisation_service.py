@@ -12,6 +12,7 @@ is added with the Export page (step 6).
 from datetime import datetime
 
 import matplotlib.pyplot as plt
+from matplotlib.ticker import MaxNLocator
 
 from basket_system.basket_analytics import BasketAnalytics
 
@@ -102,6 +103,7 @@ class VisualisationService:
         axes.bar(sizes, baskets, color=self._colours["bars"])
         axes.set_xlabel("Different items in the basket")
         axes.set_ylabel("Baskets")
+        self._whole_numbers(axes.yaxis)
         axes.grid(axis="y")
         plt.tight_layout()
         return figure
@@ -147,6 +149,7 @@ class VisualisationService:
             axes.bar(dates, baskets, width=1, color=self._colours["bars"])
 
         axes.set_ylabel("Baskets")
+        self._whole_numbers(axes.yaxis)
         axes.grid(axis="y")
         plt.tight_layout()
         return figure
@@ -165,6 +168,16 @@ class VisualisationService:
         figure, axes = plt.subplots(figsize=(self.WIDTH, height))
         axes.barh(labels, values, color=self._colours["bars"])
         axes.set_xlabel(axis_label)
+        self._whole_numbers(axes.xaxis)
         axes.grid(axis="x")
         plt.tight_layout()
         return figure
+
+    def _whole_numbers(self, axis):
+        """Make axis count in whole numbers.
+
+        With very few baskets matplotlib would otherwise mark 0.2, 0.4
+        and so on, and part of a basket makes no sense. (Beyond the
+        lecture materials: matplotlib has no rcParams setting for it.)
+        """
+        axis.set_major_locator(MaxNLocator(integer=True))
