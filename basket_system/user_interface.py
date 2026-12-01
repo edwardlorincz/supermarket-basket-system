@@ -4,8 +4,9 @@ The UserInterface class draws the pages with Streamlit and passes on
 what the user clicks. It holds no cleaning, checking or database logic:
 it asks the other classes and shows what they return.
 
-So far it has the sidebar and the Dataset, Records, Statistics, Item
-links and SQL queries pages. The other pages are added one at a time.
+It has the sidebar and seven pages: Overview, Statistics and Item
+links (Insights); Records, SQL queries and Dataset (Data); and Export
+(Output).
 """
 
 import os
@@ -26,7 +27,7 @@ from basket_system.basket_repository import BasketRepositoryError
 from basket_system.data_loader import DataLoadError
 from basket_system.database_manager import DatabaseManagerError
 from basket_system.filter import Filter
-from basket_system.report_exporter import CsvFormat
+from basket_system.report_exporter import CsvFormat, ExcelFormat
 from basket_system.visualisation_service import VisualisationService
 
 
@@ -45,7 +46,7 @@ class UserInterface:
     ]
 
     # The page shown when the program opens.
-    FIRST_PAGE = "Dataset"
+    FIRST_PAGE = "Overview"
 
     # Streamlit leaves a tall empty strip at the top of the page and of
     # the sidebar, and its theme file has no setting for it. This moves
@@ -123,7 +124,8 @@ class UserInterface:
 
     def __init__(self, settings, data_loader, input_validator, data_cleaner,
                  basket_repository, activity_logger, basket_analytics,
-                 algorithm_service, visualisation_service, report_exporter):
+                 algorithm_service, visualisation_service, report_exporter,
+                 export_charts):
         """Remember the objects the pages ask."""
         self._settings = settings
         self._data_loader = data_loader
@@ -135,6 +137,8 @@ class UserInterface:
         self._algorithm_service = algorithm_service
         self._visualisation_service = visualisation_service
         self._report_exporter = report_exporter
+        # The same charts in the white export style, for the Export page.
+        self._export_charts = export_charts
 
     @staticmethod
     def show_start_up_error(message):
@@ -271,6 +275,8 @@ class UserInterface:
     def _make_pages(self):
         """Return one Streamlit page for each page in PAGE_GROUPS."""
         builders = {
+            "Overview": self._overview_page,
+            "Export": self._export_page,
             "Dataset": self._dataset_page,
             "Records": self._records_page,
             "Statistics": self._statistics_page,
@@ -281,12 +287,8 @@ class UserInterface:
         pages = {}
         for heading, titles in self.PAGE_GROUPS:
             for title in titles:
-                if title in builders:
-                    builder = builders[title]
-                else:
-                    builder = self._page_not_built_yet
                 pages[title] = st.Page(
-                    builder,
+                    builders[title],
                     title=title,
                     url_path=title.lower().replace(" ", "-"),
                     default=(title == self.FIRST_PAGE),
@@ -302,9 +304,153 @@ class UserInterface:
                 for title in titles:
                     st.page_link(pages[title], label=title)
 
-    def _page_not_built_yet(self):
-        """Stand in for a page that is built in a later step."""
-        st.info("This page is built in a later step.")
+    # The Overview page
+
+    # How many items the Overview's chart of most purchased items shows.
+    OVERVIEW_ITEMS = 10
+
+    def _overview_page(self):
+        """Show the four totals, the key findings and two charts, from
+        the whole dataset."""
+        st.title("Overview")
+        if st.session_state["problem"] is not None:
+            st.warning(
+                st.session_state["problem"] + " The Dataset page has the "
+                "details."
+            )
+        everything = Filter()
+        try:
+            totals = self._basket_analytics.filter_totals(everything)
+            if totals["baskets"] == 0:
+                st.info("There are no baskets in the database yet.")
+                return
+            findings = self._report_exporter.key_findings()
+            months = self._basket_analytics.activity(everything,
+                                                     BasketAnalytics.MONTH)
+            items = self._algorithm_service.item_statistics(
+                everything, None, None, self.OVERVIEW_ITEMS
+            )
+        except (BasketRepositoryError, DatabaseManagerError,
+                AlgorithmServiceError) as error:
+            st.error(str(error))
+            return
+
+        st.caption("From every basket in the database.")
+        boxes = st.columns(4)
+        boxes[0].metric("Records (basket lines)",
+                        self._number(totals["records"]), border=True)
+        boxes[1].metric("Members", self._number(totals["members"]),
+                        border=True)
+        boxes[2].metric("Items", self._number(totals["items"]),
+                        border=True)
+        boxes[3].metric("Baskets", self._number(totals["baskets"]),
+                        border=True)
+
+        st.subheader("Key findings")
+        st.dataframe(findings, hide_index=True, width="stretch")
+        self._download_button(findings, "key findings", False)
+
+        month_column, items_column = st.columns(2)
+        with month_column:
+            st.subheader("Baskets per month")
+            self._show_chart(self._visualisation_service.activity_chart(
+                months, BasketAnalytics.MONTH
+            ))
+        with items_column:
+            st.subheader("Most purchased items")
+            self._show_chart(
+                self._visualisation_service.most_purchased_chart(
+                    items["most_purchased"]
+                )
+            )
+
+    # The Export page
+
+    # The name of the full report's file.
+    REPORT_FILE = "basket-report"
+
+    def _export_page(self):
+        """Offer the full report as Excel, one section as CSV, and the
+        charts in white for a report."""
+        st.title("Export")
+        st.caption(
+            "Uses every basket: the filters on Records and Statistics do "
+            "not apply here."
+        )
+        try:
+            sections = self._report_exporter.report_sections()
+        except (BasketRepositoryError, DatabaseManagerError,
+                AlgorithmServiceError) as error:
+            st.error(str(error))
+            return
+
+        st.subheader("Full report")
+        st.write(
+            "Every statistic in one Excel file, a sheet each: "
+            + ", ".join(sections) + "."
+        )
+        file_name = self.REPORT_FILE + "." + ExcelFormat.extension
+        if st.download_button(
+            "Download full report (Excel)",
+            self._report_exporter.export(sections, ExcelFormat()),
+            file_name=file_name, mime=ExcelFormat.mime_type,
+            icon=":material/download:", type="primary",
+        ):
+            self._log(ActivityLogger.EXPORTED, file_name)
+
+        st.subheader("One section as CSV")
+        st.write("A CSV file holds one table, so choose the section.")
+        with st.columns(3)[0]:
+            name = st.selectbox("Section", list(sections),
+                                key="export_section")
+            self._download_button(sections[name], name, False)
+
+        st.subheader("Charts for your report")
+        st.write(
+            "The charts again, white for a white report. Open a chart's "
+            "menu (the three dots in its corner) and choose Save as PNG "
+            "or Save as SVG."
+        )
+        self._export_charts_section()
+
+    def _export_charts_section(self):
+        """Draw every whole-dataset chart in the white export style."""
+        everything = Filter()
+        charts = self._export_charts
+        rows = self._settings.starting_rows
+        sizes = self._basket_analytics.basket_size_summary(everything)
+        drawn = [
+            ("Most purchased items", charts.most_purchased_chart(
+                self._algorithm_service.item_statistics(
+                    everything, None, None, rows)["most_purchased"])),
+            ("Most active members", charts.most_active_members_chart(
+                self._basket_analytics.most_active_members(everything,
+                                                           rows))),
+            ("Basket sizes", charts.basket_sizes_chart(sizes["per_size"])),
+            ("Baskets per member", charts.baskets_per_member_chart(
+                self._basket_analytics.baskets_per_member(everything))),
+            ("Baskets per month", charts.activity_chart(
+                self._basket_analytics.activity(everything,
+                                                BasketAnalytics.MONTH),
+                BasketAnalytics.MONTH)),
+            ("Baskets per day", charts.activity_chart(
+                self._basket_analytics.activity(everything,
+                                                BasketAnalytics.DAY),
+                BasketAnalytics.DAY)),
+            ("Years compared", charts.compare_years_chart(
+                self._basket_analytics.compare_years(everything))),
+        ]
+        for number in range(0, len(drawn), 2):
+            columns = st.columns(2)
+            for side in range(2):
+                if number + side < len(drawn):
+                    title, chart = drawn[number + side]
+                    with columns[side]:
+                        st.markdown("**" + title + "**")
+                        # theme=None: the page's dark theme is not laid
+                        # over the white chart.
+                        st.altair_chart(chart, use_container_width=True,
+                                        theme=None)
 
     # The Dataset page
 

@@ -410,3 +410,45 @@ class TestChangeText(ChartTestCase):
 
     def test_nothing_to_compare_is_empty(self):
         self.assertEqual(self.charts.change_text(None), "")
+
+
+class TestExportStyle(ChartTestCase):
+
+    def test_screen_charts_leave_the_colours_to_the_page(self):
+        spec = self.spec(self.charts.most_purchased_chart(
+            item_rows(("soda", 3))
+        ))
+        self.assertFalse("background" in spec.get("config", {}))
+
+    def test_export_charts_are_white_with_dark_text(self):
+        white = VisualisationService(VisualisationService.EXPORT)
+        spec = white.basket_sizes_chart(
+            [{"size": 1, "baskets": 1, "share": 100.0}]
+        ).to_dict()
+        colours = VisualisationService.EXPORT_COLOURS
+        self.assertEqual(spec["config"]["background"], colours["background"])
+        self.assertEqual(spec["config"]["axis"]["labelColor"],
+                         colours["text"])
+        # The bars keep the same blue in both styles.
+        self.assertEqual(spec["mark"]["color"], BLUE)
+
+    def test_every_chart_can_be_drawn_white(self):
+        white = VisualisationService(VisualisationService.EXPORT)
+        charts = [
+            white.most_active_members_chart([
+                {"member_number": 3737, "baskets": 1, "items_bought": 1}]),
+            white.activity_chart([{"month": "2015-01", "baskets": 1}],
+                                 BasketAnalytics.MONTH),
+            white.compare_years_chart({
+                "years": ["2015"], "totals": {"2015": 1},
+                "months": [{"month": "January", "baskets": {"2015": 1},
+                            "change": None}]}),
+        ]
+        for chart in charts:
+            self.assertEqual(chart.to_dict()["config"]["background"],
+                             "#FFFFFF")
+
+    def test_an_unknown_style_is_refused(self):
+        with self.assertRaises(VisualisationServiceError) as caught:
+            VisualisationService("pink")
+        self.assertTrue('"pink"' in str(caught.exception))

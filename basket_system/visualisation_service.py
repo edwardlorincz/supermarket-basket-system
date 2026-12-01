@@ -1,9 +1,14 @@
-"""Drawing the charts on the Statistics page.
+"""Drawing the charts on the Overview, Statistics, Item links and Export
+pages.
 
 The VisualisationService class only draws. Each method is given rows
 the page already has (from BasketAnalytics or AlgorithmService) and
 returns an Altair chart; the page shows it. The class holds no data and
 writes no SQL.
+
+Charts come in two styles: "screen", in the page's dark colours, and
+"export", white with dark text, for saving into a white report (the
+Export page).
 
 The charts are drawn with Altair, the chart library Streamlit itself
 uses, so that hovering over a bar or point shows more about it. Altair
@@ -27,8 +32,19 @@ class VisualisationService:
     """Draws the ranking, basket size, member, activity and related
     items charts."""
 
-    # The colours the charts set themselves; the rest (background, text,
-    # grid) comes from the page's theme.
+    # The two styles. "screen" leaves the background, text and grid to
+    # the page's dark theme; "export" sets them white and dark, so a
+    # saved picture suits a white report.
+    SCREEN = "screen"
+    EXPORT = "export"
+    EXPORT_COLOURS = {
+        "background": "#FFFFFF",
+        "text": "#333333",
+        "grid": "#E5E5E5",
+        "edge": "#999999",
+    }
+
+    # The colours the charts set themselves, in both styles.
     COLOURS = {
         "bars": "#2F6FED",
         "average": "#9A9A9A",
@@ -56,6 +72,18 @@ class VisualisationService:
     MENU = {"embedOptions": {"actions": {
         "export": True, "source": False, "compiled": False, "editor": False,
     }}}
+
+    def __init__(self, style=SCREEN):
+        """Draw every chart in style, SCREEN (the default) or EXPORT.
+
+        Raises VisualisationServiceError for any other style.
+        """
+        if style != self.SCREEN and style != self.EXPORT:
+            raise VisualisationServiceError(
+                'Charts can be drawn in the "' + self.SCREEN + '" or "'
+                + self.EXPORT + '" style, not "' + str(style) + '"'
+            )
+        self._style = style
 
     def most_purchased_chart(self, rows):
         """Return sideways bars of the most purchased items.
@@ -366,8 +394,20 @@ class VisualisationService:
         return self._finish(chart, self.HEIGHT)
 
     def _finish(self, chart, height):
-        """Give a chart its height and its trimmed corner menu."""
-        return chart.properties(height=height, usermeta=self.MENU)
+        """Give a chart its height and its trimmed corner menu, and, in
+        the export style, a white background with dark text."""
+        chart = chart.properties(height=height, usermeta=self.MENU)
+        if self._style == self.SCREEN:
+            return chart
+        colours = self.EXPORT_COLOURS
+        return chart.configure(
+            background=colours["background"]
+        ).configure_axis(
+            labelColor=colours["text"], titleColor=colours["text"],
+            gridColor=colours["grid"], domainColor=colours["edge"],
+        ).configure_legend(
+            labelColor=colours["text"], titleColor=colours["text"],
+        ).configure_view(stroke=None)
 
     def _count_axis(self, title):
         """Return an axis that counts in whole numbers, such as 400, not
