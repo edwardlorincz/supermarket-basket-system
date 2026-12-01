@@ -377,6 +377,29 @@ class BasketRepository:
             items.append({"item": name, "members": members})
         return {"members_with_repeats": len(member_rows), "items": items}
 
+    def baskets_per_member(self, basket_filter):
+        """Return how many members have each number of baskets.
+
+        Each is a dictionary {"baskets", "members"}, fewest baskets
+        first; for example {"baskets": 3, "members": 811} means 811
+        members have exactly 3 of the chosen baskets.
+        Raises BasketRepositoryError if the database cannot be read.
+        """
+        chosen, values = self._chosen_baskets(basket_filter)
+        rows = self._read(
+            "SELECT per_member.baskets, COUNT(*) FROM ("
+            "SELECT chosen.member_number, COUNT(*) AS baskets "
+            "FROM (" + chosen + ") AS chosen "
+            "GROUP BY chosen.member_number) AS per_member "
+            "GROUP BY per_member.baskets ORDER BY per_member.baskets",
+            values,
+            "The baskets per member could not be read",
+        )
+        counts = []
+        for baskets, members in rows:
+            counts.append({"baskets": baskets, "members": members})
+        return counts
+
     def baskets_per_day(self, basket_filter):
         """Return each date that has a basket, with how many it has.
 

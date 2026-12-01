@@ -5,6 +5,8 @@ the baskets that pass a Filter, and turns them into what the page
 shows. It writes no SQL: the repository is the only class that does.
 """
 
+from basket_system.filter import Filter
+
 
 class BasketAnalyticsError(Exception):
     """Raised when a statistic is asked for in a way that cannot work."""
@@ -92,9 +94,10 @@ class BasketAnalytics:
 
         A basket's size is how many different items it holds.
         "smallest" and "largest" sizes, "average" size to one decimal
-        place, and "per_size": each size with how many baskets have it,
-        {"size", "baskets"}, smallest first. When no basket passes, the
-        three sizes are None and "per_size" is empty.
+        place, and "per_size": each size with how many baskets have it
+        and their share of the baskets, {"size", "baskets", "share"},
+        smallest first. When no basket passes, the three sizes are None
+        and "per_size" is empty.
         """
         per_size = self._repository.basket_sizes(basket_filter)
         if len(per_size) == 0:
@@ -107,6 +110,9 @@ class BasketAnalytics:
             baskets = baskets + row["baskets"]
             items = items + row["size"] * row["baskets"]
 
+        for row in per_size:
+            row["share"] = self._share(row["baskets"], baskets)
+
         # per_size comes smallest first, so the ends are the extremes.
         return {
             "smallest": per_size[0]["size"],
@@ -114,6 +120,70 @@ class BasketAnalytics:
             "average": round(items / baskets, 1),
             "per_size": per_size,
         }
+
+    def baskets_per_member(self, basket_filter):
+        """Return how many members have each number of baskets.
+
+        Each is a dictionary {"baskets", "members", "share"}, fewest
+        baskets first, where share is the percentage of the members.
+        Empty when no basket passes the filter.
+        """
+        counts = self._repository.baskets_per_member(basket_filter)
+        members = 0
+        for row in counts:
+            members = members + row["members"]
+        for row in counts:
+            row["share"] = self._share(row["members"], members)
+        return counts
+
+    def compare_years(self, basket_filter):
+        """Return each month's baskets side by side for every year.
+
+        Returns a dictionary: "years", the years found, earliest first,
+        as text such as "2014"; "totals", each year's baskets; and
+        "months", one row for each month of the year found in any year,
+        January first: {"month": "March", "baskets": {"2014": 608,
+        "2015": 573}, "change": -5.8}. A year with no figure for that
+        month is left out of "baskets". "change" is the percentage change
+        from the earliest year to the latest, or None when either is
+        missing or the earliest is 0.
+        """
+        # Month rows such as {"month": "2014-03", "baskets": 608}.
+        by_year = {}
+        totals = {}
+        for row in self.activity(basket_filter, self.MONTH):
+            year = row["month"][:4]
+            number = int(row["month"][5:7])
+            if year not in by_year:
+                by_year[year] = {}
+                totals[year] = 0
+            by_year[year][number] = row["baskets"]
+            totals[year] = totals[year] + row["baskets"]
+
+        years = sorted(by_year)
+        months = []
+        for number in range(1, 13):
+            baskets = {}
+            for year in years:
+                if number in by_year[year]:
+                    baskets[year] = by_year[year][number]
+            if len(baskets) == 0:
+                continue
+            change = None
+            if len(years) > 1 and years[0] in baskets \
+                    and years[-1] in baskets and baskets[years[0]] > 0:
+                change = round((baskets[years[-1]] - baskets[years[0]])
+                               * 100 / baskets[years[0]], 1)
+            months.append({
+                "month": Filter.MONTHS[number - 1],
+                "baskets": baskets,
+                "change": change,
+            })
+        return {"years": years, "totals": totals, "months": months}
+
+    def _share(self, part, whole):
+        """Return part as a percentage of whole, to one decimal place."""
+        return round(part * 100 / whole, 1)
 
     def _check_list_length(self, how_many):
         """Raise BasketAnalyticsError if how_many is not from 1 to 20."""

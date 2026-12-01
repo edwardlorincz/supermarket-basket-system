@@ -798,6 +798,23 @@ class TestSummaries(RepositoryTestCase):
         self.assertEqual(self.repeat_items(20, member_number=2000),
                          [("bread", 1), ("soda", 1)])
 
+    # Baskets per member
+
+    def test_baskets_per_member_fewest_first(self):
+        # 3000, 4000 and 5000 have 1 basket, 2000 has 2, 1000 has 3.
+        self.assertEqual(self.repository.baskets_per_member(Filter()), [
+            {"baskets": 1, "members": 3},
+            {"baskets": 2, "members": 1},
+            {"baskets": 3, "members": 1},
+        ])
+
+    def test_baskets_per_member_follow_the_filter(self):
+        # Only 2015-03 is left: 1000, 2000 and 4000 have 1 basket each.
+        self.assertEqual(
+            self.repository.baskets_per_member(Filter(month=3)),
+            [{"baskets": 1, "members": 3}],
+        )
+
     # Baskets per day and basket sizes
 
     def test_baskets_per_day_earliest_first(self):
@@ -850,6 +867,7 @@ class TestSummaries(RepositoryTestCase):
         self.assertEqual(self.repository.baskets_per_day(nobody), [])
         self.assertEqual(self.repository.basket_sizes(nobody), [])
         self.assertEqual(self.repository.item_counts(nobody), [])
+        self.assertEqual(self.repository.baskets_per_member(nobody), [])
 
     def test_summaries_are_refused_when_the_database_is_damaged(self):
         with closing(self.manager.connect()) as con:
@@ -876,6 +894,9 @@ class TestSummaries(RepositoryTestCase):
                          728)
         sizes = self.repository.basket_sizes(everything)
         self.assertEqual(sizes[1], {"size": 2, "baskets": 10012})
+        per_member = self.repository.baskets_per_member(everything)
+        self.assertEqual(per_member[0], {"baskets": 1, "members": 349})
+        self.assertEqual(per_member[2], {"baskets": 3, "members": 811})
         top = self.repository.member_activity(everything, 5)
         self.assertEqual(top[0], {"member_number": 3737, "baskets": 11,
                                   "items_bought": 33})

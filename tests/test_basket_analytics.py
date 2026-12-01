@@ -180,9 +180,9 @@ class TestBasketSizes(AnalyticsTestCase):
             "largest": 3,
             "average": 2.0,
             "per_size": [
-                {"size": 1, "baskets": 2},
-                {"size": 2, "baskets": 4},
-                {"size": 3, "baskets": 2},
+                {"size": 1, "baskets": 2, "share": 25.0},
+                {"size": 2, "baskets": 4, "share": 50.0},
+                {"size": 3, "baskets": 2, "share": 25.0},
             ],
         })
 
@@ -207,4 +207,88 @@ class TestBasketSizes(AnalyticsTestCase):
             self.analytics.basket_size_summary(Filter(member_number=9999)),
             {"smallest": None, "largest": None, "average": None,
              "per_size": []},
+        )
+
+
+class TestBasketsPerMember(AnalyticsTestCase):
+
+    def test_members_per_number_of_baskets_with_share(self):
+        self.assertEqual(self.analytics.baskets_per_member(Filter()), [
+            {"baskets": 1, "members": 3, "share": 60.0},
+            {"baskets": 2, "members": 1, "share": 20.0},
+            {"baskets": 3, "members": 1, "share": 20.0},
+        ])
+
+    def test_one_member_with_one_basket(self):
+        self.assertEqual(
+            self.analytics.baskets_per_member(Filter(member_number=3000)),
+            [{"baskets": 1, "members": 1, "share": 100.0}],
+        )
+
+    def test_no_baskets(self):
+        self.assertEqual(
+            self.analytics.baskets_per_member(Filter(member_number=9999)),
+            [],
+        )
+
+
+class TestCompareYears(AnalyticsTestCase):
+
+    def use(self, records):
+        """Replace the baskets with records of (member, date, item)."""
+        rows = []
+        for member, date, item in records:
+            rows.append({"member_number": member, "date": date,
+                         "item": item, "quantity": 1})
+        self.repository.replace_all_baskets(rows)
+
+    def test_months_side_by_side_with_the_change(self):
+        # March: 2 baskets in 2014, 1 in 2015, so down 50%.
+        self.use([(1000, "2014-03-02", "soda"), (2000, "2014-03-09", "soda"),
+                  (1000, "2015-03-05", "soda")])
+        result = self.analytics.compare_years(Filter())
+        self.assertEqual(result["years"], ["2014", "2015"])
+        self.assertEqual(result["totals"], {"2014": 2, "2015": 1})
+        march = result["months"][2]
+        self.assertEqual(march, {"month": "March",
+                                 "baskets": {"2014": 2, "2015": 1},
+                                 "change": -50.0})
+
+    def test_months_go_january_first(self):
+        # The data runs December 2014 to March 2015.
+        months = []
+        for row in self.analytics.compare_years(Filter())["months"]:
+            months.append(row["month"])
+        self.assertEqual(months, ["January", "February", "March",
+                                  "December"])
+
+    def test_no_change_when_a_year_has_no_figure(self):
+        # December has 2014 only; January has 2015 only.
+        result = self.analytics.compare_years(Filter())
+        self.assertEqual(result["months"][3],
+                         {"month": "December", "baskets": {"2014": 1},
+                          "change": None})
+        self.assertEqual(result["months"][0]["change"], None)
+
+    def test_no_change_from_a_month_with_0_baskets(self):
+        # 2014: March and May, so April is filled in as 0; 2015: April.
+        # (Every month between the first and the last is filled in, so
+        # the list runs from January.)
+        self.use([(1000, "2014-03-02", "soda"), (1000, "2014-05-02", "soda"),
+                  (1000, "2015-04-02", "soda")])
+        april = self.analytics.compare_years(Filter())["months"][3]
+        self.assertEqual(april, {"month": "April",
+                                 "baskets": {"2014": 0, "2015": 1},
+                                 "change": None})
+
+    def test_one_year_only(self):
+        result = self.analytics.compare_years(Filter(year=2015))
+        self.assertEqual(result["years"], ["2015"])
+        for row in result["months"]:
+            self.assertEqual(row["change"], None)
+
+    def test_no_baskets(self):
+        self.assertEqual(
+            self.analytics.compare_years(Filter(member_number=9999)),
+            {"years": [], "totals": {}, "months": []},
         )

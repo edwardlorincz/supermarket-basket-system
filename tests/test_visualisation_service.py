@@ -2,22 +2,13 @@
 
 Run from the Project folder with:  python -m unittest
 
-Each chart is drawn without being shown, then its bars, lines and
-labels are read back. matplotlib is set to draw off screen ("Agg"), as
-Streamlit does, so no window opens while the tests run.
+Each chart is built without being shown, then its settings are read
+back with to_dict(): what is drawn (the mark), which field goes on each
+axis, what the hover box shows, the data, the colours, and which charts
+can be zoomed or clicked.
 """
 
 import unittest
-from datetime import datetime
-
-import matplotlib
-
-# Chosen before pyplot is first loaded, so no window ever opens.
-matplotlib.use("Agg")
-
-import matplotlib.colors
-import matplotlib.dates
-import matplotlib.pyplot as plt
 
 from basket_system.basket_analytics import BasketAnalytics
 from basket_system.visualisation_service import (
@@ -26,192 +17,217 @@ from basket_system.visualisation_service import (
 )
 
 
+BLUE = VisualisationService.COLOURS["bars"]
+GREY = VisualisationService.COLOURS["average"]
+
+
 def item_rows(*pairs):
     """Return most_purchased rows for (item, baskets) pairs."""
     rows = []
     for item, baskets in pairs:
-        rows.append({"item": item, "baskets": baskets})
+        rows.append({"item": item, "baskets": baskets, "share": 10.0,
+                     "quantity": baskets + 1})
     return rows
 
 
+def hover_fields(spec):
+    """Return the fields in a chart's hover box, in order."""
+    fields = []
+    for tip in spec["encoding"]["tooltip"]:
+        fields.append(tip["field"])
+    return fields
+
+
 class ChartTestCase(unittest.TestCase):
-    """Gives each test the service and closes its figures afterwards."""
 
     def setUp(self):
         self.charts = VisualisationService()
 
-    def tearDown(self):
-        plt.close("all")
+    def spec(self, chart):
+        """Return a chart's settings as a dictionary."""
+        return chart.to_dict()
 
-    def bar_labels(self, figure):
-        """Return the sideways bar labels from top to bottom."""
-        figure.canvas.draw()
-        labels = []
-        for label in figure.axes[0].get_yticklabels():
-            labels.insert(0, label.get_text())
-        return labels
+    def is_zoomable(self, spec):
+        """Return True if the chart can be zoomed (a bound scale)."""
+        for param in spec.get("params", []):
+            if param.get("bind") == "scales":
+                return True
+        return False
 
-    def bar_lengths(self, figure):
-        """Return the sideways bar lengths from top to bottom."""
-        lengths = []
-        for bar in figure.axes[0].patches:
-            lengths.insert(0, bar.get_width())
-        return lengths
-
-
-class TestColours(ChartTestCase):
-
-    def test_charts_use_the_page_colours(self):
-        colours = VisualisationService.SCREEN_COLOURS
-        self.assertEqual(plt.rcParams["axes.facecolor"],
-                         colours["background"])
-        self.assertEqual(plt.rcParams["figure.facecolor"],
-                         colours["background"])
-        self.assertEqual(plt.rcParams["text.color"], colours["text"])
-
-    def test_bars_are_outlined_so_thin_bars_stay_visible(self):
-        self.assertTrue(plt.rcParams["patch.force_edgecolor"])
-        self.assertEqual(plt.rcParams["patch.edgecolor"],
-                         VisualisationService.SCREEN_COLOURS["bars"])
-
-    def test_dates_use_short_labels(self):
-        self.assertEqual(plt.rcParams["date.converter"], "concise")
-
-    def test_bars_are_the_accent_blue(self):
-        figure = self.charts.most_purchased_chart(item_rows(("soda", 3)))
-        self.assertEqual(
-            matplotlib.colors.to_hex(figure.axes[0].patches[0]
-                                     .get_facecolor()),
-            VisualisationService.SCREEN_COLOURS["bars"].lower(),
-        )
+    def is_clickable(self, spec):
+        """Return True if the chart reports a clicked bar."""
+        for param in spec.get("params", []):
+            if param["name"] == VisualisationService.CLICK:
+                return True
+        return False
 
 
-class TestRankingCharts(ChartTestCase):
+class TestMostPurchasedChart(ChartTestCase):
 
-    def test_most_purchased_first_row_at_the_top(self):
-        figure = self.charts.most_purchased_chart(
-            item_rows(("whole milk", 2363), ("other vegetables", 1827),
-                      ("rolls/buns", 1646))
-        )
-        self.assertEqual(self.bar_labels(figure),
-                         ["whole milk", "other vegetables", "rolls/buns"])
-        self.assertEqual(self.bar_lengths(figure), [2363, 1827, 1646])
-        self.assertEqual(figure.axes[0].get_xlabel(), "Baskets")
+    def test_sideways_blue_bars_first_row_at_the_top(self):
+        spec = self.spec(self.charts.most_purchased_chart(
+            item_rows(("whole milk", 2363), ("soda", 1453))
+        ))
+        self.assertEqual(spec["mark"]["type"], "bar")
+        self.assertEqual(spec["mark"]["color"], BLUE)
+        self.assertEqual(spec["encoding"]["x"]["field"], "Baskets")
+        self.assertEqual(spec["encoding"]["y"]["field"], "Item")
+        # No sorting: the rows' own order, most first, top down.
+        self.assertEqual(spec["encoding"]["y"]["sort"], None)
+        self.assertEqual(spec["data"]["values"][0]["Item"], "whole milk")
 
-    def test_members_are_labelled_with_their_number(self):
-        figure = self.charts.most_active_members_chart([
-            {"member_number": 3737, "baskets": 11, "items_bought": 33},
-            {"member_number": 2271, "baskets": 11, "items_bought": 31},
+    def test_hover_shows_baskets_share_and_quantity(self):
+        spec = self.spec(self.charts.most_purchased_chart(
+            item_rows(("soda", 1453))
+        ))
+        self.assertEqual(hover_fields(spec), [
+            "Item", "Baskets", "% of baskets", "Quantity bought",
         ])
-        self.assertEqual(self.bar_labels(figure),
-                         ["Member 3737", "Member 2271"])
-        self.assertEqual(self.bar_lengths(figure), [11, 11])
+        self.assertEqual(spec["data"]["values"][0], {
+            "Item": "soda", "Baskets": 1453, "% of baskets": "10.0%",
+            "Quantity bought": 1454,
+        })
+
+    def test_bars_can_be_clicked_with_a_hand_pointer(self):
+        spec = self.spec(self.charts.most_purchased_chart(
+            item_rows(("soda", 3))
+        ))
+        self.assertTrue(self.is_clickable(spec))
+        self.assertEqual(spec["params"][0]["select"]["fields"], ["Item"])
+        self.assertEqual(spec["mark"]["cursor"], "pointer")
+
+    def test_counts_are_whole_numbers(self):
+        spec = self.spec(self.charts.most_purchased_chart(
+            item_rows(("soda", 3))
+        ))
+        axis = spec["encoding"]["x"]["axis"]
+        self.assertEqual([axis["format"], axis["tickMinStep"]], ["d", 1])
 
     # Boundary values for the number of bars: 1 and 20
 
     def test_one_bar(self):
-        figure = self.charts.most_purchased_chart(item_rows(("soda", 3)))
-        self.assertEqual(len(figure.axes[0].patches), 1)
-
-    def test_twenty_bars(self):
-        pairs = []
-        for number in range(20):
-            pairs.append(("item " + str(number), 100 - number))
-        figure = self.charts.most_purchased_chart(item_rows(*pairs))
-        self.assertEqual(len(figure.axes[0].patches), 20)
-        self.assertEqual(self.bar_labels(figure)[0], "item 0")
+        spec = self.spec(self.charts.most_purchased_chart(
+            item_rows(("soda", 3))
+        ))
+        self.assertEqual(len(spec["data"]["values"]), 1)
 
     def test_chart_grows_with_the_number_of_bars(self):
-        one = self.charts.most_purchased_chart(item_rows(("a", 1)))
-        many = []
+        one = self.spec(self.charts.most_purchased_chart(
+            item_rows(("a", 1))
+        ))
+        pairs = []
         for number in range(20):
-            many.append(("item " + str(number), 1))
-        twenty = self.charts.most_purchased_chart(item_rows(*many))
-        self.assertTrue(
-            twenty.get_size_inches()[1] > one.get_size_inches()[1]
-        )
-
-    def test_the_rows_given_are_not_changed(self):
-        rows = item_rows(("whole milk", 2363), ("soda", 1715))
-        self.charts.most_purchased_chart(rows)
-        self.assertEqual(rows[0]["item"], "whole milk")
+            pairs.append(("item " + str(number), 20 - number))
+        twenty = self.spec(self.charts.most_purchased_chart(
+            item_rows(*pairs)
+        ))
+        self.assertEqual(len(twenty["data"]["values"]), 20)
+        self.assertTrue(twenty["height"] > one["height"])
 
 
-class TestBasketSizesChart(ChartTestCase):
+class TestMostActiveMembersChart(ChartTestCase):
 
-    def test_one_upright_bar_per_size(self):
-        figure = self.charts.basket_sizes_chart([
-            {"size": 1, "baskets": 205},
-            {"size": 2, "baskets": 10012},
-            {"size": 3, "baskets": 2727},
+    def test_members_by_number_clickable(self):
+        spec = self.spec(self.charts.most_active_members_chart([
+            {"member_number": 3737, "baskets": 11, "items_bought": 33},
+        ]))
+        self.assertEqual(spec["encoding"]["y"]["field"], "Member")
+        self.assertEqual(spec["data"]["values"][0], {
+            "Member": "3737", "Baskets": 11, "Items bought": 33,
+        })
+        self.assertEqual(hover_fields(spec),
+                         ["Member", "Baskets", "Items bought"])
+        self.assertTrue(self.is_clickable(spec))
+
+
+class TestUprightBarCharts(ChartTestCase):
+
+    def test_basket_sizes(self):
+        spec = self.spec(self.charts.basket_sizes_chart([
+            {"size": 1, "baskets": 205, "share": 1.4},
+            {"size": 2, "baskets": 10012, "share": 66.9},
+        ]))
+        self.assertEqual(spec["encoding"]["x"]["field"], "Different items")
+        self.assertEqual(spec["encoding"]["y"]["field"], "Baskets")
+        self.assertEqual(hover_fields(spec),
+                         ["Different items", "Baskets", "% of baskets"])
+        self.assertEqual(spec["data"]["values"][1]["% of baskets"],
+                         "66.9%")
+        self.assertFalse(self.is_clickable(spec))
+
+    def test_baskets_per_member(self):
+        spec = self.spec(self.charts.baskets_per_member_chart([
+            {"baskets": 3, "members": 811, "share": 20.8},
+        ]))
+        self.assertEqual(spec["encoding"]["x"]["field"],
+                         "Baskets per member")
+        self.assertEqual(spec["encoding"]["y"]["field"], "Members")
+        self.assertEqual(hover_fields(spec),
+                         ["Baskets per member", "Members", "% of members"])
+
+
+class TestActivityCharts(ChartTestCase):
+
+    MONTHS = [
+        {"month": "2014-12", "baskets": 1},
+        {"month": "2015-01", "baskets": 0},
+        {"month": "2015-02", "baskets": 5},
+    ]
+
+    def lines(self, spec):
+        """Return each line's baskets, by the line's name."""
+        found = {}
+        for row in spec["data"]["values"]:
+            if row["Line"] not in found:
+                found[row["Line"]] = []
+            found[row["Line"]].append(row["Baskets"])
+        return found
+
+    def test_month_line_and_average_line(self):
+        spec = self.spec(self.charts.activity_chart(
+            self.MONTHS, BasketAnalytics.MONTH
+        ))
+        self.assertEqual(spec["mark"]["type"], "line")
+        # Every month, the 0 month included; the average is flat at 2.
+        self.assertEqual(self.lines(spec), {
+            "Baskets": [1, 0, 5], "Average per month": [2.0, 2.0, 2.0],
+        })
+        self.assertEqual(spec["encoding"]["color"]["scale"]["range"],
+                         [BLUE, GREY])
+
+    def test_month_hover_shows_the_difference_from_the_average(self):
+        spec = self.spec(self.charts.activity_chart(
+            self.MONTHS, BasketAnalytics.MONTH
+        ))
+        self.assertEqual(hover_fields(spec), [
+            "Month", "Line", "Baskets", "Against the average",
         ])
-        axes = figure.axes[0]
-        heights = []
-        for bar in axes.patches:
-            heights.append(bar.get_height())
-        self.assertEqual(heights, [205, 10012, 2727])
-        figure.canvas.draw()
-        labels = []
-        for label in axes.get_xticklabels():
-            labels.append(label.get_text())
-        self.assertEqual(labels, ["1", "2", "3"])
-        self.assertEqual(axes.get_ylabel(), "Baskets")
+        differences = []
+        for row in spec["data"]["values"]:
+            if row["Line"] == "Baskets":
+                differences.append(row["Against the average"])
+        self.assertEqual(differences, ["-1.0", "-2.0", "+3.0"])
 
-
-class TestActivityChart(ChartTestCase):
-
-    def test_month_line_goes_through_every_month(self):
-        figure = self.charts.activity_chart([
-            {"month": "2014-12", "baskets": 1},
-            {"month": "2015-01", "baskets": 0},
-            {"month": "2015-02", "baskets": 5},
-        ], BasketAnalytics.MONTH)
-        line = figure.axes[0].get_lines()[0]
-        self.assertEqual(list(line.get_ydata()), [1, 0, 5])
-
-    def test_month_has_a_flat_average_line_and_a_legend(self):
-        figure = self.charts.activity_chart([
-            {"month": "2014-12", "baskets": 1},
-            {"month": "2015-01", "baskets": 0},
-            {"month": "2015-02", "baskets": 5},
-        ], BasketAnalytics.MONTH)
-        average = figure.axes[0].get_lines()[1]
-        self.assertEqual(list(average.get_ydata()), [2.0, 2.0])
-        legend = []
-        for text in figure.axes[0].get_legend().get_texts():
-            legend.append(text.get_text())
-        self.assertEqual(legend, ["Baskets", "Average per month"])
-
-    def test_one_month(self):
-        figure = self.charts.activity_chart(
-            [{"month": "2014-12", "baskets": 4}], BasketAnalytics.MONTH
-        )
-        self.assertEqual(
-            list(figure.axes[0].get_lines()[1].get_ydata()), [4.0, 4.0]
-        )
-
-    def test_day_bars_sit_at_their_real_dates(self):
-        figure = self.charts.activity_chart([
+    def test_day_bars_at_their_dates_and_zoomable(self):
+        spec = self.spec(self.charts.activity_chart([
             {"date": "2014-12-31", "baskets": 1},
             {"date": "2015-01-10", "baskets": 2},
-        ], BasketAnalytics.DAY)
-        bars = figure.axes[0].patches
-        self.assertEqual(len(bars), 2)
-        centres = []
-        for bar in bars:
-            centres.append(bar.get_x() + bar.get_width() / 2)
-        expected = matplotlib.dates.date2num(
-            [datetime(2014, 12, 31), datetime(2015, 1, 10)]
-        )
-        self.assertEqual(centres, list(expected))
-        # Ten days apart: the nine days between have no bar.
-        self.assertEqual(centres[1] - centres[0], 10)
+        ], BasketAnalytics.DAY))
+        self.assertEqual(spec["mark"]["type"], "bar")
+        self.assertEqual(spec["encoding"]["x"]["timeUnit"], "yearmonthdate")
+        self.assertEqual(spec["encoding"]["x"]["type"], "temporal")
+        self.assertEqual(len(spec["data"]["values"]), 2)
+        self.assertTrue(self.is_zoomable(spec))
 
-    def test_day_view_has_no_average_line(self):
-        figure = self.charts.activity_chart(
-            [{"date": "2015-01-10", "baskets": 2}], BasketAnalytics.DAY
-        )
-        self.assertEqual(figure.axes[0].get_lines(), [])
+    def test_only_the_day_chart_can_be_zoomed(self):
+        month = self.spec(self.charts.activity_chart(
+            self.MONTHS, BasketAnalytics.MONTH
+        ))
+        ranking = self.spec(self.charts.most_purchased_chart(
+            item_rows(("soda", 3))
+        ))
+        self.assertFalse(self.is_zoomable(month))
+        self.assertFalse(self.is_zoomable(ranking))
 
     def test_unknown_period_is_refused(self):
         with self.assertRaises(VisualisationServiceError) as caught:
@@ -219,41 +235,107 @@ class TestActivityChart(ChartTestCase):
         self.assertTrue('"week"' in str(caught.exception))
 
 
-class TestWholeNumbers(ChartTestCase):
+class TestCompareYearsChart(ChartTestCase):
 
-    def whole(self, ticks):
-        """Return True if every tick mark is a whole number."""
-        for tick in ticks:
-            if tick != int(tick):
-                return False
-        return True
+    COMPARISON = {
+        "years": ["2014", "2015"],
+        "totals": {"2014": 2, "2015": 1},
+        "months": [
+            {"month": "March", "baskets": {"2014": 2, "2015": 1},
+             "change": -50.0},
+            {"month": "December", "baskets": {"2014": 1}, "change": None},
+        ],
+    }
 
-    def test_few_baskets_count_in_whole_numbers(self):
-        figure = self.charts.activity_chart([
-            {"date": "2014-04-01", "baskets": 1},
-            {"date": "2015-05-01", "baskets": 1},
-        ], BasketAnalytics.DAY)
-        figure.canvas.draw()
-        self.assertTrue(self.whole(figure.axes[0].get_yticks()))
+    def test_one_line_per_year_latest_in_blue(self):
+        spec = self.spec(self.charts.compare_years_chart(self.COMPARISON))
+        line = spec["layer"][0]
+        self.assertEqual(line["mark"]["type"], "line")
+        self.assertEqual(line["encoding"]["color"]["scale"]["range"],
+                         [GREY, BLUE])
+        # A year with no figure for a month has no point there.
+        self.assertEqual(len(line["data"]["values"]), 3)
 
-    def test_month_axis_counts_in_whole_numbers(self):
-        figure = self.charts.activity_chart([
-            {"month": "2014-12", "baskets": 1},
-            {"month": "2015-01", "baskets": 2},
-        ], BasketAnalytics.MONTH)
-        figure.canvas.draw()
-        self.assertTrue(self.whole(figure.axes[0].get_yticks()))
+    def test_hover_column_shows_each_year_and_the_change(self):
+        spec = self.spec(self.charts.compare_years_chart(self.COMPARISON))
+        column = spec["layer"][1]
+        self.assertEqual(column["mark"]["opacity"], 0)
+        self.assertEqual(hover_fields(column),
+                         ["Month", "In 2014", "In 2015", "Change"])
+        self.assertEqual(column["data"]["values"][0], {
+            "Month": "March", "In 2014": 2, "In 2015": 1,
+            "Change": "-50.0%",
+        })
+        self.assertEqual(column["data"]["values"][1]["Change"], "")
 
-    def test_ranking_axis_counts_in_whole_numbers(self):
-        figure = self.charts.most_purchased_chart(
-            item_rows(("soda", 2), ("eggs", 1))
+    def test_one_year_is_blue(self):
+        spec = self.spec(self.charts.compare_years_chart({
+            "years": ["2015"], "totals": {"2015": 1},
+            "months": [{"month": "March", "baskets": {"2015": 1},
+                        "change": None}],
+        }))
+        self.assertEqual(
+            spec["layer"][0]["encoding"]["color"]["scale"]["range"], [BLUE]
         )
-        figure.canvas.draw()
-        self.assertTrue(self.whole(figure.axes[0].get_xticks()))
 
-    def test_basket_sizes_axis_counts_in_whole_numbers(self):
-        figure = self.charts.basket_sizes_chart(
-            [{"size": 1, "baskets": 1}, {"size": 2, "baskets": 2}]
-        )
-        figure.canvas.draw()
-        self.assertTrue(self.whole(figure.axes[0].get_yticks()))
+
+class TestEveryChart(ChartTestCase):
+
+    def every_chart(self):
+        """Return the settings of one chart of each kind."""
+        return [
+            self.spec(self.charts.most_purchased_chart(
+                item_rows(("soda", 3)))),
+            self.spec(self.charts.most_active_members_chart([
+                {"member_number": 3737, "baskets": 1, "items_bought": 1}])),
+            self.spec(self.charts.basket_sizes_chart([
+                {"size": 1, "baskets": 1, "share": 100.0}])),
+            self.spec(self.charts.baskets_per_member_chart([
+                {"baskets": 1, "members": 1, "share": 100.0}])),
+            self.spec(self.charts.activity_chart(
+                [{"month": "2015-01", "baskets": 1}],
+                BasketAnalytics.MONTH)),
+            self.spec(self.charts.activity_chart(
+                [{"date": "2015-01-01", "baskets": 1}],
+                BasketAnalytics.DAY)),
+            self.spec(self.charts.compare_years_chart({
+                "years": ["2015"], "totals": {"2015": 1},
+                "months": [{"month": "January", "baskets": {"2015": 1},
+                            "change": None}]})),
+        ]
+
+    def test_every_menu_keeps_only_the_save_options(self):
+        for spec in self.every_chart():
+            self.assertEqual(spec["usermeta"], VisualisationService.MENU)
+        actions = VisualisationService.MENU["embedOptions"]["actions"]
+        self.assertTrue(actions["export"])
+        self.assertFalse(actions["editor"])
+        self.assertFalse(actions["source"])
+        self.assertFalse(actions["compiled"])
+
+    def test_every_chart_has_a_height(self):
+        for spec in self.every_chart():
+            self.assertTrue(spec["height"] > 0)
+
+
+class TestShareText(ChartTestCase):
+
+    def test_a_share_that_rounds_to_0_is_not_shown_as_0(self):
+        self.assertEqual(self.charts.share_text(0.0), "under 0.1%")
+
+    def test_other_shares_as_percentages(self):
+        self.assertEqual(self.charts.share_text(0.1), "0.1%")
+        self.assertEqual(self.charts.share_text(15.8), "15.8%")
+
+
+class TestChangeText(ChartTestCase):
+
+    def test_a_rise_has_a_plus_sign(self):
+        self.assertEqual(self.charts.change_text(4.2), "+4.2%")
+
+    def test_a_fall_and_no_change(self):
+        self.assertEqual(self.charts.change_text(-5.8), "-5.8%")
+        self.assertEqual(self.charts.change_text(0.0), "0.0%")
+
+    def test_nothing_to_compare_is_empty(self):
+        self.assertEqual(self.charts.change_text(None), "")

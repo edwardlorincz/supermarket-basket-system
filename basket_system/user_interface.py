@@ -11,7 +11,6 @@ pages. The other pages are added one at a time.
 import os
 from datetime import datetime
 
-import matplotlib.pyplot as plt
 import streamlit as st
 
 from basket_system.activity_logger import (
@@ -27,6 +26,7 @@ from basket_system.basket_repository import BasketRepositoryError
 from basket_system.data_loader import DataLoadError
 from basket_system.database_manager import DatabaseManagerError
 from basket_system.filter import Filter
+from basket_system.visualisation_service import VisualisationService
 
 
 class UserInterface:
@@ -157,6 +157,9 @@ class UserInterface:
             st.session_state["table_version"] = 0
             st.session_state["filters_version"] = 0
             st.session_state["form_version"] = 0
+            # What the Statistics page remembers: a new number each time
+            # a clicked bar has been applied (see _show_clickable_chart).
+            st.session_state["click_version"] = 0
 
         pages = self._make_pages()
         current_page = st.navigation(
@@ -1071,9 +1074,12 @@ class UserInterface:
             st.dataframe(self._item_rows(result["most_purchased"]),
                          hide_index=True, width="stretch")
         with chart_column:
-            self._show_chart(self._visualisation_service.most_purchased_chart(
-                result["most_purchased"]
-            ))
+            self._show_clickable_chart(
+                self._visualisation_service.most_purchased_chart(
+                    result["most_purchased"]
+                ),
+                "Item",
+            )
 
         table_column = st.columns(self.TABLE_AND_CHART)[0]
         with table_column:
@@ -1088,15 +1094,12 @@ class UserInterface:
         """Return item rows as table rows, with the share as text."""
         table = []
         for row in rows:
-            # A share that rounds to 0 is not "never bought".
-            if row["share"] == 0:
-                share = "under 0.1%"
-            else:
-                share = str(row["share"]) + "%"
             table.append({
                 "Item": row["item"],
                 "Baskets": row["baskets"],
-                "% of baskets": share,
+                "% of baskets": self._visualisation_service.share_text(
+                    row["share"]
+                ),
                 "Quantity": row["quantity"],
             })
         return table
@@ -1133,7 +1136,8 @@ class UserInterface:
         st.dataframe(levels, hide_index=True, width="stretch")
 
     def _members_tab(self, basket_filter):
-        """Show the most active members and the repeat purchases."""
+        """Show the most active members, how many baskets members have,
+        and the repeat purchases."""
         rows = st.columns(3)[0].number_input(
             "Rows", min_value=1, max_value=20, value=self.STARTING_ROWS,
             step=1, key="members_rows",
@@ -1155,8 +1159,32 @@ class UserInterface:
                 })
             st.dataframe(table, hide_index=True, width="stretch")
         with chart_column:
+            self._show_clickable_chart(
+                self._visualisation_service.most_active_members_chart(
+                    members
+                ),
+                "Member",
+            )
+
+        per_member = self._basket_analytics.baskets_per_member(basket_filter)
+        table_column, chart_column = st.columns(self.TABLE_AND_CHART)
+        with table_column:
+            st.subheader("Baskets per member")
+            table = []
+            for row in per_member:
+                table.append({
+                    "Baskets": row["baskets"],
+                    "Members": row["members"],
+                    "% of members": self._visualisation_service.share_text(
+                        row["share"]
+                    ),
+                })
+            st.dataframe(table, hide_index=True, width="stretch")
+        with chart_column:
             self._show_chart(
-                self._visualisation_service.most_active_members_chart(members)
+                self._visualisation_service.baskets_per_member_chart(
+                    per_member
+                )
             )
 
         table_column = st.columns(self.TABLE_AND_CHART)[0]
@@ -1197,6 +1225,9 @@ class UserInterface:
                 table.append({
                     "Different items": row["size"],
                     "Baskets": row["baskets"],
+                    "% of baskets": self._visualisation_service.share_text(
+                        row["share"]
+                    ),
                 })
             st.dataframe(table, hide_index=True, width="stretch")
         with chart_column:
@@ -1205,9 +1236,13 @@ class UserInterface:
             ))
 
     def _activity_tab(self, basket_filter):
-        """Show baskets per month or per day, and the busiest and quietest."""
-        view = st.radio("View by", ["Month", "Day"], horizontal=True,
-                        key="activity_view")
+        """Show baskets per month or per day with the busiest and
+        quietest, or the years side by side."""
+        view = st.radio("View by", ["Month", "Day", "Compare years"],
+                        horizontal=True, key="activity_view")
+        if view == "Compare years":
+            self._compare_years(basket_filter)
+            return
         if view == "Month":
             period = BasketAnalytics.MONTH
             when = "month"
@@ -1251,6 +1286,72 @@ class UserInterface:
             self._show_chart(
                 self._visualisation_service.activity_chart(rows, period)
             )
+            if period == BasketAnalytics.DAY:
+                st.caption(
+                    "Scroll to zoom, drag to move, double-click to reset."
+                )
+
+    def _compare_years(self, basket_filter):
+        """Show each month's baskets for every year, side by side."""
+        comparison = self._basket_analytics.compare_years(basket_filter)
+        years = comparison["years"]
+        totals = comparison["totals"]
+
+        if len(years) == 1:
+            st.caption(
+                "Only " + years[0] + " is in these baskets, so there is "
+                "nothing to compare."
+            )
+        else:
+            first = years[0]
+            last = years[-1]
+            difference = totals[last] - totals[first]
+            months_down = 0
+            months_compared = 0
+            for row in comparison["months"]:
+                if row["change"] is not None:
+                    months_compared = months_compared + 1
+                    if row["change"] < 0:
+                        months_down = months_down + 1
+            if difference == 0:
+                summary = (last + " had the same number of baskets as "
+                           + first)
+            else:
+                more_or_fewer = "more"
+                if difference < 0:
+                    more_or_fewer = "fewer"
+                percent = round(abs(difference) * 100 / totals[first], 1)
+                summary = (
+                    last + " had " + self._number(abs(difference)) + " "
+                    + more_or_fewer + " baskets than " + first + " ("
+                    + str(percent) + "% " + more_or_fewer + ")"
+                )
+            if months_compared > 0 and months_down == months_compared:
+                how_many = "all " + self._count(months_compared, "month")
+            else:
+                how_many = (str(months_down) + " of the "
+                            + self._count(months_compared, "month"))
+            st.caption(
+                summary + ", and fewer in " + how_many + " with a figure "
+                "for both years."
+            )
+
+        table_column, chart_column = st.columns(self.TABLE_AND_CHART)
+        with table_column:
+            table = []
+            for row in comparison["months"]:
+                line = {"Month": row["month"]}
+                for year in years:
+                    line[year] = row["baskets"].get(year)
+                line["Change"] = self._visualisation_service.change_text(
+                    row["change"]
+                )
+                table.append(line)
+            st.dataframe(table, hide_index=True, width="stretch")
+        with chart_column:
+            self._show_chart(
+                self._visualisation_service.compare_years_chart(comparison)
+            )
 
     def _when(self, text):
         """Return a month or date in words, such as "May 2014" or
@@ -1261,15 +1362,48 @@ class UserInterface:
         # The day of the month without a leading 0, such as "1", not "01".
         return str(day.day) + day.strftime(" %B %Y")
 
-    def _show_chart(self, figure):
-        """Show a chart, then close it.
+    def _show_chart(self, chart):
+        """Show a chart across the width of its column."""
+        st.altair_chart(chart, use_container_width=True)
 
-        matplotlib keeps every figure until it is closed, and the page is
-        drawn again on every click. (plt.close is beyond the lecture
-        materials; agreed as an exception, build log entry 92.)
+    def _show_clickable_chart(self, chart, field):
+        """Show a ranking chart whose bars can be clicked.
+
+        field is "Member" or "Item". A click adds that member or item to
+        the filters already set, and the whole page follows. Streamlit
+        remembers a chart's last click, so the click is applied once and
+        the chart is then given a new key; otherwise the old click would
+        come back on the next redraw, even after Clear filters.
         """
-        st.pyplot(figure)
-        plt.close(figure)
+        key = ("ranking_" + field + "_"
+               + str(st.session_state["click_version"]))
+        event = st.altair_chart(chart, use_container_width=True,
+                                on_select="rerun", key=key)
+        st.caption("Click a bar to filter by it.")
+
+        clicked = event["selection"][VisualisationService.CLICK]
+        if len(clicked) == 0:
+            return
+        current = st.session_state["filter"]
+        member_number = current.member_number
+        item = current.item
+        if field == "Member":
+            member_number = int(clicked[0][field])
+        else:
+            item = clicked[0][field]
+        st.session_state["filter"] = Filter(
+            member_number=member_number, item=item,
+            date_from=current.date_from, date_to=current.date_to,
+            month=current.month, year=current.year,
+            smallest_basket=current.smallest_basket,
+            largest_basket=current.largest_basket,
+        )
+        st.session_state["click_version"] += 1
+        # The Filters bar's fields start again from the new filter, and
+        # the Records table starts with no basket selected.
+        st.session_state["filters_version"] += 1
+        st.session_state["table_version"] += 1
+        st.rerun()
 
     def _count(self, count, word):
         """Return count and word, such as "1 basket" or "8 baskets"."""
