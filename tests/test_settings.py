@@ -18,9 +18,10 @@ exports = exports
 log = logs/activity.log
 
 [analysis]
-top_items = 10
-recommendations = 5
-strong_link_cutoff = 20
+starting_rows = 10
+link_minimum = 5
+strong_lift = 1.5
+related_steps = 2
 
 [dataset]
 date_format = %d-%m-%Y
@@ -43,14 +44,20 @@ class TestSettings(unittest.TestCase):
         with open(self.file_path, "w") as file:
             file.write(text)
 
+    def write_rows(self, value):
+        """Write the good file with starting_rows set to value."""
+        self.write_file(GOOD_FILE.replace("starting_rows = 10",
+                                          "starting_rows = " + value))
+
     # A good file
 
     def test_good_file_gives_numbers(self):
         self.write_file(GOOD_FILE)
         settings = Settings(self.file_path)
-        self.assertEqual(settings.top_items, 10)
-        self.assertEqual(settings.recommendations, 5)
-        self.assertEqual(settings.strong_link_cutoff, 20)
+        self.assertEqual(settings.starting_rows, 10)
+        self.assertEqual(settings.link_minimum, 5)
+        self.assertEqual(settings.strong_lift, 1.5)
+        self.assertEqual(settings.related_steps, 2)
 
     def test_good_file_gives_date_format(self):
         self.write_file(GOOD_FILE)
@@ -78,7 +85,7 @@ class TestSettings(unittest.TestCase):
         self.write_file(GOOD_FILE)
         settings = Settings(self.file_path)
         with self.assertRaises(AttributeError):
-            settings.top_items = 99
+            settings.starting_rows = 99
 
     # A missing or broken file
 
@@ -104,7 +111,7 @@ class TestSettings(unittest.TestCase):
             Settings(self.file_path)
 
     def test_missing_value(self):
-        self.write_file(GOOD_FILE.replace("top_items = 10", ""))
+        self.write_file(GOOD_FILE.replace("starting_rows = 10", ""))
         with self.assertRaises(SettingsError):
             Settings(self.file_path)
 
@@ -117,42 +124,78 @@ class TestSettings(unittest.TestCase):
 
     def test_message_names_the_bad_value(self):
         self.write_file(
-            GOOD_FILE.replace("top_items = 10", "top_items = lots")
+            GOOD_FILE.replace("starting_rows = 10", "starting_rows = lots")
         )
         with self.assertRaises(SettingsError) as caught:
             Settings(self.file_path)
-        self.assertTrue("top_items" in str(caught.exception))
+        self.assertTrue("starting_rows" in str(caught.exception))
 
     # Numbers: bad types and boundary values
 
     def test_number_written_as_words(self):
-        self.write_file(GOOD_FILE.replace("top_items = 10", "top_items = ten"))
+        self.write_rows("ten")
         with self.assertRaises(SettingsError):
             Settings(self.file_path)
 
     def test_number_with_decimal_point(self):
-        self.write_file(GOOD_FILE.replace("top_items = 10", "top_items = 2.5"))
+        self.write_rows("2.5")
         with self.assertRaises(SettingsError):
             Settings(self.file_path)
 
     def test_negative_number(self):
-        self.write_file(GOOD_FILE.replace("top_items = 10", "top_items = -1"))
+        self.write_rows("-1")
         with self.assertRaises(SettingsError):
             Settings(self.file_path)
 
     def test_zero_is_refused(self):
-        self.write_file(GOOD_FILE.replace("top_items = 10", "top_items = 0"))
+        self.write_rows("0")
         with self.assertRaises(SettingsError):
             Settings(self.file_path)
 
     def test_one_is_accepted(self):
-        self.write_file(GOOD_FILE.replace("top_items = 10", "top_items = 1"))
+        self.write_rows("1")
         settings = Settings(self.file_path)
-        self.assertEqual(settings.top_items, 1)
+        self.assertEqual(settings.starting_rows, 1)
 
     def test_each_number_is_checked(self):
-        for name in ["recommendations = 5", "strong_link_cutoff = 20"]:
+        for name in ["link_minimum = 5", "related_steps = 2"]:
             bad = name.split(" = ")[0] + " = 0"
             self.write_file(GOOD_FILE.replace(name, bad))
             with self.assertRaises(SettingsError):
                 Settings(self.file_path)
+
+    # The most rows a list starts with: 20 | 21
+
+    def test_twenty_starting_rows_is_accepted(self):
+        self.write_file(
+            GOOD_FILE.replace("starting_rows = 10", "starting_rows = 20")
+        )
+        self.assertEqual(Settings(self.file_path).starting_rows, 20)
+
+    def test_twenty_one_starting_rows_is_refused(self):
+        self.write_file(
+            GOOD_FILE.replace("starting_rows = 10", "starting_rows = 21")
+        )
+        with self.assertRaises(SettingsError) as caught:
+            Settings(self.file_path)
+        self.assertTrue("starting_rows" in str(caught.exception))
+
+    # The strong lift may have a decimal point, and must be above zero
+
+    def test_strong_lift_whole_number_is_accepted(self):
+        self.write_file(GOOD_FILE.replace("strong_lift = 1.5",
+                                          "strong_lift = 2"))
+        self.assertEqual(Settings(self.file_path).strong_lift, 2.0)
+
+    def test_strong_lift_bad_values_are_refused(self):
+        for bad in ["0", "-1.5", "high", "0.0"]:
+            self.write_file(GOOD_FILE.replace("strong_lift = 1.5",
+                                              "strong_lift = " + bad))
+            with self.assertRaises(SettingsError) as caught:
+                Settings(self.file_path)
+            self.assertTrue("strong_lift" in str(caught.exception), bad)
+
+    def test_small_strong_lift_is_accepted(self):
+        self.write_file(GOOD_FILE.replace("strong_lift = 1.5",
+                                          "strong_lift = 0.1"))
+        self.assertEqual(Settings(self.file_path).strong_lift, 0.1)

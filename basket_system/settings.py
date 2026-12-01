@@ -23,9 +23,13 @@ class Settings:
     # Every section the file must have, and the values inside each one.
     REQUIRED = {
         "paths": ["dataset", "database", "exports", "log"],
-        "analysis": ["top_items", "recommendations", "strong_link_cutoff"],
+        "analysis": ["starting_rows", "link_minimum", "strong_lift",
+                     "related_steps"],
         "dataset": ["date_format"],
     }
+
+    # A list on the page shows at most this many rows.
+    MOST_ROWS = 20
 
     def __init__(self, file_path="settings.ini"):
         """Read the settings file at file_path and check it.
@@ -60,12 +64,20 @@ class Settings:
         self._exports_folder = os.path.join(folder, parser["paths"]["exports"])
         self._log_path = os.path.join(folder, parser["paths"]["log"])
 
-        self._top_items = self._whole_number_above_zero(parser, "top_items")
-        self._recommendations = self._whole_number_above_zero(
-            parser, "recommendations"
+        self._starting_rows = self._whole_number_above_zero(
+            parser, "starting_rows"
         )
-        self._strong_link_cutoff = self._whole_number_above_zero(
-            parser, "strong_link_cutoff"
+        if self._starting_rows > self.MOST_ROWS:
+            raise SettingsError(
+                "starting_rows must be from 1 to " + str(self.MOST_ROWS)
+                + ", not " + str(self._starting_rows)
+            )
+        self._link_minimum = self._whole_number_above_zero(
+            parser, "link_minimum"
+        )
+        self._strong_lift = self._number_above_zero(parser, "strong_lift")
+        self._related_steps = self._whole_number_above_zero(
+            parser, "related_steps"
         )
 
         self._date_format = parser["dataset"]["date_format"]
@@ -103,6 +115,22 @@ class Settings:
             raise SettingsError(message)
         return number
 
+    def _number_above_zero(self, parser, name):
+        """Return the [analysis] value called name as a number, which may
+        have a decimal point, such as 1.5.
+
+        Raises SettingsError if it is not a number above zero.
+        """
+        text = parser["analysis"][name]
+        message = name + " must be a number above zero, not '" + text + "'"
+        try:
+            number = float(text)
+        except ValueError:
+            raise SettingsError(message)
+        if not number > 0:
+            raise SettingsError(message)
+        return number
+
     @property
     def dataset_path(self):
         """Where the supermarket dataset (CSV file) is."""
@@ -124,19 +152,25 @@ class Settings:
         return self._log_path
 
     @property
-    def top_items(self):
-        """How many items the "most bought" lists show."""
-        return self._top_items
+    def starting_rows(self):
+        """How many rows every list on the page starts with (1 to 20)."""
+        return self._starting_rows
 
     @property
-    def recommendations(self):
-        """How many items are recommended for a chosen item."""
-        return self._recommendations
+    def link_minimum(self):
+        """The fewest baskets two items must share for their link to be
+        trusted."""
+        return self._link_minimum
 
     @property
-    def strong_link_cutoff(self):
-        """Pairs bought together fewer times than this are ignored by BFS."""
-        return self._strong_link_cutoff
+    def strong_lift(self):
+        """The lift at or above which a link is strong, such as 1.5."""
+        return self._strong_lift
+
+    @property
+    def related_steps(self):
+        """How many steps the breadth-first search goes."""
+        return self._related_steps
 
     @property
     def date_format(self):

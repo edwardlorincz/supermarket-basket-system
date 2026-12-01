@@ -29,6 +29,15 @@ from basket_system.settings import Settings
 from tests.test_basket_repository import SUMMARY_RECORDS
 
 
+class LinkSettings:
+    """Stands in for Settings in the item links tests, with a lower
+    minimum and lift so a small set of baskets can show every rule."""
+
+    link_minimum = 2
+    strong_lift = 1.2
+    related_steps = 2
+
+
 def names(rows):
     """Return just the item names from table rows, in order."""
     found = []
@@ -48,7 +57,8 @@ class AlgorithmTestCase(unittest.TestCase):
         )
         self.repository = BasketRepository(manager)
         self.repository.replace_all_baskets(SUMMARY_RECORDS)
-        self.service = AlgorithmService(self.repository, InputValidator())
+        self.service = AlgorithmService(self.repository, InputValidator(),
+                                        LinkSettings())
 
     def tearDown(self):
         DatabaseManager._instance = None
@@ -201,13 +211,180 @@ class TestChecksAndEmptyResults(AlgorithmTestCase):
         })
 
 
+# For the item links tests: 28 baskets, worked out by hand.
+#   Baskets holding each item: apple 9, yogurt 6, dates 6, kiwi 5,
+#   melon 5, grapes 7, cheese 4, eggs 3, fig 1.
+#   Bought together (lift = share of apple's baskets with the other item
+#   / the other item's share of all 28 baskets):
+#     apple + yogurt   3   (3/9) / (6/28) = 1.56
+#     apple + kiwi     2   (2/9) / (5/28) = 1.24
+#     apple + grapes   2   (2/9) / (7/28) = 0.89
+#     apple + cheese   1   apple + fig  1   (below the minimum of 2)
+#     yogurt + dates   2   1.56          kiwi + dates   2   1.87
+#     dates + eggs     2   3.11          cheese + melon 3   4.2
+LINK_BASKETS = [
+    ["apple", "yogurt"], ["apple", "yogurt"], ["apple", "yogurt"],
+    ["yogurt", "dates"], ["yogurt", "dates"],
+    ["apple", "kiwi"], ["apple", "kiwi"],
+    ["kiwi", "dates"], ["kiwi", "dates"],
+    ["dates", "eggs"], ["dates", "eggs"],
+    ["apple", "cheese"], ["cheese", "melon"], ["cheese", "melon"],
+    ["cheese", "melon"],
+    ["apple", "fig"], ["melon"],
+    ["apple", "grapes"], ["apple", "grapes"], ["grapes"], ["grapes"],
+    ["grapes"], ["grapes"], ["grapes"],
+    ["eggs"], ["melon"], ["yogurt"], ["kiwi"],
+]
+
+
+class TestItemLinks(AlgorithmTestCase):
+
+    def setUp(self):
+        super().setUp()
+        # One basket per member, all on one day.
+        records = []
+        member = 1000
+        for basket in LINK_BASKETS:
+            for item in basket:
+                records.append({"member_number": member,
+                                "date": "2015-03-01", "item": item,
+                                "quantity": 1})
+            member = member + 1
+        self.repository.replace_all_baskets(records)
+
+    def links(self, item="apple", how_many=20):
+        """Return item_links for item."""
+        return self.service.item_links(item, how_many)
+
+    def test_items_for_the_picker_in_name_order(self):
+        self.assertEqual(self.links()["items"], [
+            "apple", "cheese", "dates", "eggs", "fig", "grapes", "kiwi",
+            "melon", "yogurt",
+        ])
+
+    # Also bought: by lift, from at least the minimum of baskets
+
+    def test_also_bought_ranked_by_lift(self):
+        self.assertEqual(self.links()["also_bought"], [
+            {"item": "yogurt", "together": 3, "confidence": 33.3,
+             "lift": 1.56},
+            {"item": "kiwi", "together": 2, "confidence": 22.2,
+             "lift": 1.24},
+            {"item": "grapes", "together": 2, "confidence": 22.2,
+             "lift": 0.89},
+        ])
+
+    def test_exactly_the_minimum_is_kept_one_below_is_not(self):
+        # kiwi: 2 baskets (the minimum) kept; fig: 1 basket left out,
+        # even though its lift (3.11) would put it first.
+        found = names(self.links()["also_bought"])
+        self.assertTrue("kiwi" in found)
+        self.assertFalse("fig" in found)
+
+    def test_also_bought_cut_to_how_many(self):
+        self.assertEqual(names(self.links(how_many=1)["also_bought"]),
+                         ["yogurt"])
+
+    def test_an_item_with_no_partner_above_the_minimum(self):
+        result = self.links("fig")
+        self.assertEqual(result["also_bought"], [])
+        self.assertEqual(result["related"], [])
+
+    # Related items: breadth-first search over strong links
+
+    def test_related_items_by_step_strongest_first(self):
+        # yogurt (1.56) comes before kiwi (1.24), though kiwi is first by
+        # name; grapes (0.89) is not a strong link. dates is reached in
+        # step 2 through yogurt, the strongest first step; eggs would be
+        # step 3, past the limit of 2.
+        self.assertEqual(self.links()["related"], [
+            {"item": "yogurt", "step": 1, "through": "apple",
+             "lift": 1.56},
+            {"item": "kiwi", "step": 1, "through": "apple", "lift": 1.24},
+            {"item": "dates", "step": 2, "through": "yogurt",
+             "lift": 1.56},
+        ])
+
+    def test_search_stops_after_the_set_number_of_steps(self):
+        for row in self.links()["related"]:
+            self.assertTrue(row["step"] <= LinkSettings.related_steps)
+
+    def test_search_from_the_middle_of_a_chain(self):
+        # From dates: eggs (3.11), kiwi (1.87), yogurt (1.56); then
+        # apple through kiwi, the strongest first step linked to it.
+        self.assertEqual(self.links("dates")["related"], [
+            {"item": "eggs", "step": 1, "through": "dates", "lift": 3.11},
+            {"item": "kiwi", "step": 1, "through": "dates", "lift": 1.87},
+            {"item": "yogurt", "step": 1, "through": "dates",
+             "lift": 1.56},
+            {"item": "apple", "step": 2, "through": "kiwi", "lift": 1.24},
+        ])
+
+    # Common combinations: by baskets together, ties in name order
+
+    def test_combinations_by_count_ties_in_name_order(self):
+        combinations = self.links()["combinations"]
+        pairs = []
+        for row in combinations:
+            pairs.append((row["first"], row["second"], row["together"]))
+        self.assertEqual(pairs[:4], [
+            ("apple", "yogurt", 3), ("cheese", "melon", 3),
+            ("apple", "grapes", 2), ("apple", "kiwi", 2),
+        ])
+        self.assertEqual(combinations[0]["share"], 10.7)
+        self.assertEqual(combinations[0]["lift"], 1.56)
+
+    def test_combinations_cut_to_how_many(self):
+        self.assertEqual(len(self.links(how_many=2)["combinations"]), 2)
+
+    # Facts for "How it works"
+
+    def test_facts(self):
+        self.assertEqual(self.links()["facts"], {
+            "items": 9, "pairs": 9, "strong_links": 6, "degree": 5,
+        })
+
+    # Checks
+
+    def test_unknown_item_is_refused(self):
+        with self.assertRaises(AlgorithmServiceError) as caught:
+            self.links("dragon fruit")
+        self.assertTrue("dragon fruit" in str(caught.exception))
+
+    def test_list_length_is_checked(self):
+        for bad in [0, 21]:
+            with self.assertRaises(AlgorithmServiceError):
+                self.links(how_many=bad)
+        self.assertEqual(len(self.links(how_many=1)["combinations"]), 1)
+
+
 class TestRealDataset(AlgorithmTestCase):
 
-    def test_real_dataset(self):
+    def load_real_dataset(self):
+        """Replace the baskets with the real dataset."""
         settings = Settings("settings.ini")
         rows = DataLoader(settings.dataset_path).load()
         cleaner = DataCleaner(InputValidator(), settings.date_format)
         self.repository.replace_all_baskets(cleaner.clean(rows))
+        return settings
+
+    def test_real_item_links(self):
+        settings = self.load_real_dataset()
+        service = AlgorithmService(self.repository, InputValidator(),
+                                   settings)
+        result = service.item_links("frankfurter", 5)
+        self.assertEqual(result["also_bought"][0]["item"], "mustard")
+        self.assertEqual(result["also_bought"][0]["lift"], 2.3)
+        steps = {1: 0, 2: 0}
+        for row in result["related"]:
+            steps[row["step"]] = steps[row["step"]] + 1
+        self.assertEqual(steps, {1: 8, 2: 15})
+        top = result["combinations"][0]
+        self.assertEqual([top["first"], top["second"], top["together"]],
+                         ["other vegetables", "whole milk", 222])
+
+    def test_real_dataset(self):
+        self.load_real_dataset()
 
         result = self.statistics(how_many=3)
         self.assertEqual(result["most_purchased"][0], {

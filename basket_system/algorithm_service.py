@@ -1,10 +1,21 @@
 """Answering questions with the system's data structures.
 
 The AlgorithmService class stores no data. Each time it is asked, it
-builds the search tree from the database and walks it. It writes no
-SQL: it asks the BasketRepository, the only class that does.
+builds the search tree or the item graph from the database and walks
+it. It writes no SQL: it asks the BasketRepository, the only class that
+does.
+
+Three measures from market basket analysis are used, each a plain
+division: support (the share of all baskets holding an item or pair),
+confidence (the share of one item's baskets that also hold another) and
+lift (confidence divided by the other item's support: above 1 means the
+two are bought together more often than chance).
 """
 
+from collections import deque
+
+from basket_system.filter import Filter
+from basket_system.item_graph import ItemGraph
 from basket_system.search_tree import SearchTree
 
 
@@ -13,13 +24,16 @@ class AlgorithmServiceError(Exception):
 
 
 class AlgorithmService:
-    """Uses the search tree to rank items by how often they are bought."""
+    """Uses the search tree to rank items by how often they are bought,
+    and the item graph to find which items go together."""
 
-    def __init__(self, basket_repository, input_validator):
-        """Remember the repository to ask and the validator to check
-        the user's choices with."""
+    def __init__(self, basket_repository, input_validator, settings):
+        """Remember the repository to ask, the validator to check the
+        user's choices with, and the settings that say which links are
+        trusted (link_minimum, strong_lift, related_steps)."""
         self._repository = basket_repository
         self._validator = input_validator
+        self._settings = settings
 
     def item_statistics(self, basket_filter, fewest_baskets, most_baskets,
                         how_many):
@@ -82,6 +96,176 @@ class AlgorithmService:
             "best_height": self._best_height(len(nodes)),
             "worst_height": len(nodes),
         }
+
+    def item_links(self, item, how_many):
+        """Return everything the Item links page shows, as a dictionary.
+
+        The whole dataset is used, with no filters. One graph is built
+        from every basket.
+        "items": every item, in name order.
+        "also_bought": up to how_many items bought with item in at
+        least link_minimum baskets, highest lift first, each
+        {"item", "together", "confidence", "lift"}.
+        "related": the breadth-first search from item over strong links
+        (lift at least strong_lift, from at least link_minimum
+        baskets), up to related_steps steps, each {"item", "step",
+        "through", "lift"}: the item it was reached from and that
+        link's lift.
+        "combinations": up to how_many pairs in the most baskets, each
+        {"first", "second", "together", "share", "lift"}.
+        "facts": the number of "items", "pairs" and "strong_links", and
+        item's "degree" (how many different items it is bought with).
+        Raises AlgorithmServiceError if how_many is not from 1 to 20 or
+        item is not in any basket.
+        """
+        reason = self._validator.check_list_length(how_many)
+        if reason is not None:
+            raise AlgorithmServiceError(reason)
+
+        everything = Filter()
+        baskets = self._repository.find_baskets(everything)
+        counts = {}
+        for row in self._repository.item_counts(everything):
+            counts[row["item"]] = row["baskets"]
+        if item not in counts:
+            raise AlgorithmServiceError(
+                '"' + str(item) + '" is not an item in any basket'
+            )
+
+        graph = self._build_graph(baskets)
+        total = len(baskets)
+
+        also_bought = {}
+        for other in graph.neighbours(item):
+            together = graph.weight(item, other)
+            if together >= self._settings.link_minimum:
+                also_bought[other] = {
+                    "item": other,
+                    "together": together,
+                    "confidence": round(together * 100 / counts[item], 1),
+                    "lift": self._lift(graph, counts, total, item, other),
+                }
+
+        combinations = {}
+        strong_links = 0
+        for first, second, together in graph.edges():
+            # Each pair in name order, so it reads the same every time.
+            if second < first:
+                first, second = second, first
+            lift = self._lift(graph, counts, total, first, second)
+            combinations[first + " + " + second] = {
+                "first": first,
+                "second": second,
+                "together": together,
+                "share": round(together * 100 / total, 1),
+                "lift": lift,
+            }
+            if self._is_strong(together, lift):
+                strong_links = strong_links + 1
+
+        return {
+            "items": sorted(counts),
+            "also_bought": self._ranked(also_bought, "lift", how_many),
+            "related": self._related(graph, counts, total, item),
+            "combinations": self._ranked(combinations, "together",
+                                         how_many),
+            "facts": {
+                "items": len(graph.nodes()),
+                "pairs": len(combinations),
+                "strong_links": strong_links,
+                "degree": graph.degree(item),
+            },
+        }
+
+    def _build_graph(self, baskets):
+        """Return an item graph with every basket's items added."""
+        graph = ItemGraph()
+        for basket in baskets:
+            items = []
+            for line in basket["items"]:
+                items.append(line["item"])
+            graph.add_basket(items)
+        return graph
+
+    def _lift(self, graph, counts, total, first, second):
+        """Return the lift of two items, to two decimal places.
+
+        It is the share of first's baskets that also hold second,
+        divided by the share of all baskets that hold second. It is the
+        same whichever item comes first.
+        """
+        confidence = graph.weight(first, second) / counts[first]
+        support = counts[second] / total
+        return round(confidence / support, 2)
+
+    def _is_strong(self, together, lift):
+        """Return True if a link is trusted and strong enough to follow."""
+        return (together >= self._settings.link_minimum
+                and lift >= self._settings.strong_lift)
+
+    def _strong_neighbours(self, graph, counts, total, item):
+        """Return item's strong links, highest lift first, each
+        {"item", "lift"}."""
+        links = {}
+        for other in graph.neighbours(item):
+            lift = self._lift(graph, counts, total, item, other)
+            if self._is_strong(graph.weight(item, other), lift):
+                links[other] = {"item": other, "lift": lift}
+        return self._ranked(links, "lift", len(links))
+
+    def _related(self, graph, counts, total, start):
+        """Return the items reached from start over strong links.
+
+        This is the breadth-first search taught in the graphs tutorial:
+        a queue of items to visit, and a record of those already seen,
+        here with the step each was reached at and the item it was
+        reached from. It stops after related_steps steps, as in the
+        tutorial's find_destinations_within_hops. Each item's links are
+        followed highest lift first, so an item reachable from two
+        first-step items is shown as reached from the stronger one.
+        """
+        steps = {start: 0}
+        queue = deque([start])
+        found = []
+        while queue:
+            item = queue.popleft()
+            if steps[item] == self._settings.related_steps:
+                continue
+            for link in self._strong_neighbours(graph, counts, total, item):
+                other = link["item"]
+                if other not in steps:
+                    steps[other] = steps[item] + 1
+                    queue.append(other)
+                    found.append({
+                        "item": other,
+                        "step": steps[other],
+                        "through": item,
+                        "lift": link["lift"],
+                    })
+        return found
+
+    def _ranked(self, rows, field, how_many):
+        """Return up to how_many of rows, highest field first.
+
+        rows is a dictionary of name: row. Rows with the same value are
+        put in name order: the rows are grouped by value in a
+        dictionary, the values are sorted, then the names within each
+        value. So the order never depends on how the rows were found.
+        """
+        by_value = {}
+        for name in rows:
+            value = rows[name][field]
+            if value not in by_value:
+                by_value[value] = []
+            by_value[value].append(name)
+
+        ranked = []
+        for value in sorted(by_value, reverse=True):
+            for name in sorted(by_value[value]):
+                if len(ranked) == how_many:
+                    return ranked
+                ranked.append(rows[name])
+        return ranked
 
     def _build_tree(self, counts):
         """Return a search tree of counts, inserted in the order given.

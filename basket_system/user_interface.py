@@ -114,9 +114,6 @@ class UserInterface:
     # How tall the Records table is, in pixels.
     TABLE_HEIGHT = 560
 
-    # How many rows a Statistics list shows until the user changes it.
-    STARTING_ROWS = 10
-
     # How many levels of the search tree "How the ranking works" lists.
     TREE_LEVELS_SHOWN = 5
 
@@ -1033,7 +1030,8 @@ class UserInterface:
         """Show the most and least purchased items, from the search tree."""
         boxes = st.columns(3)
         rows = boxes[0].number_input(
-            "Rows", min_value=1, max_value=20, value=self.STARTING_ROWS,
+            "Rows", min_value=1, max_value=20,
+            value=self._settings.starting_rows,
             step=1, key="items_rows",
         )
         fewest = boxes[1].number_input(
@@ -1139,7 +1137,8 @@ class UserInterface:
         """Show the most active members, how many baskets members have,
         and the repeat purchases."""
         rows = st.columns(3)[0].number_input(
-            "Rows", min_value=1, max_value=20, value=self.STARTING_ROWS,
+            "Rows", min_value=1, max_value=20,
+            value=self._settings.starting_rows,
             step=1, key="members_rows",
         )
         members = self._basket_analytics.most_active_members(

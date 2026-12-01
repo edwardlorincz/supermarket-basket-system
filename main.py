@@ -43,7 +43,9 @@ def main():
     basket_repository.subscribe(activity_logger)
 
     basket_analytics = BasketAnalytics(basket_repository, input_validator)
-    algorithm_service = AlgorithmService(basket_repository, input_validator)
+    algorithm_service = AlgorithmService(
+        basket_repository, input_validator, settings
+    )
     visualisation_service = VisualisationService()
 
     user_interface = UserInterface(
