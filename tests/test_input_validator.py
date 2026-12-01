@@ -203,6 +203,53 @@ class TestBasketSizes(unittest.TestCase):
         self.assertTrue("4" in reason)
 
 
+class TestFrequencyRange(unittest.TestCase):
+
+    def setUp(self):
+        self.validator = InputValidator()
+
+    def check(self, fewest, most):
+        """Return what the validator says about this frequency range."""
+        return self.validator.check_frequency_range(fewest, most)
+
+    def test_fewest_below_most_is_valid(self):
+        self.assertTrue(self.check(50, 100) is None)
+
+    def test_either_end_missing_is_valid(self):
+        self.assertTrue(self.check(None, 100) is None)
+        self.assertTrue(self.check(50, None) is None)
+        self.assertTrue(self.check(None, None) is None)
+
+    # Boundary values: fewest one below | equal to | one above most
+
+    def test_fewest_one_below_most_is_valid(self):
+        self.assertTrue(self.check(99, 100) is None)
+
+    def test_equal_ends_are_valid(self):
+        self.assertTrue(self.check(100, 100) is None)
+
+    def test_fewest_one_above_most_is_refused(self):
+        self.assertFalse(self.check(101, 100) is None)
+
+    # Boundary values for one end: 0 | 1
+
+    def test_zero_is_refused(self):
+        self.assertFalse(self.check(0, None) is None)
+        self.assertFalse(self.check(None, 0) is None)
+
+    def test_one_is_valid(self):
+        self.assertTrue(self.check(1, 1) is None)
+
+    def test_reasons_name_the_frequency_range(self):
+        self.assertEqual(
+            self.check(101, 100),
+            "The fewest baskets (101) cannot be above the most baskets "
+            "(100)",
+        )
+        self.assertEqual(self.check(0, None),
+                         "A number of baskets must be 1 or more, not 0")
+
+
 class TestListLength(unittest.TestCase):
 
     def setUp(self):

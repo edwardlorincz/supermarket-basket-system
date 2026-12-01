@@ -727,6 +727,22 @@ class TestSummaries(RepositoryTestCase):
             found.append((item["item"], item["members"]))
         return found
 
+    # Item counts
+
+    def test_item_counts_in_name_order(self):
+        self.assertEqual(self.repository.item_counts(Filter()), [
+            {"item": "bread", "baskets": 5, "quantity": 5},
+            {"item": "butter", "baskets": 2, "quantity": 6},
+            {"item": "eggs", "baskets": 3, "quantity": 3},
+            {"item": "soda", "baskets": 3, "quantity": 5},
+            {"item": "whole milk", "baskets": 3, "quantity": 4},
+        ])
+
+    def test_item_counts_follow_the_filter(self):
+        # Only 2014 is left: member 3000's basket of eggs.
+        self.assertEqual(self.repository.item_counts(Filter(year=2014)),
+                         [{"item": "eggs", "baskets": 1, "quantity": 1}])
+
     # Most active members
 
     def test_members_ordered_by_baskets_then_items_then_number(self):
@@ -833,6 +849,7 @@ class TestSummaries(RepositoryTestCase):
                          {"members_with_repeats": 0, "items": []})
         self.assertEqual(self.repository.baskets_per_day(nobody), [])
         self.assertEqual(self.repository.basket_sizes(nobody), [])
+        self.assertEqual(self.repository.item_counts(nobody), [])
 
     def test_summaries_are_refused_when_the_database_is_damaged(self):
         with closing(self.manager.connect()) as con:

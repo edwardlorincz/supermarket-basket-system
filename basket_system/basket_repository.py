@@ -266,6 +266,32 @@ class BasketRepository:
     # baskets that pass the filter (see _chosen_baskets), so every
     # filter works on every summary.
 
+    def item_counts(self, basket_filter):
+        """Return every item in the chosen baskets, in name order.
+
+        Each item is a dictionary {"item", "baskets", "quantity"}:
+        how many of the baskets it is in, and the quantities added up.
+        Name order is the order the search tree is built in.
+        Raises BasketRepositoryError if the database cannot be read.
+        """
+        chosen, values = self._chosen_baskets(basket_filter)
+        rows = self._read(
+            "SELECT items.name, COUNT(*), SUM(basket_items.quantity) "
+            "FROM (" + chosen + ") AS chosen "
+            "INNER JOIN basket_items "
+            "ON basket_items.transaction_id = chosen.id "
+            "INNER JOIN items ON items.id = basket_items.item_id "
+            "GROUP BY items.name ORDER BY items.name",
+            values,
+            "The item counts could not be read",
+        )
+        items = []
+        for name, baskets, quantity in rows:
+            items.append(
+                {"item": name, "baskets": baskets, "quantity": quantity}
+            )
+        return items
+
     def member_activity(self, basket_filter, how_many):
         """Return the how_many most active members.
 

@@ -14,8 +14,8 @@ from datetime import datetime
 
 class InputValidator:
     """Holds the rules for valid values: member number, date, item name,
-    the order of a date range and of a basket size range, and the
-    length of a statistics list."""
+    the order of a date range, a basket size range and an item frequency
+    range, and the length of a statistics list."""
 
     # A member number has four digits, as every one in the dataset has.
     MEMBER_NUMBER_MIN = 1000
@@ -116,15 +116,38 @@ class InputValidator:
         cannot be above the largest.
         Returns None if the range is valid, or the reason it is not.
         """
-        for size in [smallest, largest]:
-            if size is not None and size < 1:
-                return "A basket size must be 1 or more, not " + str(size)
-        if smallest is None or largest is None:
+        return self._check_range(smallest, largest, "A basket size",
+                                 "smallest basket size", "largest")
+
+    def check_frequency_range(self, fewest, most):
+        """Check a range of item frequencies, in numbers of baskets.
+
+        fewest and most are whole numbers, or None when that end of the
+        range is not set. Each must be at least 1, and the fewest cannot
+        be above the most.
+        Returns None if the range is valid, or the reason it is not.
+        """
+        return self._check_range(fewest, most, "A number of baskets",
+                                 "fewest baskets", "most baskets")
+
+    def _check_range(self, low, high, one_value, low_name, high_name):
+        """Check a range whose ends are whole numbers or None.
+
+        Each end that is set must be at least 1, and low cannot be above
+        high. The names are used in the reasons, for example one_value
+        "A basket size", low_name "smallest basket size" and high_name
+        "largest".
+        Returns None if the range is valid, or the reason it is not.
+        """
+        for value in [low, high]:
+            if value is not None and value < 1:
+                return one_value + " must be 1 or more, not " + str(value)
+        if low is None or high is None:
             return None
-        if smallest > largest:
+        if low > high:
             return (
-                "The smallest basket size (" + str(smallest) + ") cannot "
-                "be above the largest (" + str(largest) + ")"
+                "The " + low_name + " (" + str(low) + ") cannot be above "
+                "the " + high_name + " (" + str(high) + ")"
             )
         return None
 
