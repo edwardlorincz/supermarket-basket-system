@@ -203,6 +203,42 @@ class TestBasketSizes(unittest.TestCase):
         self.assertTrue("4" in reason)
 
 
+class TestListLength(unittest.TestCase):
+
+    def setUp(self):
+        self.validator = InputValidator()
+
+    def check(self, length):
+        """Return what the validator says about this list length."""
+        return self.validator.check_list_length(length)
+
+    def test_the_starting_length_is_valid(self):
+        self.assertTrue(self.check(10) is None)
+
+    # Boundary values: 0 | 1 at the bottom, 20 | 21 at the top
+
+    def test_zero_is_refused(self):
+        self.assertFalse(self.check(0) is None)
+
+    def test_one_is_valid(self):
+        self.assertTrue(self.check(1) is None)
+
+    def test_twenty_is_valid(self):
+        self.assertTrue(self.check(20) is None)
+
+    def test_twenty_one_is_refused(self):
+        self.assertFalse(self.check(21) is None)
+
+    def test_minus_one_is_refused(self):
+        # The database would read a limit of -1 as "every row".
+        self.assertFalse(self.check(-1) is None)
+
+    def test_reason_shows_the_length_and_the_range(self):
+        reason = self.check(21)
+        for text in ["21", "1", "20"]:
+            self.assertTrue(text in reason)
+
+
 class TestItemName(unittest.TestCase):
 
     def setUp(self):

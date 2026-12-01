@@ -14,7 +14,8 @@ from datetime import datetime
 
 class InputValidator:
     """Holds the rules for valid values: member number, date, item name,
-    and the order of a date range and of a basket size range."""
+    the order of a date range and of a basket size range, and the
+    length of a statistics list."""
 
     # A member number has four digits, as every one in the dataset has.
     MEMBER_NUMBER_MIN = 1000
@@ -22,6 +23,11 @@ class InputValidator:
 
     # The longest item name in the dataset is 25 characters.
     ITEM_NAME_MAX_LENGTH = 50
+
+    # How many rows a "most" or "least" list on the Statistics page
+    # may show. More than 20 bars make a chart hard to read.
+    LIST_LENGTH_MIN = 1
+    LIST_LENGTH_MAX = 20
 
     # The date shown as an example when a date is written wrongly.
     EXAMPLE_DATE = "2015-07-21"
@@ -119,6 +125,22 @@ class InputValidator:
             return (
                 "The smallest basket size (" + str(smallest) + ") cannot "
                 "be above the largest (" + str(largest) + ")"
+            )
+        return None
+
+    def check_list_length(self, length):
+        """Check how many rows a statistics list is asked to show.
+
+        length is a whole number from 1 to 20. This matters because the
+        database treats a limit of -1 as "no limit", so a wrong length
+        would quietly give every row.
+        Returns None if it is valid, or the reason it is not.
+        """
+        if length < self.LIST_LENGTH_MIN or length > self.LIST_LENGTH_MAX:
+            return (
+                "A list must show from " + str(self.LIST_LENGTH_MIN)
+                + " to " + str(self.LIST_LENGTH_MAX) + " rows, not "
+                + str(length)
             )
         return None
 

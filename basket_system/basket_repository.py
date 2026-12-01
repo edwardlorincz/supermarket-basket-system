@@ -6,6 +6,8 @@ baskets. Every other class asks it, so no SQL is written anywhere else.
 It loads the cleaned records, finds baskets through a Filter, and adds,
 updates and deletes single baskets. Each change is all or nothing, and
 each is announced to whoever has subscribed (the Observer pattern).
+It also gives the summaries behind the Statistics page, each one worked
+out from the baskets that pass a Filter.
 
 A basket is handed out as a dictionary:
 
@@ -259,6 +261,164 @@ class BasketRepository:
         first_year = int(earliest.split("-")[0])
         last_year = int(latest.split("-")[0])
         return list(range(first_year, last_year + 1))
+
+    # Summaries for the Statistics page. Each one starts from the
+    # baskets that pass the filter (see _chosen_baskets), so every
+    # filter works on every summary.
+
+    def member_activity(self, basket_filter, how_many):
+        """Return the how_many most active members.
+
+        Each member is a dictionary {"member_number", "baskets",
+        "items_bought"}, where items_bought adds up the quantities.
+        Members are ordered by baskets, then by items bought (most
+        first), then by member number, so ties always come out the same.
+        Raises BasketRepositoryError if the database cannot be read.
+        """
+        chosen, values = self._chosen_baskets(basket_filter)
+        rows = self._read(
+            "SELECT chosen.member_number, COUNT(*) AS baskets, "
+            "SUM(chosen.units) AS items_bought "
+            "FROM (" + chosen + ") AS chosen "
+            "GROUP BY chosen.member_number "
+            "ORDER BY baskets DESC, items_bought DESC, "
+            "chosen.member_number LIMIT ?",
+            values + [how_many],
+            "The members could not be read",
+        )
+        members = []
+        for member_number, baskets, items_bought in rows:
+            members.append({
+                "member_number": member_number,
+                "baskets": baskets,
+                "items_bought": items_bought,
+            })
+        return members
+
+    def count_members(self, basket_filter):
+        """Return how many members have a basket that passes the filter.
+
+        Raises BasketRepositoryError if the database cannot be read.
+        """
+        chosen, values = self._chosen_baskets(basket_filter)
+        rows = self._read(
+            "SELECT chosen.member_number FROM (" + chosen + ") AS chosen "
+            "GROUP BY chosen.member_number",
+            values,
+            "The members could not be counted",
+        )
+        return len(rows)
+
+    def repeat_purchases(self, basket_filter, how_many):
+        """Return what members bought again, in two parts.
+
+        A repeat purchase is one member buying the same item in two or
+        more baskets. Returns a dictionary:
+        "members_with_repeats": how many members have at least one, and
+        "items": the how_many items bought again by the most members,
+        each {"item", "members"}, most first, ties in name order.
+        Raises BasketRepositoryError if the database cannot be read.
+        """
+        chosen, values = self._chosen_baskets(basket_filter)
+        # One row for each member and item bought in two or more
+        # baskets. An item is in a basket at most once, so counting the
+        # rows of a group counts that member's baskets with the item.
+        repeats = (
+            "SELECT chosen.member_number, basket_items.item_id "
+            "FROM (" + chosen + ") AS chosen "
+            "INNER JOIN basket_items "
+            "ON basket_items.transaction_id = chosen.id "
+            "GROUP BY chosen.member_number, basket_items.item_id "
+            "HAVING COUNT(*) >= 2"
+        )
+        member_rows = self._read(
+            "SELECT repeats.member_number FROM (" + repeats + ") AS repeats "
+            "GROUP BY repeats.member_number",
+            values,
+            "The repeat purchases could not be read",
+        )
+        item_rows = self._read(
+            "SELECT items.name, COUNT(*) AS members "
+            "FROM (" + repeats + ") AS repeats "
+            "INNER JOIN items ON items.id = repeats.item_id "
+            "GROUP BY items.name "
+            "ORDER BY members DESC, items.name LIMIT ?",
+            values + [how_many],
+            "The repeat purchases could not be read",
+        )
+        items = []
+        for name, members in item_rows:
+            items.append({"item": name, "members": members})
+        return {"members_with_repeats": len(member_rows), "items": items}
+
+    def baskets_per_day(self, basket_filter):
+        """Return each date that has a basket, with how many it has.
+
+        Each day is a dictionary {"date", "baskets"}, earliest first.
+        Days with no basket are not listed.
+        Raises BasketRepositoryError if the database cannot be read.
+        """
+        chosen, values = self._chosen_baskets(basket_filter)
+        rows = self._read(
+            "SELECT chosen.date, COUNT(*) FROM (" + chosen + ") AS chosen "
+            "GROUP BY chosen.date ORDER BY chosen.date",
+            values,
+            "The baskets per day could not be read",
+        )
+        days = []
+        for date, baskets in rows:
+            days.append({"date": date, "baskets": baskets})
+        return days
+
+    def basket_sizes(self, basket_filter):
+        """Return each basket size found, with how many baskets have it.
+
+        A basket's size is how many different items it holds. Each size
+        is a dictionary {"size", "baskets"}, smallest first.
+        Raises BasketRepositoryError if the database cannot be read.
+        """
+        chosen, values = self._chosen_baskets(basket_filter)
+        rows = self._read(
+            "SELECT chosen.size, COUNT(*) FROM (" + chosen + ") AS chosen "
+            "GROUP BY chosen.size ORDER BY chosen.size",
+            values,
+            "The basket sizes could not be read",
+        )
+        sizes = []
+        for size, baskets in rows:
+            sizes.append({"size": size, "baskets": baskets})
+        return sizes
+
+    def _chosen_baskets(self, basket_filter):
+        """Return the SQL for the baskets that pass basket_filter.
+
+        It gives one row for each basket: its id, member_number, date,
+        size (how many different items) and units (the quantities
+        added up). Other queries read it as a table named "chosen".
+        Returns the SQL text and the list of values for its "?"s.
+        """
+        where, where_values = basket_filter.where_clause()
+        having, having_values = basket_filter.having_clause()
+        chosen = (
+            "SELECT transactions.id, transactions.member_number, "
+            "transactions.date, COUNT(*) AS size, "
+            "SUM(basket_items.quantity) AS units "
+            + self.BASKET_LINES + " " + where
+            + " GROUP BY transactions.id " + having
+        )
+        return chosen, where_values + having_values
+
+    def _read(self, sql, values, failure):
+        """Run one query and return every row it gives.
+
+        failure starts the message if the database cannot be read.
+        Raises BasketRepositoryError in that case.
+        """
+        try:
+            with closing(self._database_manager.connect()) as con:
+                return con.execute(sql, values).fetchall()
+        except sqlite3.Error as error:
+            raise BasketRepositoryError(failure + ": " + str(error))
 
     # Changing one basket
 

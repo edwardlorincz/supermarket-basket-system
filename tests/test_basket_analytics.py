@@ -1,0 +1,192 @@
+"""Tests for the BasketAnalytics class.
+
+Run from the Project folder with:  python -m unittest
+
+Each test uses its own throwaway database file in a temporary folder,
+filled with the small set of baskets described in
+test_basket_repository (SUMMARY_RECORDS), so every number can be
+checked by hand.
+"""
+
+import os
+import tempfile
+import unittest
+
+from basket_system.basket_analytics import (
+    BasketAnalytics,
+    BasketAnalyticsError,
+)
+from basket_system.basket_repository import BasketRepository
+from basket_system.database_manager import DatabaseManager
+from basket_system.filter import Filter
+from basket_system.input_validator import InputValidator
+from tests.test_basket_repository import SUMMARY_RECORDS
+
+
+class AnalyticsTestCase(unittest.TestCase):
+    """Gives each test a throwaway database with the summary baskets."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        DatabaseManager._instance = None
+        manager = DatabaseManager.get_instance(
+            os.path.join(self.folder.name, "test.db")
+        )
+        self.repository = BasketRepository(manager)
+        self.repository.replace_all_baskets(SUMMARY_RECORDS)
+        self.analytics = BasketAnalytics(self.repository, InputValidator())
+
+    def tearDown(self):
+        DatabaseManager._instance = None
+        self.folder.cleanup()
+
+
+class TestMembers(AnalyticsTestCase):
+
+    def test_most_active_members(self):
+        members = self.analytics.most_active_members(Filter(), 2)
+        self.assertEqual(members, [
+            {"member_number": 1000, "baskets": 3, "items_bought": 8},
+            {"member_number": 2000, "baskets": 2, "items_bought": 6},
+        ])
+
+    # Boundary values for the list length: 0 | 1 and 20 | 21
+
+    def test_list_length_of_zero_is_refused(self):
+        with self.assertRaises(BasketAnalyticsError):
+            self.analytics.most_active_members(Filter(), 0)
+
+    def test_list_length_of_one_is_allowed(self):
+        self.assertEqual(
+            len(self.analytics.most_active_members(Filter(), 1)), 1
+        )
+
+    def test_list_length_of_twenty_is_allowed(self):
+        # Only five members exist, so all five come back.
+        self.assertEqual(
+            len(self.analytics.most_active_members(Filter(), 20)), 5
+        )
+
+    def test_list_length_of_twenty_one_is_refused(self):
+        with self.assertRaises(BasketAnalyticsError):
+            self.analytics.most_active_members(Filter(), 21)
+
+    def test_minus_one_is_refused_and_does_not_give_every_row(self):
+        with self.assertRaises(BasketAnalyticsError) as caught:
+            self.analytics.most_active_members(Filter(), -1)
+        self.assertTrue("-1" in str(caught.exception))
+
+
+class TestRepeatPurchases(AnalyticsTestCase):
+
+    def test_repeat_purchases_with_the_number_of_members(self):
+        self.assertEqual(self.analytics.repeat_purchases(Filter(), 20), {
+            "members": 5,
+            "members_with_repeats": 2,
+            "items": [
+                {"item": "bread", "members": 2},
+                {"item": "soda", "members": 1},
+                {"item": "whole milk", "members": 1},
+            ],
+        })
+
+    def test_repeat_purchases_follow_the_filter(self):
+        repeats = self.analytics.repeat_purchases(
+            Filter(member_number=1000), 1
+        )
+        self.assertEqual(repeats["members"], 1)
+        self.assertEqual(repeats["members_with_repeats"], 1)
+        self.assertEqual(repeats["items"],
+                         [{"item": "bread", "members": 1}])
+
+    def test_repeat_purchases_check_the_list_length(self):
+        with self.assertRaises(BasketAnalyticsError):
+            self.analytics.repeat_purchases(Filter(), 21)
+
+
+class TestActivity(AnalyticsTestCase):
+
+    def test_by_day_lists_the_days_with_baskets(self):
+        days = self.analytics.activity(Filter(), BasketAnalytics.DAY)
+        self.assertEqual(days[0], {"date": "2014-12-31", "baskets": 1})
+        self.assertEqual(len(days), 5)
+
+    def test_by_month_adds_up_the_days(self):
+        self.assertEqual(
+            self.analytics.activity(Filter(), BasketAnalytics.MONTH), [
+                {"month": "2014-12", "baskets": 1},
+                {"month": "2015-01", "baskets": 2},
+                {"month": "2015-02", "baskets": 2},
+                {"month": "2015-03", "baskets": 3},
+            ])
+
+    def test_empty_month_across_the_year_end_is_shown_as_zero(self):
+        # Eggs were bought in December 2014, February and March 2015.
+        self.assertEqual(
+            self.analytics.activity(Filter(item="eggs"),
+                                    BasketAnalytics.MONTH), [
+                {"month": "2014-12", "baskets": 1},
+                {"month": "2015-01", "baskets": 0},
+                {"month": "2015-02", "baskets": 1},
+                {"month": "2015-03", "baskets": 1},
+            ])
+
+    def test_one_month_only(self):
+        self.assertEqual(
+            self.analytics.activity(Filter(year=2014),
+                                    BasketAnalytics.MONTH),
+            [{"month": "2014-12", "baskets": 1}],
+        )
+
+    def test_no_baskets_give_no_days_and_no_months(self):
+        nobody = Filter(member_number=9999)
+        self.assertEqual(
+            self.analytics.activity(nobody, BasketAnalytics.DAY), []
+        )
+        self.assertEqual(
+            self.analytics.activity(nobody, BasketAnalytics.MONTH), []
+        )
+
+    def test_unknown_period_is_refused(self):
+        with self.assertRaises(BasketAnalyticsError) as caught:
+            self.analytics.activity(Filter(), "week")
+        self.assertTrue('"week"' in str(caught.exception))
+
+
+class TestBasketSizes(AnalyticsTestCase):
+
+    def test_size_summary(self):
+        # Sizes 1, 1, 2, 2, 2, 2, 3, 3: 16 items in 8 baskets.
+        self.assertEqual(self.analytics.basket_size_summary(Filter()), {
+            "smallest": 1,
+            "largest": 3,
+            "average": 2.0,
+            "per_size": [
+                {"size": 1, "baskets": 2},
+                {"size": 2, "baskets": 4},
+                {"size": 3, "baskets": 2},
+            ],
+        })
+
+    def test_average_is_rounded_to_one_decimal_place(self):
+        # Member 1000: sizes 2, 2 and 3 make 7 / 3 = 2.33...
+        summary = self.analytics.basket_size_summary(
+            Filter(member_number=1000)
+        )
+        self.assertEqual(summary["average"], 2.3)
+
+    def test_one_basket(self):
+        summary = self.analytics.basket_size_summary(
+            Filter(member_number=4000)
+        )
+        self.assertEqual(
+            [summary["smallest"], summary["largest"], summary["average"]],
+            [3, 3, 3.0],
+        )
+
+    def test_no_baskets(self):
+        self.assertEqual(
+            self.analytics.basket_size_summary(Filter(member_number=9999)),
+            {"smallest": None, "largest": None, "average": None,
+             "per_size": []},
+        )
