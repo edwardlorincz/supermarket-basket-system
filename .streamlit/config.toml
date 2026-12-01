@@ -1,10 +1,12 @@
-# How the Supermarket Basket system looks: neutral charcoal, one blue
-# accent, the Inter font. This file belongs to Streamlit; the system's
-# own settings (file locations, list sizes) are in settings.ini.
+# How the Supermarket Basket system looks: the "market board" design.
+# A near-black page with a slight blue tint, rounded cards, one blue
+# accent, serif headings (Fraunces) and Space Grotesk for text. This
+# file belongs to Streamlit; the system's own settings (file locations,
+# list sizes) are in settings.ini.
 
 [server]
-# Lets the system use the Inter font file kept in the "static" folder,
-# so it works with no internet connection.
+# Lets the system use the font files and logo kept in the "static"
+# folder, so it works with no internet connection.
 enableStaticServing = true
 
 [browser]
@@ -15,24 +17,38 @@ toolbarMode = "minimal"
 
 [theme]
 base = "dark"
+# Buttons and the current page. This deeper blue keeps white button
+# text readable (4.55 to 1); the brighter "electric" blue (#4D8DFF) is
+# used where no text sits on it: the charts, badges and the logo.
 primaryColor = "#2F6FED"
-backgroundColor = "#141414"
-secondaryBackgroundColor = "#232323"
-textColor = "#E6E8EC"
-borderColor = "#2C2C2C"
-dataframeHeaderBackgroundColor = "#1C1C1C"
+backgroundColor = "#101216"
+secondaryBackgroundColor = "#1A1D24"
+textColor = "#ECEDEF"
+borderColor = "#262A33"
+dataframeHeaderBackgroundColor = "#16181E"
+# Badges and the tile behind each page's icon.
+blueColor = "#4D8DFF"
+blueBackgroundColor = "#16284A"
+blueTextColor = "#A9C8FF"
+# Success messages, such as "The basket was added", in the green of
+# the agreed sketch.
+greenBackgroundColor = "#16301F"
+greenTextColor = "#8EE0A6"
 # Amber for the "rows were left out" strip on the Dataset page.
 yellowColor = "#F5A524"
-font = "Inter, sans-serif"
-baseRadius = "medium"
-showSidebarBorder = false
+font = "Space Grotesk, sans-serif"
+headingFont = "Fraunces, serif"
+headingFontWeights = 500
+baseRadius = "large"
 
 [[theme.fontFaces]]
-family = "Inter"
-url = "app/static/Inter-Variable.ttf"
-weight = "100 900"
+family = "Space Grotesk"
+url = "app/static/SpaceGrotesk-Variable.ttf"
+weight = "300 700"
 style = "normal"
 
-[theme.sidebar]
-backgroundColor = "#0D0D0D"
-secondaryBackgroundColor = "#1C1C1C"
+[[theme.fontFaces]]
+family = "Fraunces"
+url = "app/static/Fraunces-Variable.ttf"
+weight = "100 900"
+style = "normal"

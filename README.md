@@ -37,15 +37,19 @@ runs, it cleans `data/Supermarket_dataset_PAI.csv` and stores it in
 
 ## The pages
 
-| Page | What it does |
-|---|---|
-| **Overview** | The four totals, the key findings and two charts |
-| **Statistics** | Items, Members, Baskets and Activity, with filters and charts |
-| **Item links** | What is bought together: also bought, related items, common pairs |
-| **Records** | Every basket: filter, add, update and delete |
-| **SQL queries** | Run your own SELECT queries (read only), or pick an example |
-| **Dataset** | What cleaning the file found; reset the database to the file |
-| **Export** | The full report as Excel, one section as CSV, charts for reports |
+The pages are in the bar across the top. Overview and Export stand on
+their own; the **Analyse** menu holds the pages that only read, and the
+**Manage data** menu the pages that can change baskets.
+
+| Page | Where | What it does |
+|---|---|---|
+| **Overview** | top bar | The four totals, the key findings and two charts |
+| **Export** | top bar | The full report as Excel, or one section as CSV |
+| **Statistics** | Analyse | Items, Members, Baskets and Activity, with filters and charts |
+| **Item links** | Analyse | What is bought together: also bought, related items, common pairs |
+| **SQL queries** | Analyse | Run your own SELECT queries (read only), or pick an example |
+| **Records** | Manage data | Every basket: filter, add, update and delete |
+| **Dataset** | Manage data | What cleaning the file found; reset the database to the file |
 
 Every data table has a **Download CSV** button. Changes to baskets,
 downloads and SQL queries are written to `logs/activity.log`.
@@ -55,7 +59,7 @@ downloads and SQL queries are written to `logs/activity.log`.
 - **`settings.ini`**: where the dataset, database and log are; how dates
   are written in the dataset; how many rows lists start with; and the
   rules for trusted and strong item links. Each value has a comment.
-- **`.streamlit/config.toml`**: how the program looks (colours, font).
+- **`.streamlit/config.toml`**: how the program looks (colours, fonts, corners).
 
 ## Tests
 
@@ -90,6 +94,6 @@ python timing.py
 | `basket_system/` | One file per class (fifteen classes) |
 | `tests/` | One test file per class file |
 | `data/` | The dataset CSV, and the database the program makes |
-| `static/` | The Inter font, so the program needs no internet |
+| `static/` | The two fonts (Fraunces, Space Grotesk, with their licences) and the logo, so the program needs no internet |
 | `settings.ini`, `.streamlit/` | The two settings files |
 | `timing.py` | The timing script |

@@ -30,11 +30,11 @@ class VisualisationService:
     # The colours the charts set themselves; the background, text and
     # grid come from the page's dark theme.
     COLOURS = {
-        "bars": "#2F6FED",
+        "bars": "#4D8DFF",
         "average": "#9A9A9A",
         "earlier_year": "#9A9A9A",
         "outer_ring": "#85B7EB",
-        "label": "#E6E8EC",
+        "label": "#ECEDEF",
     }
 
     # The name under which a clicked bar is reported to the page.

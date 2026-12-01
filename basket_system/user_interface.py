@@ -4,9 +4,9 @@ The UserInterface class draws the pages with Streamlit and passes on
 what the user clicks. It holds no cleaning, checking or database logic:
 it asks the other classes and shows what they return.
 
-It has the sidebar and seven pages: Overview, Statistics and Item
-links (Insights); Records, SQL queries and Dataset (Data); and Export
-(Output).
+It has a top bar and seven pages: Overview and Export on their own;
+Statistics, Item links and SQL queries under Analyse, which only read;
+and Records and Dataset under Manage data, which can change baskets.
 """
 
 import os
@@ -38,64 +38,42 @@ class UserInterface:
         "Supermarket Basket Data Management and AI-Ready Analytics System"
     )
 
-    # The sidebar: each heading and the pages under it, in order.
+    # The top bar: each menu and the pages under it, in order. Pages
+    # under "" stand on their own; Streamlit puts them first.
     PAGE_GROUPS = [
-        ("Insights", ["Overview", "Statistics", "Item links"]),
-        ("Data", ["Records", "SQL queries", "Dataset"]),
-        ("Output", ["Export"]),
+        ("", ["Overview", "Export"]),
+        ("Analyse", ["Statistics", "Item links", "SQL queries"]),
+        ("Manage data", ["Records", "Dataset"]),
     ]
+
+    # Each page's icon, from the Material icons built into Streamlit,
+    # shown in the top bar and beside the page's title.
+    PAGE_ICONS = {
+        "Overview": "home",
+        "Export": "download",
+        "Statistics": "bar_chart",
+        "Item links": "hub",
+        "SQL queries": "database",
+        "Records": "shopping_basket",
+        "Dataset": "dataset",
+    }
 
     # The page shown when the program opens.
     FIRST_PAGE = "Overview"
 
-    # Streamlit leaves a tall empty strip at the top of the page and of
-    # the sidebar, and its theme file has no setting for it. This moves
-    # the page title and the system's name up to the top, and moves the
-    # arrow that folds the sidebar away, and the arrow that brings it
-    # back, to the same bottom left corner, clear of any text.
-    # It also turns the boxes that hold a total into grey panels with no
-    # outline.
+    # The logo in the top bar's corner: the basket mark and "Basket".
+    LOGO = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "static", "logo.svg",
+    )
+
+    # Streamlit leaves 128 px above each page's title, and its theme
+    # file has no setting for it. This brings the title up to 20 px
+    # under the 60 px top bar.
     PAGE_STYLE = """
         <style>
         [data-testid="stMainBlockContainer"] {
-            padding-top: 0.5rem !important;
-        }
-        [data-testid="stHeader"] {
-            background: transparent !important;
-        }
-        [data-testid="stHeader"], [data-testid="stToolbar"] {
-            pointer-events: none !important;
-        }
-        [data-testid="stExpandSidebarButton"] {
-            pointer-events: auto !important;
-            position: fixed;
-            bottom: 0.75rem;
-            left: 1.375rem;
-        }
-        [data-testid="stSidebarContent"] {
-            position: relative;
-        }
-        [data-testid="stSidebarHeader"] {
-            height: 0 !important;
-            padding: 0 !important;
-        }
-        [data-testid="stSidebarCollapseButton"] {
-            position: absolute;
-            bottom: 0.75rem;
-            left: 0.75rem;
-            z-index: 2;
-        }
-        [data-testid="stSidebarUserContent"] {
-            padding-top: 1.5rem !important;
-        }
-        [data-testid="stMetric"] {
-            background: #1F1F1F !important;
-            border-color: transparent !important;
-        }
-        .st-key-basket_panel {
-            background: #1F1F1F;
-            border-radius: 0.5rem;
-            padding: 1rem;
+            padding-top: 5rem !important;
         }
         </style>
     """
@@ -145,7 +123,7 @@ class UserInterface:
         st.error(message)
 
     def run(self):
-        """Draw the sidebar and the page the user is on."""
+        """Draw the top bar and the page the user is on."""
         st.set_page_config(page_title=self.SYSTEM_NAME, layout="wide")
         st.html(self.PAGE_STYLE)
 
@@ -165,11 +143,8 @@ class UserInterface:
             st.session_state["related_version"] = 0
             st.session_state["links_next_item"] = None
 
-        pages = self._make_pages()
-        current_page = st.navigation(
-            list(pages.values()), position="hidden"
-        )
-        self._draw_sidebar(pages)
+        st.logo(self.LOGO)
+        current_page = st.navigation(self._make_pages(), position="top")
         current_page.run()
 
     # Starting up and loading
@@ -267,10 +242,11 @@ class UserInterface:
         }
         return records
 
-    # The sidebar
+    # The top bar
 
     def _make_pages(self):
-        """Return one Streamlit page for each page in PAGE_GROUPS."""
+        """Return the pages for the top bar, as a dictionary of menu
+        name: its Streamlit pages, in the order of PAGE_GROUPS."""
         builders = {
             "Overview": self._overview_page,
             "Export": self._export_page,
@@ -281,25 +257,24 @@ class UserInterface:
             "SQL queries": self._sql_page,
         }
 
-        pages = {}
+        menus = {}
         for heading, titles in self.PAGE_GROUPS:
+            menus[heading] = []
             for title in titles:
-                pages[title] = st.Page(
+                menus[heading].append(st.Page(
                     builders[title],
                     title=title,
+                    icon=":material/" + self.PAGE_ICONS[title] + ":",
                     url_path=title.lower().replace(" ", "-"),
                     default=(title == self.FIRST_PAGE),
-                )
-        return pages
+                ))
+        return menus
 
-    def _draw_sidebar(self, pages):
-        """Draw the system's name and the grouped list of pages."""
-        with st.sidebar:
-            st.markdown("**" + self.SYSTEM_NAME + "**")
-            for heading, titles in self.PAGE_GROUPS:
-                st.caption(heading)
-                for title in titles:
-                    st.page_link(pages[title], label=title)
+    def _page_title(self, title):
+        """Return a page's title with its icon on a blue tile before it,
+        written for st.title."""
+        return (":blue-background[:material/" + self.PAGE_ICONS[title]
+                + ":] " + title)
 
     # The Overview page
 
@@ -309,7 +284,7 @@ class UserInterface:
     def _overview_page(self):
         """Show the four totals, the key findings and two charts, from
         the whole dataset."""
-        st.title("Overview")
+        st.title(self._page_title("Overview"))
         if st.session_state["problem"] is not None:
             st.warning(
                 st.session_state["problem"] + " The Dataset page has the "
@@ -332,7 +307,8 @@ class UserInterface:
             st.error(str(error))
             return
 
-        st.caption("From every basket in the database.")
+        st.caption(self.SYSTEM_NAME)
+        st.badge("Every basket", icon=":material/select_all:")
         boxes = st.columns(4)
         boxes[0].metric("Records (basket lines)",
                         self._number(totals["records"]), border=True)
@@ -343,17 +319,18 @@ class UserInterface:
         boxes[3].metric("Baskets", self._number(totals["baskets"]),
                         border=True)
 
-        st.subheader("Key findings")
-        st.dataframe(findings, hide_index=True, width="stretch")
-        self._download_button(findings, "key findings", False)
+        with st.container(border=True):
+            st.subheader("Key findings")
+            st.dataframe(findings, hide_index=True, width="stretch")
+            self._download_button(findings, "key findings", False)
 
         month_column, items_column = st.columns(2)
-        with month_column:
+        with month_column.container(border=True):
             st.subheader("Baskets per month")
             self._show_chart(self._visualisation_service.activity_chart(
                 months, BasketAnalytics.MONTH
             ))
-        with items_column:
+        with items_column.container(border=True):
             st.subheader("Most purchased items")
             self._show_chart(
                 self._visualisation_service.most_purchased_chart(
@@ -368,10 +345,10 @@ class UserInterface:
 
     def _export_page(self):
         """Offer the full report as Excel, or one section as CSV."""
-        st.title("Export")
+        st.title(self._page_title("Export"))
+        st.badge("Every basket", icon=":material/select_all:")
         st.caption(
-            "Uses every basket: the filters on Records and Statistics do "
-            "not apply here."
+            "The filters on Records and Statistics do not apply here."
         )
         try:
             sections = self._report_exporter.report_sections()
@@ -380,26 +357,28 @@ class UserInterface:
             st.error(str(error))
             return
 
-        st.subheader("Full report")
-        st.write(
-            "Every statistic in one Excel file, a sheet each: "
-            + ", ".join(sections) + "."
-        )
-        file_name = self.REPORT_FILE + "." + ExcelFormat.extension
-        if st.download_button(
-            "Download full report (Excel)",
-            self._report_exporter.export(sections, ExcelFormat()),
-            file_name=file_name, mime=ExcelFormat.mime_type,
-            icon=":material/download:", type="primary",
-        ):
-            self._log(ActivityLogger.EXPORTED, file_name)
+        with st.container(border=True):
+            st.subheader("Full report")
+            st.write(
+                "Every statistic in one Excel file, a sheet each: "
+                + ", ".join(sections) + "."
+            )
+            file_name = self.REPORT_FILE + "." + ExcelFormat.extension
+            if st.download_button(
+                "Download full report (Excel)",
+                self._report_exporter.export(sections, ExcelFormat()),
+                file_name=file_name, mime=ExcelFormat.mime_type,
+                icon=":material/download:", type="primary",
+            ):
+                self._log(ActivityLogger.EXPORTED, file_name)
 
-        st.subheader("One section as CSV")
-        st.write("A CSV file holds one table, so choose the section.")
-        with st.columns(3)[0]:
-            name = st.selectbox("Section", list(sections),
-                                key="export_section")
-            self._download_button(sections[name], name, False)
+        with st.container(border=True):
+            st.subheader("One section as CSV")
+            st.write("A CSV file holds one table, so choose the section.")
+            with st.columns(3)[0]:
+                name = st.selectbox("Section", list(sections),
+                                    key="export_section")
+                self._download_button(sections[name], name, False)
 
     # The Dataset page
 
@@ -413,7 +392,7 @@ class UserInterface:
             horizontal_alignment="distribute",
             vertical_alignment="center",
         ):
-            st.title("Dataset", width="content")
+            st.title(self._page_title("Dataset"), width="content")
             if st.button(
                 "Reset to dataset file",
                 type="primary",
@@ -436,9 +415,12 @@ class UserInterface:
             return
 
         self._show_verdict(report)
-        self._show_totals(report)
-        self._show_names_tidied(report)
-        self._show_rows_left_out(report)
+        with st.container(border=True):
+            self._show_totals(report)
+        with st.container(border=True):
+            self._show_names_tidied(report)
+        with st.container(border=True):
+            self._show_rows_left_out(report)
 
         with st.expander("How the data is cleaned"):
             st.write(
@@ -600,7 +582,7 @@ class UserInterface:
             horizontal_alignment="distribute",
             vertical_alignment="center",
         ):
-            st.title("Records", width="content")
+            st.title(self._page_title("Records"), width="content")
             if st.button(
                 "Add basket",
                 type="primary",
@@ -650,7 +632,7 @@ class UserInterface:
                 self._show_basket(baskets[chosen_rows[0]])
         else:
             table_column = st.columns(1)[0]
-        with table_column:
+        with table_column.container(border=True):
             self._show_table(baskets, table_key)
 
     def _show_table(self, baskets, table_key):
@@ -692,7 +674,7 @@ class UserInterface:
 
     def _show_basket(self, basket):
         """Show the selected basket: its items, Update, Delete and Close."""
-        with st.container(key="basket_panel"):
+        with st.container(border=True):
             with st.container(
                 horizontal=True, horizontal_alignment="distribute"
             ):
@@ -1157,23 +1139,25 @@ class UserInterface:
 
     def _sql_page(self):
         """Let the user run their own SELECT queries, read only."""
-        st.title("SQL queries")
+        st.title(self._page_title("SQL queries"))
+        st.badge("Read only", icon=":material/lock:")
         st.caption(
-            "Read only: SELECT queries run here; baskets are changed on "
-            "the Records page."
+            "SELECT queries run here; baskets are changed on the Records "
+            "page."
         )
-        st.selectbox(
-            "Example queries", list(self.EXAMPLE_QUERIES), index=None,
-            placeholder="Pick one to put it in the box",
-            key="sql_example", on_change=self._use_example,
-        )
-        query = st.text_area("Query", height=200, key="sql_text")
-        if st.button("Run query", type="primary"):
-            self._run_query(query)
+        with st.container(border=True):
+            st.selectbox(
+                "Example queries", list(self.EXAMPLE_QUERIES), index=None,
+                placeholder="Pick one to put it in the box",
+                key="sql_example", on_change=self._use_example,
+            )
+            query = st.text_area("Query", height=200, key="sql_text")
+            if st.button("Run query", type="primary"):
+                self._run_query(query)
 
-        with st.expander("Tables you can query"):
-            for table, columns in self.QUERY_TABLES:
-                st.markdown("- **" + table + "**: " + columns)
+            with st.expander("Tables you can query"):
+                for table, columns in self.QUERY_TABLES:
+                    st.markdown("- **" + table + "**: " + columns)
 
         result = st.session_state.get("sql_result")
         if result is None:
@@ -1184,9 +1168,10 @@ class UserInterface:
             for number in range(len(result["columns"])):
                 line[result["columns"][number]] = row[number]
             rows.append(line)
-        st.dataframe(rows, hide_index=True, width="stretch")
-        st.caption(self._count(len(rows), "row"))
-        self._download_button(rows, "sql result", False)
+        with st.container(border=True):
+            st.dataframe(rows, hide_index=True, width="stretch")
+            st.caption(self._count(len(rows), "row"))
+            self._download_button(rows, "sql result", False)
 
     def _use_example(self):
         """Put the picked example query in the query box."""
@@ -1223,10 +1208,10 @@ class UserInterface:
     def _item_links_page(self):
         """Show which items go with the chosen item, from the item
         graph. Every basket is used: the filters do not apply here."""
-        st.title("Item links")
+        st.title(self._page_title("Item links"))
+        st.badge("Every basket", icon=":material/select_all:")
         st.caption(
-            "Uses every basket: the filters on Records and Statistics do "
-            "not apply here."
+            "The filters on Records and Statistics do not apply here."
         )
         try:
             items = self._basket_repository.item_names()
@@ -1264,9 +1249,12 @@ class UserInterface:
             st.error(str(error))
             return
 
-        self._also_bought(item, links["also_bought"])
-        self._related_items(item, links["related"])
-        self._combinations(links["combinations"])
+        with st.container(border=True):
+            self._also_bought(item, links["also_bought"])
+        with st.container(border=True):
+            self._related_items(item, links["related"])
+        with st.container(border=True):
+            self._combinations(links["combinations"])
         with st.expander("How the item graph works"):
             self._how_the_graph_works(item, links["facts"])
 
@@ -1407,7 +1395,7 @@ class UserInterface:
     def _statistics_page(self):
         """Show the four Statistics tabs for the baskets that pass the
         filters. The filters are the same ones the Records page uses."""
-        st.title("Statistics")
+        st.title(self._page_title("Statistics"))
         try:
             self._filters_bar()
             basket_filter = st.session_state["filter"]
@@ -1428,6 +1416,7 @@ class UserInterface:
             + " from " + self._count(totals["members"], "member")
         )
         if not basket_filter.is_empty():
+            st.badge("Filtered", icon=":material/filter_alt:")
             context = context + " · " + basket_filter.describe()
         st.caption(context)
 
@@ -1483,26 +1472,28 @@ class UserInterface:
                 "both lists hold the same items in opposite orders."
             )
 
-        table_column, chart_column = st.columns(self.TABLE_AND_CHART)
-        with table_column:
-            st.subheader("Most purchased")
-            table = self._item_rows(result["most_purchased"])
-            st.dataframe(table, hide_index=True, width="stretch")
-            self._download_button(table, "most purchased", True)
-        with chart_column:
-            self._show_clickable_chart(
-                self._visualisation_service.most_purchased_chart(
-                    result["most_purchased"]
-                ),
-                "Item",
-            )
+        with st.container(border=True):
+            table_column, chart_column = st.columns(self.TABLE_AND_CHART)
+            with table_column:
+                st.subheader("Most purchased")
+                table = self._item_rows(result["most_purchased"])
+                st.dataframe(table, hide_index=True, width="stretch")
+                self._download_button(table, "most purchased", True)
+            with chart_column:
+                self._show_clickable_chart(
+                    self._visualisation_service.most_purchased_chart(
+                        result["most_purchased"]
+                    ),
+                    "Item",
+                )
 
-        table_column = st.columns(self.TABLE_AND_CHART)[0]
-        with table_column:
-            st.subheader("Least purchased")
-            table = self._item_rows(result["least_purchased"])
-            st.dataframe(table, hide_index=True, width="stretch")
-            self._download_button(table, "least purchased", True)
+        with st.container(border=True):
+            table_column = st.columns(self.TABLE_AND_CHART)[0]
+            with table_column:
+                st.subheader("Least purchased")
+                table = self._item_rows(result["least_purchased"])
+                st.dataframe(table, hide_index=True, width="stretch")
+                self._download_button(table, "least purchased", True)
 
         with st.expander("How the ranking works"):
             self._how_the_ranking_works(result)
@@ -1565,68 +1556,71 @@ class UserInterface:
         )
         repeats = self._basket_analytics.repeat_purchases(basket_filter, rows)
 
-        table_column, chart_column = st.columns(self.TABLE_AND_CHART)
-        with table_column:
-            st.subheader("Most active members")
-            table = []
-            for member in members:
-                table.append({
-                    "Member": str(member["member_number"]),
-                    "Baskets": member["baskets"],
-                    "Items bought": member["items_bought"],
-                })
-            st.dataframe(table, hide_index=True, width="stretch")
-            self._download_button(table, "most active members", True)
-        with chart_column:
-            self._show_clickable_chart(
-                self._visualisation_service.most_active_members_chart(
-                    members
-                ),
-                "Member",
-            )
+        with st.container(border=True):
+            table_column, chart_column = st.columns(self.TABLE_AND_CHART)
+            with table_column:
+                st.subheader("Most active members")
+                table = []
+                for member in members:
+                    table.append({
+                        "Member": str(member["member_number"]),
+                        "Baskets": member["baskets"],
+                        "Items bought": member["items_bought"],
+                    })
+                st.dataframe(table, hide_index=True, width="stretch")
+                self._download_button(table, "most active members", True)
+            with chart_column:
+                self._show_clickable_chart(
+                    self._visualisation_service.most_active_members_chart(
+                        members
+                    ),
+                    "Member",
+                )
 
         per_member = self._basket_analytics.baskets_per_member(basket_filter)
-        table_column, chart_column = st.columns(self.TABLE_AND_CHART)
-        with table_column:
-            st.subheader("Baskets per member")
-            table = []
-            for row in per_member:
-                table.append({
-                    "Baskets": row["baskets"],
-                    "Members": row["members"],
-                    "% of members": self._visualisation_service.share_text(
-                        row["share"]
-                    ),
-                })
-            st.dataframe(table, hide_index=True, width="stretch")
-            self._download_button(table, "baskets per member", True)
-        with chart_column:
-            self._show_chart(
-                self._visualisation_service.baskets_per_member_chart(
-                    per_member
+        with st.container(border=True):
+            table_column, chart_column = st.columns(self.TABLE_AND_CHART)
+            with table_column:
+                st.subheader("Baskets per member")
+                table = []
+                for row in per_member:
+                    table.append({
+                        "Baskets": row["baskets"],
+                        "Members": row["members"],
+                        "% of members": self._visualisation_service.share_text(
+                            row["share"]
+                        ),
+                    })
+                st.dataframe(table, hide_index=True, width="stretch")
+                self._download_button(table, "baskets per member", True)
+            with chart_column:
+                self._show_chart(
+                    self._visualisation_service.baskets_per_member_chart(
+                        per_member
+                    )
                 )
-            )
 
-        table_column = st.columns(self.TABLE_AND_CHART)[0]
-        with table_column:
-            st.subheader("Repeat purchases")
-            st.caption(
-                self._number(repeats["members_with_repeats"]) + " of "
-                + self._count(repeats["members"], "member") + " bought at "
-                "least one item in more than one basket."
-            )
-            if len(repeats["items"]) == 0:
-                st.write("Nobody bought the same item twice in these "
-                         "baskets.")
-                return
-            table = []
-            for item in repeats["items"]:
-                table.append({
-                    "Item": item["item"],
-                    "Members who bought it again": item["members"],
-                })
-            st.dataframe(table, hide_index=True, width="stretch")
-            self._download_button(table, "repeat purchases", True)
+        with st.container(border=True):
+            table_column = st.columns(self.TABLE_AND_CHART)[0]
+            with table_column:
+                st.subheader("Repeat purchases")
+                st.caption(
+                    self._number(repeats["members_with_repeats"]) + " of "
+                    + self._count(repeats["members"], "member") + " bought at "
+                    "least one item in more than one basket."
+                )
+                if len(repeats["items"]) == 0:
+                    st.write("Nobody bought the same item twice in these "
+                             "baskets.")
+                    return
+                table = []
+                for item in repeats["items"]:
+                    table.append({
+                        "Item": item["item"],
+                        "Members who bought it again": item["members"],
+                    })
+                st.dataframe(table, hide_index=True, width="stretch")
+                self._download_button(table, "repeat purchases", True)
 
     def _baskets_tab(self, basket_filter):
         """Show the smallest, largest and average basket, and each size."""
@@ -1639,23 +1633,26 @@ class UserInterface:
         boxes[2].metric("Average basket",
                         str(summary["average"]) + " items", border=True)
 
-        table_column, chart_column = st.columns(self.TABLE_AND_CHART)
-        with table_column:
-            table = []
-            for row in summary["per_size"]:
-                table.append({
-                    "Different items": row["size"],
-                    "Baskets": row["baskets"],
-                    "% of baskets": self._visualisation_service.share_text(
-                        row["share"]
-                    ),
-                })
-            st.dataframe(table, hide_index=True, width="stretch")
-            self._download_button(table, "basket sizes", True)
-        with chart_column:
-            self._show_chart(self._visualisation_service.basket_sizes_chart(
-                summary["per_size"]
-            ))
+        with st.container(border=True):
+            table_column, chart_column = st.columns(self.TABLE_AND_CHART)
+            with table_column:
+                table = []
+                for row in summary["per_size"]:
+                    table.append({
+                        "Different items": row["size"],
+                        "Baskets": row["baskets"],
+                        "% of baskets": self._visualisation_service.share_text(
+                            row["share"]
+                        ),
+                    })
+                st.dataframe(table, hide_index=True, width="stretch")
+                self._download_button(table, "basket sizes", True)
+            with chart_column:
+                self._show_chart(
+                    self._visualisation_service.basket_sizes_chart(
+                        summary["per_size"]
+                    )
+                )
 
     def _activity_tab(self, basket_filter):
         """Show baskets per month or per day with the busiest and
@@ -1698,21 +1695,22 @@ class UserInterface:
                 + self._count(quietest["baskets"], "basket") + ")."
             )
 
-        table_column, chart_column = st.columns(self.TABLE_AND_CHART)
-        with table_column:
-            table = []
-            for row in rows:
-                table.append({view: row[when], "Baskets": row["baskets"]})
-            st.dataframe(table, hide_index=True, width="stretch")
-            self._download_button(table, "baskets per " + view, True)
-        with chart_column:
-            self._show_chart(
-                self._visualisation_service.activity_chart(rows, period)
-            )
-            if period == BasketAnalytics.DAY:
-                st.caption(
-                    "Scroll to zoom, drag to move, double-click to reset."
+        with st.container(border=True):
+            table_column, chart_column = st.columns(self.TABLE_AND_CHART)
+            with table_column:
+                table = []
+                for row in rows:
+                    table.append({view: row[when], "Baskets": row["baskets"]})
+                st.dataframe(table, hide_index=True, width="stretch")
+                self._download_button(table, "baskets per " + view, True)
+            with chart_column:
+                self._show_chart(
+                    self._visualisation_service.activity_chart(rows, period)
                 )
+                if period == BasketAnalytics.DAY:
+                    st.caption(
+                        "Scroll to zoom, drag to move, double-click to reset."
+                    )
 
     def _compare_years(self, basket_filter):
         """Show each month's baskets for every year, side by side."""
@@ -1759,23 +1757,24 @@ class UserInterface:
                 "for both years."
             )
 
-        table_column, chart_column = st.columns(self.TABLE_AND_CHART)
-        with table_column:
-            table = []
-            for row in comparison["months"]:
-                line = {"Month": row["month"]}
-                for year in years:
-                    line[year] = row["baskets"].get(year)
-                line["Change"] = self._visualisation_service.change_text(
-                    row["change"]
+        with st.container(border=True):
+            table_column, chart_column = st.columns(self.TABLE_AND_CHART)
+            with table_column:
+                table = []
+                for row in comparison["months"]:
+                    line = {"Month": row["month"]}
+                    for year in years:
+                        line[year] = row["baskets"].get(year)
+                    line["Change"] = self._visualisation_service.change_text(
+                        row["change"]
+                    )
+                    table.append(line)
+                st.dataframe(table, hide_index=True, width="stretch")
+                self._download_button(table, "years compared", True)
+            with chart_column:
+                self._show_chart(
+                    self._visualisation_service.compare_years_chart(comparison)
                 )
-                table.append(line)
-            st.dataframe(table, hide_index=True, width="stretch")
-            self._download_button(table, "years compared", True)
-        with chart_column:
-            self._show_chart(
-                self._visualisation_service.compare_years_chart(comparison)
-            )
 
     def _when(self, text):
         """Return a month or date in words, such as "May 2014" or
