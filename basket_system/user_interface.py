@@ -61,6 +61,14 @@ class UserInterface:
         "Activity log": "history",
     }
 
+    # Each menu's icon, also from the Material icons. Streamlit's top bar
+    # has no setting for a menu's icon, so _page_style draws them.
+    MENU_ICONS = {
+        "Analyse": "query_stats",
+        "Manage data": "edit_note",
+        "Output": "output",
+    }
+
     # The page shown when the program opens.
     FIRST_PAGE = "Overview"
 
@@ -73,13 +81,20 @@ class UserInterface:
     # Streamlit leaves 128 px above each page's title, and its theme
     # file has no setting for it. This brings the title up to 20 px
     # under the 60 px top bar.
-    PAGE_STYLE = """
-        <style>
-        [data-testid="stMainBlockContainer"] {
-            padding-top: 5rem !important;
-        }
-        </style>
-    """
+    TITLE_SPACING = (
+        '[data-testid="stMainBlockContainer"] '
+        "{ padding-top: 5rem !important; }"
+    )
+
+    # How a menu's icon is drawn before its name: in the icon font
+    # Streamlit already uses for the pages' icons, at the same size and
+    # colour.
+    MENU_ICON_LOOK = (
+        '[data-testid="stTopNavSection"] > span::before '
+        '{ font-family: "Material Symbols Rounded"; font-size: 16px; '
+        "color: rgba(236, 237, 239, 0.6); margin-right: 0.5rem; "
+        "vertical-align: -0.2em; font-weight: 400; }"
+    )
 
     CLEANING_RULES = [
         "Bad rows are left out and listed with their line number.",
@@ -128,7 +143,7 @@ class UserInterface:
     def run(self):
         """Draw the top bar and the page the user is on."""
         st.set_page_config(page_title=self.SYSTEM_NAME, layout="wide")
-        st.html(self.PAGE_STYLE)
+        st.html(self._page_style())
 
         if "cleaning_report" not in st.session_state:
             self._start_up()
@@ -273,6 +288,33 @@ class UserInterface:
                     default=(title == self.FIRST_PAGE),
                 ))
         return menus
+
+    def _page_style(self):
+        """Return the CSS the theme file cannot set: the space above
+        each title, and an icon before each menu's name.
+
+        CSS is beyond the lecture materials; it is part of the Streamlit
+        exception. It relies on Streamlit's own names for parts of the
+        page ("stTopNavSection"), which requirements.txt holds still by
+        pinning the Streamlit version; if they changed, the icons would
+        disappear and nothing would break.
+        """
+        rules = [self.TITLE_SPACING, self.MENU_ICON_LOOK]
+        # The bar shows the pages with no menu first, then each menu, in
+        # the order of PAGE_GROUPS; a menu is found by its place in it.
+        place = 0
+        for heading, titles in self.PAGE_GROUPS:
+            if heading == "":
+                place = place + len(titles)
+        for heading, titles in self.PAGE_GROUPS:
+            if heading != "":
+                place = place + 1
+                rules.append(
+                    ":nth-child(" + str(place) + ") > [aria-haspopup] > "
+                    '[data-testid="stTopNavSection"] > span::before '
+                    '{ content: "' + self.MENU_ICONS[heading] + '"; }'
+                )
+        return "<style>" + " ".join(rules) + "</style>"
 
     def _page_title(self, title):
         """Return a page's title with its icon on a blue tile before it,
