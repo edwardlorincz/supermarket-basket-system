@@ -4,8 +4,8 @@ The UserInterface class draws the pages with Streamlit and passes on
 what the user clicks. It holds no cleaning, checking or database logic:
 it asks the other classes and shows what they return.
 
-So far it has the sidebar and the Dataset, Records and Statistics
-pages. The other pages are added one at a time.
+So far it has the sidebar and the Dataset, Records, Statistics and
+Item links pages. The other pages are added one at a time.
 """
 
 import os
@@ -157,6 +157,10 @@ class UserInterface:
             # What the Statistics page remembers: a new number each time
             # a clicked bar has been applied (see _show_clickable_chart).
             st.session_state["click_version"] = 0
+            # What the Item links page remembers: a new number each time
+            # a clicked row has been applied, and the item to move to.
+            st.session_state["related_version"] = 0
+            st.session_state["links_next_item"] = None
 
         pages = self._make_pages()
         current_page = st.navigation(
@@ -268,6 +272,7 @@ class UserInterface:
             "Dataset": self._dataset_page,
             "Records": self._records_page,
             "Statistics": self._statistics_page,
+            "Item links": self._item_links_page,
         }
 
         pages = {}
@@ -984,6 +989,192 @@ class UserInterface:
             st.error(str(error))
             return
         self._basket_was_changed(notice)
+
+    # The Item links page
+
+    # The item the page starts on: the best-seller everyone knows.
+    FIRST_ITEM = "whole milk"
+
+    def _item_links_page(self):
+        """Show which items go with the chosen item, from the item
+        graph. Every basket is used: the filters do not apply here."""
+        st.title("Item links")
+        st.caption(
+            "Uses every basket: the filters on Records and Statistics do "
+            "not apply here."
+        )
+        try:
+            items = self._basket_repository.item_names()
+        except (BasketRepositoryError, DatabaseManagerError) as error:
+            st.error(str(error))
+            return
+        if len(items) == 0:
+            st.info("There are no items in the database.")
+            return
+
+        # A row clicked in the Related items table moves the page to
+        # that item.
+        # The picker cannot be changed once drawn, so the clicked item is
+        # kept until the page is drawn again, then set here.
+        if st.session_state["links_next_item"] is not None:
+            st.session_state["links_item"] = (
+                st.session_state["links_next_item"]
+            )
+            st.session_state["links_next_item"] = None
+        start = 0
+        if self.FIRST_ITEM in items:
+            start = items.index(self.FIRST_ITEM)
+
+        boxes = st.columns(3)
+        item = boxes[0].selectbox("Item", items, index=start,
+                                  key="links_item")
+        rows = boxes[1].number_input(
+            "Rows", min_value=1, max_value=20,
+            value=self._settings.starting_rows, step=1, key="links_rows",
+        )
+        try:
+            links = self._algorithm_service.item_links(item, rows)
+        except (BasketRepositoryError, DatabaseManagerError,
+                AlgorithmServiceError) as error:
+            st.error(str(error))
+            return
+
+        self._also_bought(item, links["also_bought"])
+        self._related_items(item, links["related"])
+        self._combinations(links["combinations"])
+        with st.expander("How the item graph works"):
+            self._how_the_graph_works(item, links["facts"])
+
+    def _also_bought(self, item, also_bought):
+        """Show what customers who bought item also bought, by lift."""
+        st.subheader("Customers who bought " + item + " also bought")
+        minimum = str(self._settings.link_minimum)
+        if len(also_bought) == 0:
+            st.write(
+                item[0].upper() + item[1:] + " is not bought with any item "
+                "in " + minimum + " or more baskets, so there is nothing "
+                "reliable to rank."
+            )
+            return
+        table = []
+        for row in also_bought:
+            table.append({
+                "Item": row["item"],
+                "Baskets together": row["together"],
+                "Confidence": str(row["confidence"]) + "%",
+                "Lift": row["lift"],
+            })
+        st.columns(self.TABLE_AND_CHART)[0].dataframe(
+            table, hide_index=True, width="stretch"
+        )
+        st.caption(
+            "Lift above 1: bought together more often than chance. "
+            "Confidence: the share of " + item + "'s baskets that also "
+            "hold the item. Only items bought together in " + minimum
+            + " or more baskets."
+        )
+
+    def _related_items(self, item, related):
+        """Show the breadth-first search from item: a table beside the
+        rings chart. Clicking a row moves the page to that item."""
+        st.subheader("Related items")
+        if len(related) == 0:
+            st.write(
+                "No item is strongly linked to " + item + " (a lift of "
+                "at least " + str(self._settings.strong_lift) + " from "
+                + str(self._settings.link_minimum) + " or more baskets)."
+            )
+            return
+        st.caption(
+            "Found by breadth-first search over strong links: step 1 is "
+            "strongly linked to " + item + ", step 2 to a step-1 item."
+        )
+        table_column, chart_column = st.columns(self.TABLE_AND_CHART)
+        with table_column:
+            table = []
+            for row in related:
+                table.append({
+                    "Item": row["item"],
+                    "Step": row["step"],
+                    "Linked through": row["through"],
+                    "Lift": row["lift"],
+                })
+            key = "related_" + str(st.session_state["related_version"])
+            event = st.dataframe(table, hide_index=True, width="stretch",
+                                 on_select="rerun",
+                                 selection_mode="single-row", key=key)
+            st.caption("Click an item in the table to move to it.")
+        with chart_column:
+            # Its own size, not the column's, so the rings stay round.
+            # (Its dots cannot be clicked: Streamlit does not yet report
+            # clicks on a chart made of several layers.)
+            st.altair_chart(
+                self._visualisation_service.related_items_chart(item,
+                                                                related),
+                use_container_width=False,
+            )
+
+        chosen = event["selection"]["rows"]
+        if len(chosen) == 0:
+            return
+        # Applied once: the table then gets a new key, so the click it
+        # remembers is not applied again on the next redraw.
+        st.session_state["links_next_item"] = related[chosen[0]]["item"]
+        st.session_state["related_version"] += 1
+        st.rerun()
+
+    def _combinations(self, combinations):
+        """Show the pairs bought together in the most baskets."""
+        st.subheader("Common item combinations, across all baskets")
+        table = []
+        for row in combinations:
+            table.append({
+                "Pair": row["first"] + " + " + row["second"],
+                "Baskets together": row["together"],
+                "% of all baskets": self._visualisation_service.share_text(
+                    row["share"]
+                ),
+                "Lift": row["lift"],
+            })
+        st.columns(self.TABLE_AND_CHART)[0].dataframe(
+            table, hide_index=True, width="stretch"
+        )
+        st.caption(
+            "The most common pairs are mostly best-sellers bought "
+            "together by chance: a lift below 1 means less often than "
+            "chance."
+        )
+
+    def _how_the_graph_works(self, item, facts):
+        """Explain the item graph and the search, with live figures."""
+        st.write(
+            "Every item is a point (a node) in a graph, and every pair of "
+            "items bought in the same basket is joined by a link (an "
+            "edge). A link's weight is the number of baskets that hold "
+            "both items. The graph is kept as an adjacency list: a "
+            "dictionary giving each item its linked items and weights."
+        )
+        st.write(
+            "This graph holds " + self._count(facts["items"], "item")
+            + " joined by " + self._count(facts["pairs"], "pair") + ". "
+            + self._count(facts["strong_links"], "link") + " are strong "
+            "(a lift of at least " + str(self._settings.strong_lift)
+            + " from " + str(self._settings.link_minimum) + " or more "
+            "baskets). " + item[0].upper() + item[1:] + " is bought with "
+            + self._count(facts["degree"], "different item") + "."
+        )
+        st.write(
+            "Related items are found by breadth-first search: start at "
+            "the chosen item, visit every strong link (step 1), then the "
+            "strong links of those items (step 2), using a queue so items "
+            "are visited one step at a time and a record so none is "
+            "visited twice. The strongest links are visited first."
+        )
+        st.write(
+            "Building the graph takes about k x k steps for a basket of "
+            "k items (most baskets have 2), and the search looks at each "
+            "item and link at most once: O(items + links)."
+        )
 
     # The Statistics page
 

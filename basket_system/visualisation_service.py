@@ -12,6 +12,8 @@ exception because a matplotlib chart in a web page is a still picture
 (build log entry 97).
 """
 
+import math
+
 import altair as alt
 
 from basket_system.basket_analytics import BasketAnalytics
@@ -22,7 +24,8 @@ class VisualisationServiceError(Exception):
 
 
 class VisualisationService:
-    """Draws the ranking, basket size, member and activity charts."""
+    """Draws the ranking, basket size, member, activity and related
+    items charts."""
 
     # The colours the charts set themselves; the rest (background, text,
     # grid) comes from the page's theme.
@@ -30,6 +33,8 @@ class VisualisationService:
         "bars": "#2F6FED",
         "average": "#9A9A9A",
         "earlier_year": "#9A9A9A",
+        "outer_ring": "#85B7EB",
+        "label": "#E6E8EC",
     }
 
     # The name under which a clicked bar is reported to the page.
@@ -39,6 +44,11 @@ class VisualisationService:
     HEIGHT = 320
     RANKING_HEIGHT = 40
     HEIGHT_PER_BAR = 26
+    RINGS_HEIGHT = 460
+
+    # Item names longer than this are cut short on the rings chart; the
+    # hover box shows the whole name.
+    LABEL_LENGTH = 15
 
     # Each chart's corner menu keeps only "Save as SVG" and "Save as
     # PNG". The other entries show the chart's code, and "Open in Vega
@@ -185,6 +195,92 @@ class VisualisationService:
             opacity=0
         ).encode(x=month_axis, tooltip=hover)
         return self._finish(line + column, self.HEIGHT)
+
+    def related_items_chart(self, item, related):
+        """Return the breadth-first search drawn as rings round item.
+
+        related is AlgorithmService.item_links' "related" list. item sits
+        in the middle, the items found at step 1 on an inner ring and
+        those at step 2 on an outer ring, each joined to the item it
+        was reached through; a thicker line means a higher lift. Step-2
+        items are placed in the order of the step-1 items they came
+        through, so they sit outside them. Hovering over a dot shows
+        the item. (The dots cannot report a click: Streamlit does not
+        yet support clicks on a chart made of several layers.)
+        """
+        inner = []
+        outer = []
+        for row in related:
+            if row["step"] == 1:
+                inner.append(row)
+        for first_step in inner:
+            for row in related:
+                if row["step"] == 2 and row["through"] == first_step["item"]:
+                    outer.append(row)
+
+        places = {item: (0.0, 0.0)}
+        dots = [self._dot(item, "Chosen item", "", "", 0.0, 0.0)]
+        for ring, radius in [(inner, 1.0), (outer, 2.0)]:
+            for number in range(len(ring)):
+                # Spread evenly round the circle, starting on the right.
+                angle = 2 * math.pi * number / len(ring)
+                x = round(radius * math.cos(angle), 3)
+                y = round(radius * math.sin(angle), 3)
+                row = ring[number]
+                places[row["item"]] = (x, y)
+                dots.append(self._dot(row["item"], str(row["step"]),
+                                      row["through"], row["lift"], x, y))
+
+        lines = []
+        for row in inner + outer:
+            start = places[row["through"]]
+            end = places[row["item"]]
+            lines.append({"x": start[0], "y": start[1], "x2": end[0],
+                          "y2": end[1], "Lift": row["lift"]})
+
+        # Both axes run from -2.5 to 2.5 and are hidden: only the
+        # positions matter.
+        x = alt.X("x:Q", axis=None, scale=alt.Scale(domain=[-2.5, 2.5]))
+        y = alt.Y("y:Q", axis=None, scale=alt.Scale(domain=[-2.5, 2.5]))
+        link = alt.Chart(alt.Data(values=lines)).mark_rule(
+            color=self.COLOURS["bars"], opacity=0.6
+        ).encode(
+            x=x, y=y, x2="x2:Q", y2="y2:Q",
+            strokeWidth=alt.StrokeWidth("Lift:Q", legend=None,
+                                        scale=alt.Scale(range=[1, 5])),
+        )
+        dot = alt.Chart(alt.Data(values=dots)).mark_circle(
+            opacity=1
+        ).encode(
+            x=x, y=y,
+            size=alt.Size("Size:Q", legend=None, scale=None),
+            color=alt.Color("Colour:N", legend=None, scale=None),
+            tooltip=["Item:N", "Step:N", "Linked through:N", "Lift:N"],
+        )
+        label = alt.Chart(alt.Data(values=dots)).mark_text(
+            dy=-14, fontSize=11, color=self.COLOURS["label"]
+        ).encode(x=x, y=y, text="Label:N")
+        # As wide as it is tall, so the rings are circles, not ovals.
+        return self._finish(link + dot + label, self.RINGS_HEIGHT).properties(
+            width=self.RINGS_HEIGHT
+        )
+
+    def _dot(self, item, step, through, lift, x, y):
+        """Return one dot of the rings chart, with what its hover box
+        shows and how it is drawn."""
+        size = 120
+        colour = self.COLOURS["bars"]
+        if step == "Chosen item":
+            size = 400
+        elif step == "2":
+            size = 60
+            colour = self.COLOURS["outer_ring"]
+        label = item
+        if len(item) > self.LABEL_LENGTH:
+            label = item[:self.LABEL_LENGTH - 1] + "…"
+        return {"Item": item, "Step": step, "Linked through": through,
+                "Lift": lift, "x": x, "y": y, "Size": size,
+                "Colour": colour, "Label": label}
 
     def _ranking_chart(self, data, label, hover):
         """Return sideways bars of data's "Baskets", first at the top.

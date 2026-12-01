@@ -279,6 +279,77 @@ class TestCompareYearsChart(ChartTestCase):
         )
 
 
+class TestRelatedItemsChart(ChartTestCase):
+
+    # From apple: yogurt and kiwi at step 1, dates at step 2 through
+    # yogurt (as AlgorithmService gives them, strongest first).
+    RELATED = [
+        {"item": "yogurt", "step": 1, "through": "apple", "lift": 1.56},
+        {"item": "kiwi", "step": 1, "through": "apple", "lift": 1.24},
+        {"item": "dates", "step": 2, "through": "yogurt", "lift": 1.56},
+    ]
+
+    def layers(self):
+        """Return the chart's lines, dots and labels layers."""
+        spec = self.spec(self.charts.related_items_chart("apple",
+                                                         self.RELATED))
+        return spec["layer"][0], spec["layer"][1], spec["layer"][2]
+
+    def places(self):
+        """Return each dot's (x, y), by item."""
+        found = {}
+        for dot in self.layers()[1]["data"]["values"]:
+            found[dot["Item"]] = (dot["x"], dot["y"])
+        return found
+
+    def test_chosen_item_in_the_middle(self):
+        self.assertEqual(self.places()["apple"], (0.0, 0.0))
+
+    def test_step_1_on_the_inner_ring_step_2_on_the_outer(self):
+        places = self.places()
+        # Two step-1 items are half a circle apart, at radius 1; the one
+        # step-2 item is at radius 2.
+        self.assertEqual(places["yogurt"], (1.0, 0.0))
+        self.assertEqual(places["kiwi"], (-1.0, 0.0))
+        self.assertEqual(places["dates"], (2.0, 0.0))
+
+    def test_a_line_from_each_item_to_the_one_it_came_through(self):
+        lines = self.layers()[0]["data"]["values"]
+        self.assertEqual(lines, [
+            {"x": 0.0, "y": 0.0, "x2": 1.0, "y2": 0.0, "Lift": 1.56},
+            {"x": 0.0, "y": 0.0, "x2": -1.0, "y2": 0.0, "Lift": 1.24},
+            {"x": 1.0, "y": 0.0, "x2": 2.0, "y2": 0.0, "Lift": 1.56},
+        ])
+
+    def test_dots_hover_with_the_middle_marked(self):
+        spec = self.spec(self.charts.related_items_chart("apple",
+                                                         self.RELATED))
+        dots = spec["layer"][1]
+        self.assertEqual(hover_fields(dots),
+                         ["Item", "Step", "Linked through", "Lift"])
+        middle = dots["data"]["values"][0]
+        self.assertEqual([middle["Item"], middle["Step"]],
+                         ["apple", "Chosen item"])
+
+    def test_long_names_are_cut_short_on_the_label_only(self):
+        spec = self.spec(self.charts.related_items_chart(
+            "packaged fruit/vegetables", []
+        ))
+        dot = spec["layer"][1]["data"]["values"][0]
+        self.assertEqual(dot["Label"], "packaged fruit…")
+        self.assertEqual(dot["Item"], "packaged fruit/vegetables")
+
+    def test_rings_are_square_so_they_stay_round(self):
+        spec = self.spec(self.charts.related_items_chart("apple",
+                                                         self.RELATED))
+        self.assertEqual(spec["width"], spec["height"])
+
+    def test_rings_menu_is_trimmed(self):
+        spec = self.spec(self.charts.related_items_chart("apple",
+                                                         self.RELATED))
+        self.assertEqual(spec["usermeta"], VisualisationService.MENU)
+
+
 class TestEveryChart(ChartTestCase):
 
     def every_chart(self):
