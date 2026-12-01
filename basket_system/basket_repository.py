@@ -438,6 +438,37 @@ class BasketRepository:
             sizes.append({"size": size, "baskets": baskets})
         return sizes
 
+    # The SQL queries page
+
+    def run_select(self, query):
+        """Run a query typed on the SQL queries page and return its result.
+
+        Returns {"columns": the column names, "rows": the rows}. This is
+        the second of two locks (the first is
+        InputValidator.check_select_query): the query runs on a
+        connection set to read only, so the database itself refuses any
+        change, however the query is written. (PRAGMA query_only is
+        beyond the lecture materials; agreed as an exception, build log
+        entry 122.) Python already refuses two statements in one go.
+        Raises BasketRepositoryError, with the database's reason, if the
+        query cannot run.
+        """
+        try:
+            with closing(self._database_manager.connect()) as con:
+                con.execute("PRAGMA query_only = ON")
+                cursor = con.execute(query)
+                columns = []
+                for column in cursor.description:
+                    columns.append(column[0])
+                rows = cursor.fetchall()
+        # sqlite3.Warning is what this Python version raises for two
+        # statements in one go; it is not one of sqlite3.Error's kinds.
+        except (sqlite3.Error, sqlite3.Warning) as error:
+            raise BasketRepositoryError(
+                "The query could not run: " + str(error)
+            )
+        return {"columns": columns, "rows": rows}
+
     def _chosen_baskets(self, basket_filter):
         """Return the SQL for the baskets that pass basket_filter.
 

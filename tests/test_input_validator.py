@@ -286,6 +286,43 @@ class TestListLength(unittest.TestCase):
             self.assertTrue(text in reason)
 
 
+class TestSelectQuery(unittest.TestCase):
+
+    def setUp(self):
+        self.validator = InputValidator()
+
+    def check(self, text):
+        """Return what the validator says about this query."""
+        return self.validator.check_select_query(text)
+
+    def test_select_queries_may_run(self):
+        for text in ["SELECT name FROM items",
+                     "select name from items",
+                     "   SELECT name FROM items;",
+                     "SELECT\n  name\nFROM items"]:
+            self.assertTrue(self.check(text) is None, text)
+
+    def test_queries_that_change_data_are_refused(self):
+        for text in ["DELETE FROM items", "drop table items",
+                     "UPDATE items SET name = 'x'",
+                     "INSERT INTO items (name) VALUES ('x')",
+                     "WITH x AS (SELECT 1) DELETE FROM items",
+                     "/* hello */ DELETE FROM items",
+                     "PRAGMA query_only = OFF"]:
+            self.assertFalse(self.check(text) is None, text)
+
+    def test_empty_query_is_refused(self):
+        for text in ["", "   ", "\n"]:
+            self.assertEqual(self.check(text), "Type a query to run")
+
+    def test_select_must_be_the_whole_first_word(self):
+        self.assertFalse(self.check("SELECTED FROM items") is None)
+
+    def test_reason_names_the_first_word(self):
+        reason = self.check("DELETE FROM items")
+        self.assertTrue("starts with DELETE" in reason)
+
+
 class TestItemName(unittest.TestCase):
 
     def setUp(self):

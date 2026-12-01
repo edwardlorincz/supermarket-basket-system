@@ -900,3 +900,47 @@ class TestSummaries(RepositoryTestCase):
         top = self.repository.member_activity(everything, 5)
         self.assertEqual(top[0], {"member_number": 3737, "baskets": 11,
                                   "items_bought": 33})
+
+
+class TestRunSelect(RepositoryTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.repository.replace_all_baskets(RECORDS)
+
+    def test_a_select_gives_columns_and_rows(self):
+        result = self.repository.run_select(
+            "SELECT name FROM items ORDER BY name"
+        )
+        self.assertEqual(result, {"columns": ["name"],
+                                  "rows": [("beef",), ("soda",),
+                                           ("whole milk",)]})
+
+    def test_the_database_refuses_a_change_even_without_the_check(self):
+        # Lock 2: InputValidator's check is skipped here on purpose.
+        for query in ["DELETE FROM basket_items",
+                      "UPDATE items SET name = 'x'",
+                      "WITH x AS (SELECT 1) DELETE FROM basket_items",
+                      "DROP TABLE basket_items"]:
+            with self.assertRaises(BasketRepositoryError) as caught:
+                self.repository.run_select(query)
+            self.assertTrue("readonly" in str(caught.exception), query)
+        self.assertEqual(self.counts(), [2, 3, 3, 4])
+
+    def test_two_statements_are_refused(self):
+        with self.assertRaises(BasketRepositoryError):
+            self.repository.run_select(
+                "SELECT name FROM items; DELETE FROM basket_items"
+            )
+        self.assertEqual(self.count("basket_items"), 4)
+
+    def test_a_query_with_a_mistake_says_why(self):
+        with self.assertRaises(BasketRepositoryError) as caught:
+            self.repository.run_select("SELECT name FROM basket")
+        self.assertEqual(str(caught.exception),
+                         "The query could not run: no such table: basket")
+
+    def test_read_only_lasts_for_that_query_only(self):
+        self.repository.run_select("SELECT 1")
+        self.repository.add_basket(3000, "2015-02-01", [("soda", 1)])
+        self.assertEqual(self.count("transactions"), 4)

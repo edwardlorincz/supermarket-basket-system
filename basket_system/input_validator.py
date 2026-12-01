@@ -15,7 +15,8 @@ from datetime import datetime
 class InputValidator:
     """Holds the rules for valid values: member number, date, item name,
     the order of a date range, a basket size range and an item frequency
-    range, and the length of a statistics list."""
+    range, the length of a statistics list, and a query typed on the
+    SQL queries page."""
 
     # A member number has four digits, as every one in the dataset has.
     MEMBER_NUMBER_MIN = 1000
@@ -164,6 +165,27 @@ class InputValidator:
                 "A list must show from " + str(self.LIST_LENGTH_MIN)
                 + " to " + str(self.LIST_LENGTH_MAX) + " rows, not "
                 + str(length)
+            )
+        return None
+
+    def check_select_query(self, text):
+        """Check that a typed query only reads data.
+
+        The SQL queries page is read only, so the query must start with
+        SELECT (in any case, after any spaces). This is the first of two
+        locks: it gives the user a plain reason. The second, in
+        BasketRepository.run_select, makes the database itself refuse
+        any change.
+        Returns None if the query may be run, or the reason it may not.
+        """
+        words = text.split()
+        if len(words) == 0:
+            return "Type a query to run"
+        if words[0].upper() != "SELECT":
+            return (
+                "Only SELECT queries can be run here; this one starts "
+                "with " + words[0] + ". Baskets are changed on the "
+                "Records page."
             )
         return None
 

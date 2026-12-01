@@ -4,8 +4,8 @@ The UserInterface class draws the pages with Streamlit and passes on
 what the user clicks. It holds no cleaning, checking or database logic:
 it asks the other classes and shows what they return.
 
-So far it has the sidebar and the Dataset, Records, Statistics and
-Item links pages. The other pages are added one at a time.
+So far it has the sidebar and the Dataset, Records, Statistics, Item
+links and SQL queries pages. The other pages are added one at a time.
 """
 
 import os
@@ -275,6 +275,7 @@ class UserInterface:
             "Records": self._records_page,
             "Statistics": self._statistics_page,
             "Item links": self._item_links_page,
+            "SQL queries": self._sql_page,
         }
 
         pages = {}
@@ -992,6 +993,132 @@ class UserInterface:
             st.error(str(error))
             return
         self._basket_was_changed(notice)
+
+    # The SQL queries page
+
+    # Ready-made queries, one for each main scenario question. Picking
+    # one puts it in the query box. Each uses only SQL the labs teach.
+    EXAMPLE_QUERIES = {
+        "Most purchased items": (
+            "SELECT items.name, COUNT(*) AS baskets\n"
+            "FROM basket_items\n"
+            "INNER JOIN items ON items.id = basket_items.item_id\n"
+            "GROUP BY items.name\n"
+            "ORDER BY baskets DESC\n"
+            "LIMIT 10"
+        ),
+        "Most active members": (
+            "SELECT member_number, COUNT(*) AS baskets\n"
+            "FROM transactions\n"
+            "GROUP BY member_number\n"
+            "ORDER BY baskets DESC, member_number\n"
+            "LIMIT 10"
+        ),
+        "Baskets on each day": (
+            "SELECT date, COUNT(*) AS baskets\n"
+            "FROM transactions\n"
+            "GROUP BY date\n"
+            "ORDER BY date"
+        ),
+        "One member's baskets": (
+            "SELECT transactions.date, items.name, basket_items.quantity\n"
+            "FROM transactions\n"
+            "INNER JOIN basket_items\n"
+            "    ON basket_items.transaction_id = transactions.id\n"
+            "INNER JOIN items ON items.id = basket_items.item_id\n"
+            "WHERE transactions.member_number = 1808\n"
+            "ORDER BY transactions.date, items.name"
+        ),
+        "Items bought with whole milk": (
+            "SELECT items.name, COUNT(*) AS baskets\n"
+            "FROM (SELECT basket_items.transaction_id\n"
+            "      FROM basket_items\n"
+            "      INNER JOIN items ON items.id = basket_items.item_id\n"
+            "      WHERE items.name = 'whole milk') AS milk\n"
+            "INNER JOIN basket_items\n"
+            "    ON basket_items.transaction_id = milk.transaction_id\n"
+            "INNER JOIN items ON items.id = basket_items.item_id\n"
+            "GROUP BY items.name\n"
+            "-- whole milk itself comes first, in all of its baskets\n"
+            "ORDER BY baskets DESC\n"
+            "LIMIT 11"
+        ),
+        "Average basket size": (
+            "SELECT AVG(lines) AS average_items\n"
+            "FROM (SELECT transaction_id, COUNT(*) AS lines\n"
+            "      FROM basket_items\n"
+            "      GROUP BY transaction_id) AS sizes"
+        ),
+    }
+
+    # The tables a query can read, and their columns.
+    QUERY_TABLES = [
+        ("members", "member_number"),
+        ("items", "id, name"),
+        ("transactions", "id, basket_code, member_number, date "
+                         "(written year first, such as 2015-07-21)"),
+        ("basket_items", "transaction_id, item_id, quantity"),
+    ]
+
+    def _sql_page(self):
+        """Let the user run their own SELECT queries, read only."""
+        st.title("SQL queries")
+        st.caption(
+            "Read only: SELECT queries run here; baskets are changed on "
+            "the Records page."
+        )
+        st.selectbox(
+            "Example queries", list(self.EXAMPLE_QUERIES), index=None,
+            placeholder="Pick one to put it in the box",
+            key="sql_example", on_change=self._use_example,
+        )
+        query = st.text_area("Query", height=200, key="sql_text")
+        if st.button("Run query", type="primary"):
+            self._run_query(query)
+
+        with st.expander("Tables you can query"):
+            for table, columns in self.QUERY_TABLES:
+                st.markdown("- **" + table + "**: " + columns)
+
+        result = st.session_state.get("sql_result")
+        if result is None:
+            return
+        rows = []
+        for row in result["rows"]:
+            line = {}
+            for number in range(len(result["columns"])):
+                line[result["columns"][number]] = row[number]
+            rows.append(line)
+        st.dataframe(rows, hide_index=True, width="stretch")
+        st.caption(self._count(len(rows), "row"))
+        self._download_button(rows, "sql result", False)
+
+    def _use_example(self):
+        """Put the picked example query in the query box."""
+        example = st.session_state["sql_example"]
+        if example is not None:
+            st.session_state["sql_text"] = self.EXAMPLE_QUERIES[example]
+
+    def _run_query(self, query):
+        """Check and run query, keep its result, and log it."""
+        st.session_state["sql_result"] = None
+        reason = self._input_validator.check_select_query(query)
+        if reason is not None:
+            st.error(reason)
+            return
+        try:
+            result = self._basket_repository.run_select(query)
+        except (BasketRepositoryError, DatabaseManagerError) as error:
+            st.error(str(error))
+            return
+        st.session_state["sql_result"] = result
+        # The query on one line, cut short, and how many rows it gave.
+        short = " ".join(query.split())
+        if len(short) > 60:
+            short = short[:60] + "..."
+        self._log(ActivityLogger.SQL_RUN,
+                  short + " (" + self._count(len(result["rows"]), "row")
+                  + ")")
 
     # The Item links page
 
