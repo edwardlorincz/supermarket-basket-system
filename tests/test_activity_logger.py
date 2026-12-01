@@ -14,6 +14,7 @@ from basket_system.activity_logger import (
     ActivityLogger,
     ActivityLoggerError,
 )
+from basket_system.basket_repository import BasketRepository
 
 
 def at(text):
@@ -141,3 +142,78 @@ class TestLastTime(ActivityLoggerTestCase):
             file.write(b"\xff\xfe\x00\x81")
         with self.assertRaises(ActivityLoggerError):
             self.logger.last_time(self.LOADS)
+
+
+class TestEntries(ActivityLoggerTestCase):
+
+    def test_empty_when_there_is_no_log(self):
+        self.assertEqual(self.logger.entries(), [])
+
+    def test_each_line_is_split_into_its_three_parts(self):
+        self.logger.log("Basket added", "2552_2015-03-14 with 2 items",
+                        at("18:05:40"))
+        self.assertEqual(self.logger.entries(), [{
+            "when": at("18:05:40"),
+            "action": "Basket added",
+            "detail": "2552_2015-03-14 with 2 items",
+        }])
+
+    def test_newest_comes_first(self):
+        self.logger.log("Dataset loaded", "first", at("18:00:00"))
+        self.logger.log("Basket added", "second", at("18:05:00"))
+        self.logger.log("Exported", "third", at("18:09:00"))
+        details = []
+        for entry in self.logger.entries():
+            details.append(entry["detail"])
+        self.assertEqual(details, ["third", "second", "first"])
+
+    def test_only_the_actions_asked_for(self):
+        self.logger.log("Dataset loaded", "first", at("18:00:00"))
+        self.logger.log("Basket added", "second", at("18:05:00"))
+        self.logger.log("Basket deleted", "third", at("18:09:00"))
+        entries = self.logger.entries(["Basket added", "Basket deleted"])
+        self.assertEqual(len(entries), 2)
+        self.assertEqual(entries[0]["detail"], "third")
+
+    def test_a_bar_in_the_detail_stays_in_the_detail(self):
+        self.logger.log("SQL query run", "a | b", at("18:14:30"))
+        self.assertEqual(self.logger.entries()[0]["detail"], "a | b")
+
+    def test_lines_that_are_not_ours_are_passed_over(self):
+        self.logger.log("Exported", "totals.csv", at("18:02:11"))
+        with open(self.path, "a", encoding="utf-8") as file:
+            file.write("someone typed this by hand\n")
+            file.write("not a time | Dataset loaded | x\n")
+            file.write("\n")
+        entries = self.logger.entries()
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["detail"], "totals.csv")
+
+    def test_log_that_is_not_text_is_refused(self):
+        with open(self.path, "wb") as file:
+            file.write(b"\xff\xfe\x00\x81")
+        with self.assertRaises(ActivityLoggerError):
+            self.logger.entries()
+
+
+class TestKinds(unittest.TestCase):
+
+    def test_four_kinds_in_order(self):
+        self.assertEqual(list(ActivityLogger.KINDS), [
+            "Changes to baskets", "Downloads", "SQL queries",
+            "Loads and resets",
+        ])
+
+    def test_every_action_belongs_to_exactly_one_kind(self):
+        actions = [
+            BasketRepository.BASKET_ADDED, BasketRepository.BASKET_UPDATED,
+            BasketRepository.BASKET_DELETED, ActivityLogger.EXPORTED,
+            ActivityLogger.SQL_RUN, ActivityLogger.DATASET_LOADED,
+            ActivityLogger.DATABASE_RESET, ActivityLogger.LOAD_FAILED,
+        ]
+        for action in actions:
+            found = 0
+            for kind in ActivityLogger.KINDS:
+                if action in ActivityLogger.KINDS[kind]:
+                    found = found + 1
+            self.assertEqual(found, 1, action)

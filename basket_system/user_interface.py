@@ -4,9 +4,10 @@ The UserInterface class draws the pages with Streamlit and passes on
 what the user clicks. It holds no cleaning, checking or database logic:
 it asks the other classes and shows what they return.
 
-It has a top bar and seven pages: Overview and Export on their own;
-Statistics, Item links and SQL queries under Analyse, which only read;
-and Records and Dataset under Manage data, which can change baskets.
+It has a top bar and eight pages: Overview on its own; Statistics,
+Item links and SQL queries under Analyse, which only read; Records and
+Dataset under Manage data, which can change baskets; and Export and
+Activity log under Output.
 """
 
 import os
@@ -41,9 +42,10 @@ class UserInterface:
     # The top bar: each menu and the pages under it, in order. Pages
     # under "" stand on their own; Streamlit puts them first.
     PAGE_GROUPS = [
-        ("", ["Overview", "Export"]),
+        ("", ["Overview"]),
         ("Analyse", ["Statistics", "Item links", "SQL queries"]),
         ("Manage data", ["Records", "Dataset"]),
+        ("Output", ["Export", "Activity log"]),
     ]
 
     # Each page's icon, from the Material icons built into Streamlit,
@@ -56,6 +58,7 @@ class UserInterface:
         "SQL queries": "database",
         "Records": "shopping_basket",
         "Dataset": "dataset",
+        "Activity log": "history",
     }
 
     # The page shown when the program opens.
@@ -255,6 +258,7 @@ class UserInterface:
             "Statistics": self._statistics_page,
             "Item links": self._item_links_page,
             "SQL queries": self._sql_page,
+            "Activity log": self._activity_log_page,
         }
 
         menus = {}
@@ -380,6 +384,71 @@ class UserInterface:
                                     key="export_section")
                 self._download_button(sections[name], name, False)
 
+    # The Activity log page
+
+    def _activity_log_page(self):
+        """Show every line of the activity log, newest first: a count of
+        each kind of action, and a list to show one kind."""
+        st.title(self._page_title("Activity log"))
+        st.caption(
+            "Every change, download, query, load and reset, newest first, "
+            "from " + os.path.basename(self._settings.log_path) + "."
+        )
+        kinds = list(ActivityLogger.KINDS)
+        try:
+            everything = self._activity_logger.entries()
+            counts = []
+            for kind in kinds:
+                counts.append(len(self._activity_logger.entries(
+                    ActivityLogger.KINDS[kind]
+                )))
+        except ActivityLoggerError as error:
+            st.error(str(error))
+            return
+        if len(everything) == 0:
+            st.info("Nothing has been logged yet.")
+            return
+
+        boxes = st.columns(len(kinds))
+        for number in range(len(kinds)):
+            boxes[number].metric(kinds[number],
+                                 self._number(counts[number]), border=True)
+
+        show = st.columns(3)[0].selectbox("Show", ["All"] + kinds,
+                                          key="log_show")
+        shown = everything
+        name = "activity log"
+        if show != "All":
+            shown = self._activity_logger.entries(ActivityLogger.KINDS[show])
+            name = name + " " + show
+        if len(shown) == 0:
+            st.info("Nothing of this kind is in the log yet.")
+            return
+
+        with st.container(border=True):
+            table = []
+            # The file keeps the exact time, with seconds, as stored.
+            download = []
+            for entry in shown:
+                table.append({"When": self._shown_time(entry["when"]),
+                              "Action": entry["action"],
+                              "Detail": entry["detail"]})
+                download.append({
+                    "When": entry["when"].strftime(ActivityLogger.TIME_FORMAT),
+                    "Action": entry["action"],
+                    "Detail": entry["detail"],
+                })
+            st.dataframe(table, hide_index=True, width="stretch",
+                         height=self.TABLE_HEIGHT)
+            st.caption(self._count(len(shown), "line"))
+            self._download_button(download, name, False)
+
+    def _shown_time(self, when):
+        """Return a date and time in words, such as "1 December 2026,
+        22:21", as the Dataset and Activity log pages show it."""
+        # The day of the month without a leading 0, such as "1", not "01".
+        return str(when.day) + when.strftime(" %B %Y, %H:%M")
+
     # The Dataset page
 
     def _dataset_page(self):
@@ -439,7 +508,7 @@ class UserInterface:
             when = None
         if when is None:
             return "Last loaded: not recorded"
-        return "Last loaded: " + when.strftime("%d %B %Y, %H:%M")
+        return "Last loaded: " + self._shown_time(when)
 
     def _show_verdict(self, report):
         """Say in one line whether every row of the file was used."""

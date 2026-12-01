@@ -1,8 +1,10 @@
 """Keeping a record of what the user did.
 
-The ActivityLogger class adds one line to the log file for each action
-that changes the data: a load, a reset, a basket added, updated or
-deleted. The file only grows; a line is never edited or removed.
+The ActivityLogger class adds one line to the log file for each thing
+the user does: a load, a reset, a basket added, updated or deleted, a
+download and an SQL query. The file only grows; a line is never edited
+or removed. It also reads the lines back, for the Activity log page and
+the Dataset page's "Last loaded" line.
 
 A line looks like this:
 
@@ -12,6 +14,7 @@ A line looks like this:
 import os
 from datetime import datetime
 
+from basket_system.basket_repository import BasketRepository
 from basket_system.observer import Observer
 
 
@@ -36,6 +39,20 @@ class ActivityLogger(Observer):
     LOAD_FAILED = "Dataset load failed"
     EXPORTED = "Exported"
     SQL_RUN = "SQL query run"
+
+    # The four kinds of action, for the Activity log page's counts and
+    # its Show list. The basket changes are named by BasketRepository,
+    # which announces them.
+    KINDS = {
+        "Changes to baskets": [
+            BasketRepository.BASKET_ADDED,
+            BasketRepository.BASKET_UPDATED,
+            BasketRepository.BASKET_DELETED,
+        ],
+        "Downloads": [EXPORTED],
+        "SQL queries": [SQL_RUN],
+        "Loads and resets": [DATASET_LOADED, DATABASE_RESET, LOAD_FAILED],
+    }
 
     def __init__(self, log_path):
         """Remember where the log file is. Nothing is written yet."""
@@ -77,6 +94,44 @@ class ActivityLogger(Observer):
         """
         self.log(action, detail)
 
+    def entries(self, actions=None):
+        """Return the lines of the log, newest first.
+
+        Each is {"when", "action", "detail"}, with when as a date and
+        time. actions, a list such as [EXPORTED], keeps only those
+        actions; None keeps every one. A line that is not one of ours
+        is passed over. Empty when there is no log.
+
+        Raises ActivityLoggerError if the file cannot be read.
+        """
+        if not os.path.exists(self._log_path):
+            return []
+
+        found = []
+        try:
+            with open(self._log_path, encoding="utf-8") as file:
+                for line in file:
+                    # Split twice only, so a bar in the detail stays.
+                    parts = line.strip().split(self.SEPARATOR, 2)
+                    if len(parts) != 3:
+                        continue
+                    if actions is not None and parts[1] not in actions:
+                        continue
+                    try:
+                        when = datetime.strptime(parts[0], self.TIME_FORMAT)
+                    except ValueError:
+                        continue
+                    found.append(
+                        {"when": when, "action": parts[1], "detail": parts[2]}
+                    )
+        except (OSError, UnicodeDecodeError):
+            raise ActivityLoggerError(
+                "The activity log could not be read: " + self._log_path
+            )
+        # Lines are added at the end, so the newest is last in the file.
+        found.reverse()
+        return found
+
     def last_time(self, actions):
         """Return when one of actions last happened, as a date and time.
 
@@ -85,25 +140,7 @@ class ActivityLogger(Observer):
 
         Raises ActivityLoggerError if the file cannot be read.
         """
-        if not os.path.exists(self._log_path):
+        found = self.entries(actions)
+        if len(found) == 0:
             return None
-
-        newest = None
-        try:
-            with open(self._log_path, encoding="utf-8") as file:
-                for line in file:
-                    parts = line.strip().split(self.SEPARATOR, 2)
-                    # A line that is not one of ours is passed over.
-                    if len(parts) != 3 or parts[1] not in actions:
-                        continue
-                    try:
-                        newest = datetime.strptime(
-                            parts[0], self.TIME_FORMAT
-                        )
-                    except ValueError:
-                        continue
-        except (OSError, UnicodeDecodeError):
-            raise ActivityLoggerError(
-                "The activity log could not be read: " + self._log_path
-            )
-        return newest
+        return found[0]["when"]

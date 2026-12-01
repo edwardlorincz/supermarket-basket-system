@@ -37,22 +37,25 @@ runs, it cleans `data/Supermarket_dataset_PAI.csv` and stores it in
 
 ## The pages
 
-The pages are in the bar across the top. Overview and Export stand on
-their own; the **Analyse** menu holds the pages that only read, and the
-**Manage data** menu the pages that can change baskets.
+The pages are in the bar across the top. Overview stands on its own;
+the **Analyse** menu holds the pages that only read, the **Manage data**
+menu the pages that can change baskets, and the **Output** menu what
+the system gives back.
 
 | Page | Where | What it does |
 |---|---|---|
 | **Overview** | top bar | The four totals, the key findings and two charts |
-| **Export** | top bar | The full report as Excel, or one section as CSV |
 | **Statistics** | Analyse | Items, Members, Baskets and Activity, with filters and charts |
 | **Item links** | Analyse | What is bought together: also bought, related items, common pairs |
 | **SQL queries** | Analyse | Run your own SELECT queries (read only), or pick an example |
 | **Records** | Manage data | Every basket: filter, add, update and delete |
 | **Dataset** | Manage data | What cleaning the file found; reset the database to the file |
+| **Export** | Output | The full report as Excel, or one section as CSV |
+| **Activity log** | Output | Every change, download, query, load and reset, newest first |
 
 Every data table has a **Download CSV** button. Changes to baskets,
-downloads and SQL queries are written to `logs/activity.log`.
+downloads and SQL queries are written to `logs/activity.log`, shown on
+the Activity log page.
 
 ## The two settings files
 
