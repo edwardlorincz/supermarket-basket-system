@@ -1,0 +1,7 @@
+# Packages the Supermarket Basket system needs, at the versions it was
+# built and tested with. Install with:  pip install -r requirements.txt
+streamlit==1.50.0
+altair==5.5.0
+pandas==2.3.3
+openpyxl==3.1.5
+matplotlib==3.9.4

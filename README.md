@@ -1,0 +1,95 @@
+# Supermarket Basket Data Management and AI-Ready Analytics System
+
+A Python program that loads a supermarket's basket dataset, cleans it,
+stores it in an SQLite database, and lets an analyst explore it in the
+browser: statistics, item links, SQL queries and exports.
+
+## What you need
+
+- **Python 3.9** (built and tested with Python 3.9.6). The pinned
+  packages offer ready-made installs for Python 3.9 to 3.13; on a much
+  newer Python, such as 3.15, matplotlib cannot install. If `python3` on
+  your computer is newer, make the environment with a 3.9 to 3.13
+  Python instead (for example `python3.9 -m venv .venv`).
+- The packages in `requirements.txt` (installed below).
+
+## Install
+
+From the `Project` folder:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate          # on Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+## Run
+
+From the `Project` folder, with the environment active:
+
+```bash
+streamlit run main.py
+```
+
+The browser opens on the **Overview** page. The first time the program
+runs, it cleans `data/Supermarket_dataset_PAI.csv` and stores it in
+`data/baskets.db`; later runs use the database as it is.
+
+## The pages
+
+| Page | What it does |
+|---|---|
+| **Overview** | The four totals, the key findings and two charts |
+| **Statistics** | Items, Members, Baskets and Activity, with filters and charts |
+| **Item links** | What is bought together: also bought, related items, common pairs |
+| **Records** | Every basket: filter, add, update and delete |
+| **SQL queries** | Run your own SELECT queries (read only), or pick an example |
+| **Dataset** | What cleaning the file found; reset the database to the file |
+| **Export** | The full report as Excel, one section as CSV, charts for reports |
+
+Every data table has a **Download CSV** button. Changes to baskets,
+downloads and SQL queries are written to `logs/activity.log`.
+
+## The two settings files
+
+- **`settings.ini`**: where the dataset, database and log are; how dates
+  are written in the dataset; how many rows lists start with; and the
+  rules for trusted and strong item links. Each value has a comment.
+- **`.streamlit/config.toml`**: how the program looks (colours, font).
+
+## Tests
+
+From the `Project` folder:
+
+```bash
+python -m unittest
+```
+
+To see how much of the code the tests reach, install `coverage`
+(`pip install coverage`), then:
+
+```bash
+python -m coverage run -m unittest
+python -m coverage report
+```
+
+## Timing evidence
+
+`timing.py` measures two pieces of the program at growing sizes and
+saves a chart in the `Report` folder beside `Project`:
+
+```bash
+python timing.py
+```
+
+## Folder layout
+
+| Folder or file | Holds |
+|---|---|
+| `main.py` | Starts the program: makes the objects and starts the interface |
+| `basket_system/` | One file per class (fifteen classes) |
+| `tests/` | One test file per class file |
+| `data/` | The dataset CSV, and the database the program makes |
+| `static/` | The Inter font, so the program needs no internet |
+| `settings.ini`, `.streamlit/` | The two settings files |
+| `timing.py` | The timing script |
