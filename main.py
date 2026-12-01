@@ -48,14 +48,12 @@ def main():
         basket_repository, input_validator, settings
     )
     visualisation_service = VisualisationService()
-    export_charts = VisualisationService(VisualisationService.EXPORT)
     report_exporter = ReportExporter(basket_analytics, algorithm_service)
 
     user_interface = UserInterface(
         settings, data_loader, input_validator, data_cleaner,
         basket_repository, activity_logger, basket_analytics,
         algorithm_service, visualisation_service, report_exporter,
-        export_charts,
     )
     user_interface.run()
 

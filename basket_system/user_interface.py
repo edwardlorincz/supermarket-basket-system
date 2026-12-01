@@ -124,8 +124,7 @@ class UserInterface:
 
     def __init__(self, settings, data_loader, input_validator, data_cleaner,
                  basket_repository, activity_logger, basket_analytics,
-                 algorithm_service, visualisation_service, report_exporter,
-                 export_charts):
+                 algorithm_service, visualisation_service, report_exporter):
         """Remember the objects the pages ask."""
         self._settings = settings
         self._data_loader = data_loader
@@ -137,8 +136,6 @@ class UserInterface:
         self._algorithm_service = algorithm_service
         self._visualisation_service = visualisation_service
         self._report_exporter = report_exporter
-        # The same charts in the white export style, for the Export page.
-        self._export_charts = export_charts
 
     @staticmethod
     def show_start_up_error(message):
@@ -370,8 +367,7 @@ class UserInterface:
     REPORT_FILE = "basket-report"
 
     def _export_page(self):
-        """Offer the full report as Excel, one section as CSV, and the
-        charts in white for a report."""
+        """Offer the full report as Excel, or one section as CSV."""
         st.title("Export")
         st.caption(
             "Uses every basket: the filters on Records and Statistics do "
@@ -404,53 +400,6 @@ class UserInterface:
             name = st.selectbox("Section", list(sections),
                                 key="export_section")
             self._download_button(sections[name], name, False)
-
-        st.subheader("Charts for your report")
-        st.write(
-            "The charts again, white for a white report. Open a chart's "
-            "menu (the three dots in its corner) and choose Save as PNG "
-            "or Save as SVG."
-        )
-        self._export_charts_section()
-
-    def _export_charts_section(self):
-        """Draw every whole-dataset chart in the white export style."""
-        everything = Filter()
-        charts = self._export_charts
-        rows = self._settings.starting_rows
-        sizes = self._basket_analytics.basket_size_summary(everything)
-        drawn = [
-            ("Most purchased items", charts.most_purchased_chart(
-                self._algorithm_service.item_statistics(
-                    everything, None, None, rows)["most_purchased"])),
-            ("Most active members", charts.most_active_members_chart(
-                self._basket_analytics.most_active_members(everything,
-                                                           rows))),
-            ("Basket sizes", charts.basket_sizes_chart(sizes["per_size"])),
-            ("Baskets per member", charts.baskets_per_member_chart(
-                self._basket_analytics.baskets_per_member(everything))),
-            ("Baskets per month", charts.activity_chart(
-                self._basket_analytics.activity(everything,
-                                                BasketAnalytics.MONTH),
-                BasketAnalytics.MONTH)),
-            ("Baskets per day", charts.activity_chart(
-                self._basket_analytics.activity(everything,
-                                                BasketAnalytics.DAY),
-                BasketAnalytics.DAY)),
-            ("Years compared", charts.compare_years_chart(
-                self._basket_analytics.compare_years(everything))),
-        ]
-        for number in range(0, len(drawn), 2):
-            columns = st.columns(2)
-            for side in range(2):
-                if number + side < len(drawn):
-                    title, chart = drawn[number + side]
-                    with columns[side]:
-                        st.markdown("**" + title + "**")
-                        # theme=None: the page's dark theme is not laid
-                        # over the white chart.
-                        st.altair_chart(chart, use_container_width=True,
-                                        theme=None)
 
     # The Dataset page
 
