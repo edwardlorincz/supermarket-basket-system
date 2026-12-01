@@ -1,6 +1,5 @@
 # Files the system creates when it runs. They can be made again.
 data/*.db
-exports/
 logs/
 
 # Python's own working files.

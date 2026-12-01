@@ -146,21 +146,11 @@ class AlgorithmService:
                     "lift": self._lift(graph, counts, total, item, other),
                 }
 
-        combinations = {}
+        combinations = self._pairs(graph, counts, total)
         strong_links = 0
-        for first, second, together in graph.edges():
-            # Each pair in name order, so it reads the same every time.
-            if second < first:
-                first, second = second, first
-            lift = self._lift(graph, counts, total, first, second)
-            combinations[first + " + " + second] = {
-                "first": first,
-                "second": second,
-                "together": together,
-                "share": round(together * 100 / total, 1),
-                "lift": lift,
-            }
-            if self._is_strong(together, lift):
+        for name in combinations:
+            pair = combinations[name]
+            if self._is_strong(pair["together"], pair["lift"]):
                 strong_links = strong_links + 1
 
         return {
@@ -176,6 +166,67 @@ class AlgorithmService:
                 "degree": graph.degree(item),
             },
         }
+
+    def all_items(self, basket_filter):
+        """Return every item in the baskets that pass basket_filter, most
+        purchased first, read from the search tree.
+
+        Each is {"item", "baskets", "quantity", "share"}, as in
+        item_statistics; items with the same count are in name order.
+        """
+        counts = self._repository.item_counts(basket_filter)
+        quantities = {}
+        for row in counts:
+            quantities[row["item"]] = row["quantity"]
+        chosen_baskets = 0
+        for row in self._repository.basket_sizes(basket_filter):
+            chosen_baskets = chosen_baskets + row["baskets"]
+
+        nodes = self._build_tree(counts).in_order()
+        nodes.reverse()
+        return self._rows(nodes, len(counts), quantities, chosen_baskets)
+
+    def item_associations(self):
+        """Return every pair of items bought together, from every basket.
+
+        This is the "AI-ready" table: the standard input to association
+        rule and recommender models. Each pair is {"first", "second",
+        "together", "share" (support, the % of all baskets), "confidence
+        first to second", "confidence second to first", "lift",
+        "trusted"}, where trusted is True when the pair shares at least
+        link_minimum baskets. Most baskets together first, ties in name
+        order.
+        """
+        everything = Filter()
+        baskets = self._repository.find_baskets(everything)
+        counts = {}
+        for row in self._repository.item_counts(everything):
+            counts[row["item"]] = row["baskets"]
+        graph = self._build_graph(baskets)
+        pairs = self._pairs(graph, counts, len(baskets))
+        return self._ranked(pairs, "together", len(pairs))
+
+    def _pairs(self, graph, counts, total):
+        """Return every pair in graph, by "first + second", each with its
+        support, confidence both ways and lift."""
+        pairs = {}
+        for first, second, together in graph.edges():
+            # Each pair in name order, so it reads the same every time.
+            if second < first:
+                first, second = second, first
+            pairs[first + " + " + second] = {
+                "first": first,
+                "second": second,
+                "together": together,
+                "share": round(together * 100 / total, 1),
+                "confidence first to second": round(
+                    together * 100 / counts[first], 1),
+                "confidence second to first": round(
+                    together * 100 / counts[second], 1),
+                "lift": self._lift(graph, counts, total, first, second),
+                "trusted": together >= self._settings.link_minimum,
+            }
+        return pairs
 
     def _build_graph(self, baskets):
         """Return an item graph with every basket's items added."""

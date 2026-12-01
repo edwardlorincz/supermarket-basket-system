@@ -18,6 +18,7 @@ from basket_system.database_manager import (
     DatabaseManagerError,
 )
 from basket_system.input_validator import InputValidator
+from basket_system.report_exporter import ReportExporter
 from basket_system.settings import Settings, SettingsError
 from basket_system.user_interface import UserInterface
 from basket_system.visualisation_service import VisualisationService
@@ -47,11 +48,12 @@ def main():
         basket_repository, input_validator, settings
     )
     visualisation_service = VisualisationService()
+    report_exporter = ReportExporter(basket_analytics, algorithm_service)
 
     user_interface = UserInterface(
         settings, data_loader, input_validator, data_cleaner,
         basket_repository, activity_logger, basket_analytics,
-        algorithm_service, visualisation_service,
+        algorithm_service, visualisation_service, report_exporter,
     )
     user_interface.run()
 

@@ -26,6 +26,7 @@ from basket_system.basket_repository import BasketRepositoryError
 from basket_system.data_loader import DataLoadError
 from basket_system.database_manager import DatabaseManagerError
 from basket_system.filter import Filter
+from basket_system.report_exporter import CsvFormat
 from basket_system.visualisation_service import VisualisationService
 
 
@@ -122,7 +123,7 @@ class UserInterface:
 
     def __init__(self, settings, data_loader, input_validator, data_cleaner,
                  basket_repository, activity_logger, basket_analytics,
-                 algorithm_service, visualisation_service):
+                 algorithm_service, visualisation_service, report_exporter):
         """Remember the objects the pages ask."""
         self._settings = settings
         self._data_loader = data_loader
@@ -133,6 +134,7 @@ class UserInterface:
         self._basket_analytics = basket_analytics
         self._algorithm_service = algorithm_service
         self._visualisation_service = visualisation_service
+        self._report_exporter = report_exporter
 
     @staticmethod
     def show_start_up_error(message):
@@ -580,6 +582,7 @@ class UserInterface:
             self._count(len(baskets), "basket")
             + ". Click a basket to see its items."
         )
+        self._download_button(rows, "baskets", True)
 
     def _contents(self, basket):
         """Return a basket's items on one line, such as "beef, milk x2"."""
@@ -1064,9 +1067,9 @@ class UserInterface:
                 "Confidence": str(row["confidence"]) + "%",
                 "Lift": row["lift"],
             })
-        st.columns(self.TABLE_AND_CHART)[0].dataframe(
-            table, hide_index=True, width="stretch"
-        )
+        with st.columns(self.TABLE_AND_CHART)[0]:
+            st.dataframe(table, hide_index=True, width="stretch")
+            self._download_button(table, "also bought with " + item, False)
         st.caption(
             "Lift above 1: bought together more often than chance. "
             "Confidence: the share of " + item + "'s baskets that also "
@@ -1104,6 +1107,7 @@ class UserInterface:
                                  on_select="rerun",
                                  selection_mode="single-row", key=key)
             st.caption("Click an item in the table to move to it.")
+            self._download_button(table, "related to " + item, False)
         with chart_column:
             # Its own size, not the column's, so the rings stay round.
             # (Its dots cannot be clicked: Streamlit does not yet report
@@ -1136,9 +1140,9 @@ class UserInterface:
                 ),
                 "Lift": row["lift"],
             })
-        st.columns(self.TABLE_AND_CHART)[0].dataframe(
-            table, hide_index=True, width="stretch"
-        )
+        with st.columns(self.TABLE_AND_CHART)[0]:
+            st.dataframe(table, hide_index=True, width="stretch")
+            self._download_button(table, "common combinations", False)
         st.caption(
             "The most common pairs are mostly best-sellers bought "
             "together by chance: a lift below 1 means less often than "
@@ -1260,8 +1264,9 @@ class UserInterface:
         table_column, chart_column = st.columns(self.TABLE_AND_CHART)
         with table_column:
             st.subheader("Most purchased")
-            st.dataframe(self._item_rows(result["most_purchased"]),
-                         hide_index=True, width="stretch")
+            table = self._item_rows(result["most_purchased"])
+            st.dataframe(table, hide_index=True, width="stretch")
+            self._download_button(table, "most purchased", True)
         with chart_column:
             self._show_clickable_chart(
                 self._visualisation_service.most_purchased_chart(
@@ -1273,8 +1278,9 @@ class UserInterface:
         table_column = st.columns(self.TABLE_AND_CHART)[0]
         with table_column:
             st.subheader("Least purchased")
-            st.dataframe(self._item_rows(result["least_purchased"]),
-                         hide_index=True, width="stretch")
+            table = self._item_rows(result["least_purchased"])
+            st.dataframe(table, hide_index=True, width="stretch")
+            self._download_button(table, "least purchased", True)
 
         with st.expander("How the ranking works"):
             self._how_the_ranking_works(result)
@@ -1348,6 +1354,7 @@ class UserInterface:
                     "Items bought": member["items_bought"],
                 })
             st.dataframe(table, hide_index=True, width="stretch")
+            self._download_button(table, "most active members", True)
         with chart_column:
             self._show_clickable_chart(
                 self._visualisation_service.most_active_members_chart(
@@ -1370,6 +1377,7 @@ class UserInterface:
                     ),
                 })
             st.dataframe(table, hide_index=True, width="stretch")
+            self._download_button(table, "baskets per member", True)
         with chart_column:
             self._show_chart(
                 self._visualisation_service.baskets_per_member_chart(
@@ -1396,6 +1404,7 @@ class UserInterface:
                     "Members who bought it again": item["members"],
                 })
             st.dataframe(table, hide_index=True, width="stretch")
+            self._download_button(table, "repeat purchases", True)
 
     def _baskets_tab(self, basket_filter):
         """Show the smallest, largest and average basket, and each size."""
@@ -1420,6 +1429,7 @@ class UserInterface:
                     ),
                 })
             st.dataframe(table, hide_index=True, width="stretch")
+            self._download_button(table, "basket sizes", True)
         with chart_column:
             self._show_chart(self._visualisation_service.basket_sizes_chart(
                 summary["per_size"]
@@ -1472,6 +1482,7 @@ class UserInterface:
             for row in rows:
                 table.append({view: row[when], "Baskets": row["baskets"]})
             st.dataframe(table, hide_index=True, width="stretch")
+            self._download_button(table, "baskets per " + view, True)
         with chart_column:
             self._show_chart(
                 self._visualisation_service.activity_chart(rows, period)
@@ -1538,6 +1549,7 @@ class UserInterface:
                 )
                 table.append(line)
             st.dataframe(table, hide_index=True, width="stretch")
+            self._download_button(table, "years compared", True)
         with chart_column:
             self._show_chart(
                 self._visualisation_service.compare_years_chart(comparison)
@@ -1551,6 +1563,36 @@ class UserInterface:
         day = datetime.strptime(text, self.STORED_DATE)
         # The day of the month without a leading 0, such as "1", not "01".
         return str(day.day) + day.strftime(" %B %Y")
+
+    def _download_button(self, table, name, filtered):
+        """Show a Download CSV button that saves table, as on screen.
+
+        name says what the table is; when filtered is True, the filters
+        applied are added to the file's name, such as
+        "most-purchased-member-2552.csv". Each download is logged.
+        """
+        file_name = self._file_name(name, filtered) + "." + CsvFormat.extension
+        content = self._report_exporter.export({name: table}, CsvFormat())
+        if st.download_button(
+            "Download CSV", content, file_name=file_name,
+            mime=CsvFormat.mime_type, icon=":material/download:",
+            key="download_" + file_name,
+        ):
+            self._log(ActivityLogger.EXPORTED, file_name)
+
+    def _file_name(self, name, filtered):
+        """Return name, and the filters if filtered, as a file name made
+        of small letters, digits and dashes only."""
+        words = name
+        if filtered and not st.session_state["filter"].is_empty():
+            words = words + " " + st.session_state["filter"].describe()
+        letters = ""
+        for character in words.lower():
+            if character.isalnum():
+                letters = letters + character
+            else:
+                letters = letters + " "
+        return "-".join(letters.split())
 
     def _show_chart(self, chart):
         """Show a chart across the width of its column."""

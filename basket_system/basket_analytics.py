@@ -29,15 +29,21 @@ class BasketAnalytics:
     def filter_totals(self, basket_filter):
         """Return how much data passes basket_filter, as a dictionary.
 
-        "baskets": how many baskets, and "members": how many members
-        those baskets belong to. Each statistic is counted from these.
+        "records": how many basket lines (one item in one basket),
+        "members": how many members, "items": how many different items,
+        and "baskets": how many baskets. These are the four totals the
+        scenario asks for, and each statistic is counted from them.
         """
         baskets = 0
+        records = 0
         for row in self._repository.basket_sizes(basket_filter):
             baskets = baskets + row["baskets"]
+            records = records + row["size"] * row["baskets"]
         return {
-            "baskets": baskets,
+            "records": records,
             "members": self._repository.count_members(basket_filter),
+            "items": len(self._repository.item_counts(basket_filter)),
+            "baskets": baskets,
         }
 
     def most_active_members(self, basket_filter, how_many):

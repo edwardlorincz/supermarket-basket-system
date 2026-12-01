@@ -337,6 +337,38 @@ class TestItemLinks(AlgorithmTestCase):
     def test_combinations_cut_to_how_many(self):
         self.assertEqual(len(self.links(how_many=2)["combinations"]), 2)
 
+    # Every pair: the AI-ready associations
+
+    def test_item_associations_every_pair_with_both_confidences(self):
+        pairs = self.service.item_associations()
+        self.assertEqual(len(pairs), 9)
+        # apple + yogurt: 3 baskets of 28 (10.7%); 3 of apple's 9 (33.3%)
+        # and 3 of yogurt's 6 (50.0%); lift 1.56; at least the minimum.
+        self.assertEqual(pairs[0], {
+            "first": "apple", "second": "yogurt", "together": 3,
+            "share": 10.7, "confidence first to second": 33.3,
+            "confidence second to first": 50.0, "lift": 1.56,
+            "trusted": True,
+        })
+
+    def test_pairs_below_the_minimum_are_marked_untrusted(self):
+        found = {}
+        for pair in self.service.item_associations():
+            found[pair["first"] + " + " + pair["second"]] = pair["trusted"]
+        self.assertFalse(found["apple + fig"])
+        self.assertTrue(found["apple + kiwi"])
+
+    # Every item, most purchased first
+
+    def test_all_items_most_first_ties_in_name_order(self):
+        names_found = names(self.service.all_items(Filter()))
+        # apple 9; grapes 7; dates and yogurt 6; kiwi and melon 5;
+        # cheese 4; eggs 3; fig 1.
+        self.assertEqual(names_found, [
+            "apple", "grapes", "dates", "yogurt", "kiwi", "melon",
+            "cheese", "eggs", "fig",
+        ])
+
     # Facts for "How it works"
 
     def test_facts(self):

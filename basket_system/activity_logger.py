@@ -34,6 +34,7 @@ class ActivityLogger(Observer):
     DATASET_LOADED = "Dataset loaded"
     DATABASE_RESET = "Database reset"
     LOAD_FAILED = "Dataset load failed"
+    EXPORTED = "Exported"
 
     def __init__(self, log_path):
         """Remember where the log file is. Nothing is written yet."""

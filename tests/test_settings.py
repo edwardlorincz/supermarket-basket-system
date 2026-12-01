@@ -14,7 +14,6 @@ GOOD_FILE = """
 [paths]
 dataset = data/shop.csv
 database = data/shop.db
-exports = exports
 log = logs/activity.log
 
 [analysis]
@@ -73,9 +72,6 @@ class TestSettings(unittest.TestCase):
         )
         self.assertEqual(
             settings.database_path, os.path.join(real_folder, "data/shop.db")
-        )
-        self.assertEqual(
-            settings.exports_folder, os.path.join(real_folder, "exports")
         )
         self.assertEqual(
             settings.log_path, os.path.join(real_folder, "logs/activity.log")

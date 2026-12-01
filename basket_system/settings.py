@@ -22,7 +22,7 @@ class Settings:
 
     # Every section the file must have, and the values inside each one.
     REQUIRED = {
-        "paths": ["dataset", "database", "exports", "log"],
+        "paths": ["dataset", "database", "log"],
         "analysis": ["starting_rows", "link_minimum", "strong_lift",
                      "related_steps"],
         "dataset": ["date_format"],
@@ -61,7 +61,6 @@ class Settings:
         folder = os.path.dirname(os.path.abspath(file_path))
         self._dataset_path = os.path.join(folder, parser["paths"]["dataset"])
         self._database_path = os.path.join(folder, parser["paths"]["database"])
-        self._exports_folder = os.path.join(folder, parser["paths"]["exports"])
         self._log_path = os.path.join(folder, parser["paths"]["log"])
 
         self._starting_rows = self._whole_number_above_zero(
@@ -140,11 +139,6 @@ class Settings:
     def database_path(self):
         """Where the SQLite database file is."""
         return self._database_path
-
-    @property
-    def exports_folder(self):
-        """The folder exported reports and charts are saved in."""
-        return self._exports_folder
 
     @property
     def log_path(self):

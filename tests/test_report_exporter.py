@@ -1,0 +1,194 @@
+"""Tests for ReportExporter and its two formats, CsvFormat and ExcelFormat.
+
+Run from the Project folder with:  python -m unittest
+
+The files are read back to check them: a CSV file as text, an Excel
+file with pandas. The report's figures use the small set of baskets
+described in test_basket_repository (SUMMARY_RECORDS):
+    8 baskets; bread in 5, butter 2, eggs 3, soda 3, whole milk 3.
+    Bought together: bread + soda 3 baskets, bread + whole milk 2, and
+    five other pairs once each.
+"""
+
+import os
+import tempfile
+import unittest
+from io import BytesIO
+
+import pandas as pd
+
+from basket_system.algorithm_service import AlgorithmService
+from basket_system.basket_analytics import BasketAnalytics
+from basket_system.basket_repository import BasketRepository
+from basket_system.database_manager import DatabaseManager
+from basket_system.input_validator import InputValidator
+from basket_system.report_exporter import (
+    CsvFormat,
+    ExcelFormat,
+    ExportFormat,
+    ReportExporter,
+    ReportExporterError,
+)
+from tests.test_algorithm_service import LinkSettings
+from tests.test_basket_repository import SUMMARY_RECORDS
+
+
+TABLE = [
+    {"Item": "whole milk", "Baskets": 2363},
+    {"Item": "fruit/vegetable juice, other", "Baskets": 711},
+]
+
+
+class TestFormats(unittest.TestCase):
+
+    def test_csv_holds_the_table_with_a_header(self):
+        content = CsvFormat().file_content({"Most purchased": TABLE})
+        lines = content.decode("utf-8-sig").splitlines()
+        self.assertEqual(lines[0], "Item,Baskets")
+        self.assertEqual(lines[1], "whole milk,2363")
+
+    def test_csv_quotes_a_comma_inside_a_value(self):
+        content = CsvFormat().file_content({"Most purchased": TABLE})
+        lines = content.decode("utf-8-sig").splitlines()
+        self.assertEqual(lines[2], '"fruit/vegetable juice, other",711')
+
+    def test_csv_holds_exactly_one_table(self):
+        for sections in [{}, {"A": TABLE, "B": TABLE}]:
+            with self.assertRaises(ReportExporterError):
+                CsvFormat().file_content(sections)
+
+    def test_excel_has_a_sheet_per_section(self):
+        content = ExcelFormat().file_content({"Items": TABLE,
+                                              "Members": TABLE[:1]})
+        sheets = pd.read_excel(BytesIO(content), sheet_name=None)
+        self.assertEqual(list(sheets), ["Items", "Members"])
+        self.assertEqual(list(sheets["Items"]["Item"]),
+                         ["whole milk", "fruit/vegetable juice, other"])
+        self.assertEqual(len(sheets["Members"]), 1)
+
+    def test_each_format_names_its_file_and_type(self):
+        self.assertEqual(CsvFormat.extension, "csv")
+        self.assertEqual(CsvFormat.mime_type, "text/csv")
+        self.assertEqual(ExcelFormat.extension, "xlsx")
+
+    def test_the_base_format_cannot_be_used_on_its_own(self):
+        with self.assertRaises(TypeError):
+            ExportFormat()
+
+
+class ReportTestCase(unittest.TestCase):
+    """Gives each test a throwaway database with the summary baskets."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        DatabaseManager._instance = None
+        manager = DatabaseManager.get_instance(
+            os.path.join(self.folder.name, "test.db")
+        )
+        repository = BasketRepository(manager)
+        repository.replace_all_baskets(SUMMARY_RECORDS)
+        validator = InputValidator()
+        self.exporter = ReportExporter(
+            BasketAnalytics(repository, validator),
+            AlgorithmService(repository, validator, LinkSettings()),
+        )
+        self.repository = repository
+
+    def tearDown(self):
+        DatabaseManager._instance = None
+        self.folder.cleanup()
+
+
+class TestExport(ReportTestCase):
+
+    def test_export_uses_the_format_it_is_given(self):
+        # The Strategy pattern: the same call, two kinds of file.
+        csv = self.exporter.export({"Items": TABLE}, CsvFormat())
+        excel = self.exporter.export({"Items": TABLE}, ExcelFormat())
+        self.assertTrue(csv.decode("utf-8-sig").startswith("Item,"))
+        self.assertEqual(
+            list(pd.read_excel(BytesIO(excel), sheet_name=None)), ["Items"]
+        )
+
+
+class TestKeyFindings(ReportTestCase):
+
+    def test_key_findings_from_the_whole_dataset(self):
+        findings = {}
+        for row in self.exporter.key_findings():
+            findings[row["Finding"]] = (row["Result"], row["Where to look"])
+        self.assertEqual(findings["Most purchased item"],
+                         ("bread, in 62.5% of baskets", "Statistics"))
+        self.assertEqual(findings["Most active member"],
+                         ("1000, 3 baskets", "Statistics"))
+        self.assertEqual(findings["Average basket"],
+                         ("2.0 items", "Statistics"))
+        # 2014 has 1 basket and 2015 has 7.
+        self.assertEqual(findings["2015 against 2014"],
+                         ("600.0% more baskets", "Statistics"))
+        # Trusted pairs (at least 2 baskets): bread + soda lift
+        # (3/5)/(3/8) = 1.6; bread + whole milk (2/5)/(3/8) = 1.07.
+        self.assertEqual(findings["Strongest link"],
+                         ("bread with soda, lift 1.6", "Item links"))
+        self.assertEqual(findings["Most common pair"],
+                         ("bread with soda, 3 baskets", "Item links"))
+
+    def test_a_later_year_with_fewer_baskets(self):
+        # 2014: 2 baskets; 2015: 1 basket, so 50.0% fewer.
+        records = []
+        for member, date in [(1000, "2014-03-01"), (2000, "2014-03-02"),
+                             (1000, "2015-03-01")]:
+            records.append({"member_number": member, "date": date,
+                            "item": "soda", "quantity": 1})
+        self.repository.replace_all_baskets(records)
+        findings = {}
+        for row in self.exporter.key_findings():
+            findings[row["Finding"]] = row["Result"]
+        self.assertEqual(findings["2015 against 2014"],
+                         "50.0% fewer baskets")
+        # Every basket holds one item, so there is no pair to name.
+        self.assertFalse("Most common pair" in findings)
+        self.assertFalse("Strongest link" in findings)
+
+    def test_no_baskets_no_findings(self):
+        self.repository.replace_all_baskets([])
+        self.assertEqual(self.exporter.key_findings(), [])
+
+
+class TestReportSections(ReportTestCase):
+
+    def test_every_section_in_order(self):
+        self.assertEqual(list(self.exporter.report_sections()), [
+            "Totals", "Key findings", "Items", "Most active members",
+            "Baskets per member", "Basket sizes", "Baskets per month",
+            "Years compared", "Repeat purchases", "Item associations",
+        ])
+
+    def test_totals_and_items(self):
+        sections = self.exporter.report_sections()
+        self.assertEqual(sections["Totals"], [
+            {"Total": "Records (basket lines)", "Count": 16},
+            {"Total": "Members", "Count": 5},
+            {"Total": "Items", "Count": 5},
+            {"Total": "Baskets", "Count": 8},
+        ])
+        self.assertEqual(sections["Items"][0], {
+            "Item": "bread", "Baskets": 5, "Quantity": 5,
+            "% of baskets": 62.5,
+        })
+        self.assertEqual(len(sections["Items"]), 5)
+
+    def test_item_associations_hold_every_pair(self):
+        pairs = self.exporter.report_sections()["Item associations"]
+        self.assertEqual(len(pairs), 7)
+        self.assertEqual(pairs[0], {
+            "Item A": "bread", "Item B": "soda", "Baskets together": 3,
+            "Support %": 37.5, "Confidence A to B %": 60.0,
+            "Confidence B to A %": 100.0, "Lift": 1.6, "Trusted": True,
+        })
+
+    def test_the_whole_report_saves_as_one_excel_file(self):
+        sections = self.exporter.report_sections()
+        content = self.exporter.export(sections, ExcelFormat())
+        sheets = pd.read_excel(BytesIO(content), sheet_name=None)
+        self.assertEqual(list(sheets), list(sections))

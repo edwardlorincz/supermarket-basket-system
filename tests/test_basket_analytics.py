@@ -44,18 +44,22 @@ class AnalyticsTestCase(unittest.TestCase):
 class TestFilterTotals(AnalyticsTestCase):
 
     def test_totals_with_no_filter(self):
+        # 16 lines in 8 baskets, from 5 members, holding 5 items.
         self.assertEqual(self.analytics.filter_totals(Filter()),
-                         {"baskets": 8, "members": 5})
+                         {"records": 16, "members": 5, "items": 5,
+                          "baskets": 8})
 
     def test_totals_follow_the_filter(self):
         # Butter is in member 4000's and member 5000's baskets.
+        # 4000's basket (3 lines) and 5000's (1 line); 4 items in them.
         self.assertEqual(self.analytics.filter_totals(Filter(item="butter")),
-                         {"baskets": 2, "members": 2})
+                         {"records": 4, "members": 2, "items": 3,
+                          "baskets": 2})
 
     def test_totals_when_nothing_passes(self):
         self.assertEqual(
             self.analytics.filter_totals(Filter(member_number=9999)),
-            {"baskets": 0, "members": 0},
+            {"records": 0, "members": 0, "items": 0, "baskets": 0},
         )
 
 

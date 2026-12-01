@@ -1,0 +1,264 @@
+"""Turning tables into files the user can download.
+
+This follows the Strategy pattern (Software Design lecture), in the
+shape of the OOP lab's DataExporter: ExportFormat is an abstract base
+class with one subclass for each kind of file, CsvFormat and
+ExcelFormat. ReportExporter is given whichever format is wanted and
+uses it, without needing to know how that format works. A new format
+would be one new subclass, with no change to ReportExporter.
+
+Files are made with pandas, as the Python bootcamp teaches (to_csv and
+to_excel). pandas is used only here, for writing; loading and cleaning
+the dataset use the project's own code. Nothing is written to disk:
+the contents are handed to the page, which gives them to the browser.
+
+ReportExporter also gathers the report itself: the key findings shown
+on the Overview page, and every section of the full report.
+"""
+
+from abc import ABC, abstractmethod
+from io import BytesIO
+
+import pandas as pd
+
+from basket_system.basket_analytics import BasketAnalytics
+from basket_system.filter import Filter
+
+
+class ReportExporterError(Exception):
+    """Raised when a file cannot be made from the tables given."""
+
+
+class ExportFormat(ABC):
+    """One kind of file. Each subclass says how its file is made."""
+
+    # The end of the file's name, and what the browser is told it is.
+    extension = ""
+    mime_type = ""
+
+    @abstractmethod
+    def file_content(self, sections):
+        """Return the file, as bytes, made from sections.
+
+        sections is a dictionary of name: rows, where rows is a list of
+        dictionaries, one per row, all with the same keys.
+        """
+
+
+class CsvFormat(ExportFormat):
+    """A CSV file: one table, values separated by commas."""
+
+    extension = "csv"
+    mime_type = "text/csv"
+
+    def file_content(self, sections):
+        """Return one section as CSV.
+
+        Raises ReportExporterError if sections holds more or fewer than
+        one table, because a CSV file holds one table.
+        """
+        if len(sections) != 1:
+            raise ReportExporterError(
+                "A CSV file holds one table, not " + str(len(sections))
+                + "; choose one section"
+            )
+        for name in sections:
+            text = pd.DataFrame(sections[name]).to_csv(index=False)
+        # utf-8-sig, so Excel shows every character correctly when the
+        # file is opened there.
+        return text.encode("utf-8-sig")
+
+
+class ExcelFormat(ExportFormat):
+    """An Excel file: every section on a sheet of its own."""
+
+    extension = "xlsx"
+    mime_type = (
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+
+    def file_content(self, sections):
+        """Return every section as one Excel file, a sheet each.
+
+        The file is built in memory (io.BytesIO is beyond the lecture
+        materials; agreed as an exception, build log entry 127), so it
+        can be handed straight to the browser.
+        """
+        memory = BytesIO()
+        with pd.ExcelWriter(memory, engine="openpyxl") as writer:
+            for name in sections:
+                pd.DataFrame(sections[name]).to_excel(
+                    writer, sheet_name=name, index=False
+                )
+        return memory.getvalue()
+
+
+class ReportExporter:
+    """Makes files from tables, in whichever format it is given, and
+    gathers the key findings and the full report."""
+
+    # Every figure in the report comes from the whole dataset: the
+    # filters on Records and Statistics do not apply to exports.
+    WHOLE_DATASET = Filter()
+
+    def __init__(self, basket_analytics, algorithm_service):
+        """Remember the classes the report's figures come from."""
+        self._analytics = basket_analytics
+        self._algorithms = algorithm_service
+
+    def export(self, sections, export_format):
+        """Return sections as a file, made by export_format.
+
+        This is the Strategy pattern: export_format is a CsvFormat or an
+        ExcelFormat, and the exporter does not need to know which.
+        """
+        return export_format.file_content(sections)
+
+    def key_findings(self):
+        """Return the headline findings from the whole dataset.
+
+        Each is {"Finding", "Result", "Where to look"}. Empty when there
+        are no baskets.
+        """
+        items = self._algorithms.all_items(self.WHOLE_DATASET)
+        if len(items) == 0:
+            return []
+        member = self._analytics.most_active_members(self.WHOLE_DATASET, 1)
+        sizes = self._analytics.basket_size_summary(self.WHOLE_DATASET)
+        pairs = self._algorithms.item_associations()
+
+        findings = [
+            self._finding("Most purchased item",
+                          items[0]["item"] + ", in " + str(items[0]["share"])
+                          + "% of baskets", "Statistics"),
+            self._finding("Most active member",
+                          str(member[0]["member_number"]) + ", "
+                          + str(member[0]["baskets"]) + " baskets",
+                          "Statistics"),
+            self._finding("Average basket",
+                          str(sizes["average"]) + " items", "Statistics"),
+        ]
+
+        comparison = self._analytics.compare_years(self.WHOLE_DATASET)
+        years = comparison["years"]
+        if len(years) > 1:
+            first = comparison["totals"][years[0]]
+            last = comparison["totals"][years[-1]]
+            more_or_fewer = "more"
+            if last < first:
+                more_or_fewer = "fewer"
+            percent = round(abs(last - first) * 100 / first, 1)
+            findings.append(self._finding(
+                years[-1] + " against " + years[0],
+                str(percent) + "% " + more_or_fewer + " baskets",
+                "Statistics"))
+
+        # The strongest trusted link: the highest lift among pairs bought
+        # together in at least the minimum number of baskets. The first
+        # met is kept, and pairs come most common first.
+        strongest = None
+        for pair in pairs:
+            if pair["trusted"]:
+                if strongest is None or pair["lift"] > strongest["lift"]:
+                    strongest = pair
+        if strongest is not None:
+            findings.append(self._finding(
+                "Strongest link",
+                strongest["first"] + " with " + strongest["second"]
+                + ", lift " + str(strongest["lift"]), "Item links"))
+        # No pair at all when every basket holds a single item.
+        if len(pairs) > 0:
+            findings.append(self._finding(
+                "Most common pair",
+                pairs[0]["first"] + " with " + pairs[0]["second"] + ", "
+                + str(pairs[0]["together"]) + " baskets", "Item links"))
+        return findings
+
+    def report_sections(self):
+        """Return every section of the full report, from the whole
+        dataset, as a dictionary of sheet name: rows."""
+        everything = self.WHOLE_DATASET
+        totals = self._analytics.filter_totals(everything)
+        sections = {
+            "Totals": [
+                {"Total": "Records (basket lines)",
+                 "Count": totals["records"]},
+                {"Total": "Members", "Count": totals["members"]},
+                {"Total": "Items", "Count": totals["items"]},
+                {"Total": "Baskets", "Count": totals["baskets"]},
+            ],
+            "Key findings": self.key_findings(),
+        }
+
+        rows = []
+        for item in self._algorithms.all_items(everything):
+            rows.append({"Item": item["item"], "Baskets": item["baskets"],
+                         "Quantity": item["quantity"],
+                         "% of baskets": item["share"]})
+        sections["Items"] = rows
+
+        rows = []
+        for member in self._analytics.most_active_members(everything, 20):
+            rows.append({"Member": member["member_number"],
+                         "Baskets": member["baskets"],
+                         "Items bought": member["items_bought"]})
+        sections["Most active members"] = rows
+
+        rows = []
+        for row in self._analytics.baskets_per_member(everything):
+            rows.append({"Baskets": row["baskets"],
+                         "Members": row["members"],
+                         "% of members": row["share"]})
+        sections["Baskets per member"] = rows
+
+        rows = []
+        summary = self._analytics.basket_size_summary(everything)
+        for row in summary["per_size"]:
+            rows.append({"Different items": row["size"],
+                         "Baskets": row["baskets"],
+                         "% of baskets": row["share"]})
+        sections["Basket sizes"] = rows
+
+        rows = []
+        for row in self._analytics.activity(everything,
+                                            BasketAnalytics.MONTH):
+            rows.append({"Month": row["month"], "Baskets": row["baskets"]})
+        sections["Baskets per month"] = rows
+
+        comparison = self._analytics.compare_years(everything)
+        rows = []
+        for row in comparison["months"]:
+            line = {"Month": row["month"]}
+            for year in comparison["years"]:
+                line[year] = row["baskets"].get(year)
+            line["Change %"] = row["change"]
+            rows.append(line)
+        sections["Years compared"] = rows
+
+        rows = []
+        repeats = self._analytics.repeat_purchases(everything, 20)
+        for row in repeats["items"]:
+            rows.append({"Item": row["item"],
+                         "Members who bought it again": row["members"]})
+        sections["Repeat purchases"] = rows
+
+        # Most common pairs first, so this also holds the common item
+        # combinations.
+        rows = []
+        for pair in self._algorithms.item_associations():
+            rows.append({
+                "Item A": pair["first"],
+                "Item B": pair["second"],
+                "Baskets together": pair["together"],
+                "Support %": pair["share"],
+                "Confidence A to B %": pair["confidence first to second"],
+                "Confidence B to A %": pair["confidence second to first"],
+                "Lift": pair["lift"],
+                "Trusted": pair["trusted"],
+            })
+        sections["Item associations"] = rows
+        return sections
+
+    def _finding(self, finding, result, where):
+        """Return one key finding as a table row."""
+        return {"Finding": finding, "Result": result, "Where to look": where}
