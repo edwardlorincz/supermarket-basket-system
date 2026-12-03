@@ -326,9 +326,14 @@ class UserInterface:
 
     # How many items the Overview's chart of most purchased items shows.
     OVERVIEW_ITEMS = 10
+    # The (?) hints on the two counts of records.
+    RECORDS_HINT = ("Every item bought, counting a repeat in the same "
+                    "basket again. Matches the rows in the dataset file.")
+    BASKET_LINES_HINT = ("One line per item in a basket. A repeated item "
+                         "is one line with a quantity.")
 
     def _overview_page(self):
-        """Show the four totals, the key findings and two charts, from
+        """Show the five totals, the key findings and two charts, from
         the whole dataset."""
         st.title(self._page_title("Overview"))
         if st.session_state["problem"] is not None:
@@ -355,14 +360,17 @@ class UserInterface:
 
         st.caption(self.SYSTEM_NAME)
         st.badge("Every basket", icon=":material/select_all:")
-        boxes = st.columns(4)
-        boxes[0].metric("Records (basket lines)",
-                        self._number(totals["records"]), border=True)
-        boxes[1].metric("Members", self._number(totals["members"]),
+        boxes = st.columns(5)
+        boxes[0].metric("Records", self._number(totals["records"]),
+                        help=self.RECORDS_HINT, border=True)
+        boxes[1].metric("Basket lines",
+                        self._number(totals["basket_lines"]),
+                        help=self.BASKET_LINES_HINT, border=True)
+        boxes[2].metric("Members", self._number(totals["members"]),
                         border=True)
-        boxes[2].metric("Items", self._number(totals["items"]),
+        boxes[3].metric("Items", self._number(totals["items"]),
                         border=True)
-        boxes[3].metric("Baskets", self._number(totals["baskets"]),
+        boxes[4].metric("Baskets", self._number(totals["baskets"]),
                         border=True)
 
         with st.container(border=True):
@@ -586,7 +594,7 @@ class UserInterface:
         columns[0].metric("Rows in the file", rows_in_file, border=True)
         columns[1].metric("Rows left out", left_out, border=True)
         columns[2].metric("Repeats merged", merged, border=True)
-        columns[3].metric("Records kept", kept, border=True)
+        columns[3].metric("Basket lines kept", kept, border=True)
 
         st.caption(
             kept + " kept + " + merged + " merged + " + left_out

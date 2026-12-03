@@ -29,20 +29,27 @@ class BasketAnalytics:
     def filter_totals(self, basket_filter):
         """Return how much data passes basket_filter, as a dictionary.
 
-        "records": how many basket lines (one item in one basket),
-        "members": how many members, "items": how many different items,
-        and "baskets": how many baskets. These are the four totals the
-        scenario asks for, and each statistic is counted from them.
+        "records": every item bought, a repeat in the same basket
+        counted again, so for the whole dataset it matches the rows in
+        the file; "basket_lines": one line per item in a basket, a
+        repeat being a quantity on that line; "members": how many
+        members, "items": how many different items, and "baskets": how
+        many baskets. These are the totals the scenario asks for.
         """
         baskets = 0
-        records = 0
+        basket_lines = 0
         for row in self._repository.basket_sizes(basket_filter):
             baskets = baskets + row["baskets"]
-            records = records + row["size"] * row["baskets"]
+            basket_lines = basket_lines + row["size"] * row["baskets"]
+        items = self._repository.item_counts(basket_filter)
+        records = 0
+        for item in items:
+            records = records + item["quantity"]
         return {
             "records": records,
+            "basket_lines": basket_lines,
             "members": self._repository.count_members(basket_filter),
-            "items": len(self._repository.item_counts(basket_filter)),
+            "items": len(items),
             "baskets": baskets,
         }
 

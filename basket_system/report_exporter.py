@@ -181,8 +181,8 @@ class ReportExporter:
         totals = self._analytics.filter_totals(everything)
         sections = {
             "Totals": [
-                {"Total": "Records (basket lines)",
-                 "Count": totals["records"]},
+                {"Total": "Records", "Count": totals["records"]},
+                {"Total": "Basket lines", "Count": totals["basket_lines"]},
                 {"Total": "Members", "Count": totals["members"]},
                 {"Total": "Items", "Count": totals["items"]},
                 {"Total": "Baskets", "Count": totals["baskets"]},

@@ -44,7 +44,7 @@ the system gives back.
 
 | Page | Where | What it does |
 |---|---|---|
-| **Overview** | top bar | The four totals, the key findings and two charts |
+| **Overview** | top bar | Five totals (records, basket lines, members, items, baskets), the key findings and two charts |
 | **Statistics** | Analyse | Items, Members, Baskets and Activity, with filters and charts |
 | **Item links** | Analyse | What is bought together: also bought, related items, common pairs |
 | **SQL queries** | Analyse | Run your own SELECT queries (read only), or pick an example |

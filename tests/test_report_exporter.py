@@ -167,7 +167,8 @@ class TestReportSections(ReportTestCase):
     def test_totals_and_items(self):
         sections = self.exporter.report_sections()
         self.assertEqual(sections["Totals"], [
-            {"Total": "Records (basket lines)", "Count": 16},
+            {"Total": "Records", "Count": 23},
+            {"Total": "Basket lines", "Count": 16},
             {"Total": "Members", "Count": 5},
             {"Total": "Items", "Count": 5},
             {"Total": "Baskets", "Count": 8},

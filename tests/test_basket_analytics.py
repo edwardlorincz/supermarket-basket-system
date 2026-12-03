@@ -17,9 +17,12 @@ from basket_system.basket_analytics import (
     BasketAnalyticsError,
 )
 from basket_system.basket_repository import BasketRepository
+from basket_system.data_cleaner import DataCleaner
+from basket_system.data_loader import DataLoader
 from basket_system.database_manager import DatabaseManager
 from basket_system.filter import Filter
 from basket_system.input_validator import InputValidator
+from basket_system.settings import Settings
 from tests.test_basket_repository import SUMMARY_RECORDS
 
 
@@ -43,24 +46,44 @@ class AnalyticsTestCase(unittest.TestCase):
 
 class TestFilterTotals(AnalyticsTestCase):
 
+    # "records" counts every item bought, a repeat again (the quantities
+    # added up); "basket_lines" counts one line per item in a basket
+    # (build log entries 174 and 175).
+
     def test_totals_with_no_filter(self):
-        # 16 lines in 8 baskets, from 5 members, holding 5 items.
+        # 16 lines in 8 baskets, from 5 members, holding 5 items. The
+        # quantities add up to 23: 2 + 3 + 2 + 4 for the four lines
+        # above 1, and 1 for each of the other 12.
         self.assertEqual(self.analytics.filter_totals(Filter()),
-                         {"records": 16, "members": 5, "items": 5,
-                          "baskets": 8})
+                         {"records": 23, "basket_lines": 16, "members": 5,
+                          "items": 5, "baskets": 8})
 
     def test_totals_follow_the_filter(self):
         # Butter is in member 4000's and member 5000's baskets.
-        # 4000's basket (3 lines) and 5000's (1 line); 4 items in them.
+        # 4000's basket (3 lines: bread 1, eggs 1, butter 2) and 5000's
+        # (1 line: butter 4), so 8 records; 3 items in them.
         self.assertEqual(self.analytics.filter_totals(Filter(item="butter")),
-                         {"records": 4, "members": 2, "items": 3,
-                          "baskets": 2})
+                         {"records": 8, "basket_lines": 4, "members": 2,
+                          "items": 3, "baskets": 2})
 
     def test_totals_when_nothing_passes(self):
         self.assertEqual(
             self.analytics.filter_totals(Filter(member_number=9999)),
-            {"records": 0, "members": 0, "items": 0, "baskets": 0},
+            {"records": 0, "basket_lines": 0, "members": 0, "items": 0,
+             "baskets": 0},
         )
+
+    def test_real_dataset_records_match_the_file(self):
+        settings = Settings("settings.ini")
+        rows = DataLoader(settings.dataset_path).load()
+        cleaner = DataCleaner(InputValidator(), settings.date_format)
+        self.repository.replace_all_baskets(cleaner.clean(rows))
+        totals = self.analytics.filter_totals(Filter())
+        # Every row in the file, and the lines left once the 759
+        # repeated rows became quantities.
+        self.assertEqual(totals["records"], 38765)
+        self.assertEqual(totals["records"], cleaner.rows_received)
+        self.assertEqual(totals["basket_lines"], 38006)
 
 
 class TestMembers(AnalyticsTestCase):
