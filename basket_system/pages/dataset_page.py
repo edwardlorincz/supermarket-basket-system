@@ -1,0 +1,313 @@
+"""The Dataset page, and loading the dataset file.
+
+DatasetPage shows what cleaning the file found and offers to reset the
+database to the file. It also does the loading itself, which UserInterface
+asks for once when the program opens (start_up).
+"""
+
+import os
+
+import streamlit as st
+
+from basket_system.activity_logger import ActivityLogger, ActivityLoggerError
+from basket_system.basket_repository import BasketRepositoryError
+from basket_system.data_loader import DataLoadError
+from basket_system.database_manager import DatabaseManagerError
+from basket_system.pages.page import Page
+
+
+class DatasetPage(Page):
+    """Loads the dataset file and shows its cleaning report."""
+
+    def __init__(self, activity_logger, report_exporter, settings, data_loader,
+                 data_cleaner, basket_repository):
+        """Remember the objects this page asks."""
+        super().__init__(activity_logger, report_exporter)
+        self._settings = settings
+        self._data_loader = data_loader
+        self._data_cleaner = data_cleaner
+        self._basket_repository = basket_repository
+
+    TITLE = "Dataset"
+
+    CLEANING_RULES = [
+        "Bad rows are left out and listed with their line number.",
+        "Item names are trimmed and put in small letters.",
+        "Repeated rows are counted as quantity, not thrown away.",
+        "Dates are stored year first, so they sort in order.",
+    ]
+
+    # How many basket codes of each kind the reset pop-up lists.
+    CODES_LISTED = 20
+
+    def start_up(self):
+        """Work out the cleaning report when the program opens.
+
+        If the database is empty (the first time the program runs), the
+        cleaned records are stored as well. A database that already
+        holds baskets is never changed here.
+        """
+        st.session_state["cleaning_report"] = None
+        st.session_state["problem"] = None
+        first_start = False
+        try:
+            first_start = self._basket_repository.count_baskets() == 0
+            records = self._clean_dataset_file()
+            if first_start:
+                self._basket_repository.replace_all_baskets(records)
+                self._log(
+                    ActivityLogger.DATASET_LOADED, self._load_detail(records)
+                )
+        except (DataLoadError, BasketRepositoryError,
+                DatabaseManagerError) as error:
+            st.session_state["problem"] = str(error)
+            if first_start:
+                self._log(ActivityLogger.LOAD_FAILED, str(error))
+
+    def _reset_to_dataset_file(self):
+        """Replace everything in the database with the dataset file."""
+        st.session_state["problem"] = None
+        try:
+            records = self._clean_dataset_file()
+            self._basket_repository.replace_all_baskets(records)
+            self._log(
+                ActivityLogger.DATABASE_RESET, self._load_detail(records)
+            )
+        except (DataLoadError, BasketRepositoryError,
+                DatabaseManagerError) as error:
+            st.session_state["problem"] = str(error)
+            self._log(ActivityLogger.LOAD_FAILED, str(error))
+
+    def _load_detail(self, records):
+        """Return the log detail for a load: how many records, which file."""
+        file_name = os.path.basename(self._settings.dataset_path)
+        return self._number(len(records)) + " records from " + file_name
+
+    def _clean_dataset_file(self):
+        """Read and clean the dataset file and keep the cleaning report.
+
+        Returns the cleaned records. The database is not touched.
+        """
+        rows = self._data_loader.load()
+        records = self._data_cleaner.clean(rows)
+
+        # One list of every row that was not used: those the loader
+        # could not read and those the cleaner rejected, in file order.
+        lines_and_reasons = []
+        for line, reason in self._data_loader.skipped:
+            lines_and_reasons.append((line, reason))
+        for line, reasons in self._data_cleaner.rejected:
+            lines_and_reasons.append((line, "; ".join(reasons)))
+        lines_and_reasons.sort()
+
+        rows_left_out = []
+        for line, reason in lines_and_reasons:
+            rows_left_out.append({"Line": line, "Reason": reason})
+
+        names_tidied = []
+        for old_name, new_name, count in self._data_cleaner.name_changes:
+            names_tidied.append({
+                "In the file": '"' + old_name + '"',
+                "Stored as": '"' + new_name + '"',
+                "Rows": count,
+            })
+
+        st.session_state["cleaning_report"] = {
+            "rows_in_file": self._data_loader.rows_read,
+            "rows_left_out": rows_left_out,
+            "repeats_merged": self._data_cleaner.repeats_merged,
+            "records_kept": self._data_cleaner.records_produced,
+            "names_tidied": names_tidied,
+        }
+        return records
+
+    def draw(self):
+        """Show what cleaning the dataset file found, and the Reset button."""
+        file_name = os.path.basename(self._settings.dataset_path)
+
+        # The title on the left and the button on the right, in one row.
+        with st.container(
+            horizontal=True,
+            horizontal_alignment="distribute",
+            vertical_alignment="center",
+        ):
+            st.title(self._page_title("Dataset"), width="content")
+            if st.button(
+                "Reset to dataset file",
+                type="primary",
+                icon=":material/refresh:",
+                width="content",
+            ):
+                self._ask_before_resetting()
+        st.caption(file_name + " · " + self._last_loaded())
+
+        if st.session_state["problem"] is not None:
+            st.error(st.session_state["problem"])
+
+        report = st.session_state["cleaning_report"]
+        if report is None:
+            st.info(
+                "The cleaning report cannot be shown because the dataset "
+                "file could not be read. Baskets already in the database "
+                "are not affected."
+            )
+            return
+
+        self._show_verdict(report)
+        with st.container(border=True):
+            self._show_totals(report)
+        with st.container(border=True):
+            self._show_names_tidied(report)
+        with st.container(border=True):
+            self._show_rows_left_out(report)
+
+        with st.expander("How the data is cleaned"):
+            st.write(
+                "Cleaning is automatic. It runs every time the dataset "
+                "is loaded."
+            )
+            for rule in self.CLEANING_RULES:
+                st.markdown("- " + rule)
+
+    def _last_loaded(self):
+        """Return the "Last loaded" line, read from the activity log."""
+        loads = [ActivityLogger.DATASET_LOADED, ActivityLogger.DATABASE_RESET]
+        try:
+            when = self._activity_logger.last_time(loads)
+        except ActivityLoggerError:
+            when = None
+        if when is None:
+            return "Last loaded: not recorded"
+        return "Last loaded: " + self._shown_time(when)
+
+    def _show_verdict(self, report):
+        """Say in one line whether every row of the file was used."""
+        left_out = len(report["rows_left_out"])
+        if left_out == 0:
+            st.success(
+                "The dataset is clean. Every row was used.",
+                icon=":material/check_circle:",
+            )
+        elif left_out == 1:
+            st.warning(
+                "1 row was left out and needs fixing in the file. It is "
+                "listed below.",
+                icon=":material/warning:",
+            )
+        else:
+            st.warning(
+                self._number(left_out) + " rows were left out and need "
+                "fixing in the file. They are listed below.",
+                icon=":material/warning:",
+            )
+
+    def _show_totals(self, report):
+        """Show the four totals and the line that proves they add up."""
+        st.subheader("What cleaning the dataset file found")
+
+        rows_in_file = self._number(report["rows_in_file"])
+        left_out = self._number(len(report["rows_left_out"]))
+        merged = self._number(report["repeats_merged"])
+        kept = self._number(report["records_kept"])
+
+        columns = st.columns(4)
+        columns[0].metric("Rows in the file", rows_in_file, border=True)
+        columns[1].metric("Rows left out", left_out, border=True)
+        columns[2].metric("Repeats merged", merged, border=True)
+        columns[3].metric("Basket lines kept", kept, border=True)
+
+        st.caption(
+            kept + " kept + " + merged + " merged + " + left_out
+            + " left out = " + rows_in_file + " rows"
+        )
+
+    def _show_names_tidied(self, report):
+        """List the item names that were changed, and how many rows each."""
+        st.subheader("Item names tidied")
+        if len(report["names_tidied"]) == 0:
+            st.write("No item names needed tidying.")
+        else:
+            st.dataframe(
+                report["names_tidied"], hide_index=True, width="stretch"
+            )
+
+    def _show_rows_left_out(self, report):
+        """List each row that was not used, with its line and the reason."""
+        st.subheader("Rows left out")
+        if len(report["rows_left_out"]) == 0:
+            st.write("No rows were left out.")
+        else:
+            st.dataframe(
+                report["rows_left_out"], hide_index=True, width="stretch"
+            )
+
+    def _ask_before_resetting(self):
+        """Open the pop-up that asks the user to confirm a reset."""
+        ask = st.dialog("Reset to dataset file")(self._reset_pop_up)
+        ask()
+
+    def _reset_pop_up(self):
+        """Say exactly what a reset will do; reset only on Confirm."""
+        try:
+            records = self._clean_dataset_file()
+            differences = self._basket_repository.differences_from(records)
+        except (DataLoadError, BasketRepositoryError,
+                DatabaseManagerError) as error:
+            st.error(str(error))
+            st.write("The database cannot be reset, so nothing will change.")
+            if st.button("Close", width="stretch"):
+                st.rerun()
+            return
+
+        to_remove = differences["to_remove"]
+        to_replace = differences["to_replace"]
+        to_add = differences["to_add"]
+
+        st.write("This resets the database to the dataset file.")
+        if len(to_remove) + len(to_replace) + len(to_add) == 0:
+            st.write(
+                "The database already matches the dataset file. "
+                "Resetting will change nothing."
+            )
+        self._show_codes(
+            to_remove, "in the database but not in the file",
+            "will be removed",
+        )
+        self._show_codes(
+            to_replace, "different from the file",
+            "will be replaced with the file's version",
+        )
+        self._show_codes(
+            to_add, "in the file but not in the database", "will be added"
+        )
+
+        confirm_column, cancel_column = st.columns(2)
+        if confirm_column.button("Confirm", type="primary", width="stretch"):
+            self._reset_to_dataset_file()
+            st.session_state["table_version"] += 1
+            st.rerun()
+        if cancel_column.button("Cancel", width="stretch"):
+            st.rerun()
+
+    def _show_codes(self, codes, where, what_happens):
+        """Show one line of the reset warning and the baskets it covers.
+
+        Nothing is shown when codes is empty. Only the first few codes
+        are listed, with a count of the rest.
+        """
+        if len(codes) == 0:
+            return
+        if len(codes) == 1:
+            st.markdown(
+                "**1 basket** is " + where + ". It " + what_happens + "."
+            )
+        else:
+            st.markdown(
+                "**" + self._number(len(codes)) + " baskets** are " + where
+                + ". They " + what_happens + "."
+            )
+        listed = ", ".join(codes[:self.CODES_LISTED])
+        if len(codes) > self.CODES_LISTED:
+            more = len(codes) - self.CODES_LISTED
+            listed = listed + " and " + self._number(more) + " more"
+        st.caption(listed)

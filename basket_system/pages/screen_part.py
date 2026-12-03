@@ -1,0 +1,111 @@
+"""What every part of the screen shares.
+
+ScreenPart is the base of the pages and of the two parts the pages use
+(FiltersBar and BasketForm). It holds the activity logger and report
+exporter they all need, and the small helpers they share: numbers and
+counts written for people, the Download CSV button, charts, and writing
+to the activity log.
+"""
+
+import streamlit as st
+
+from basket_system.activity_logger import ActivityLogger, ActivityLoggerError
+from basket_system.report_exporter import CsvFormat
+
+
+class ScreenPart:
+    """Holds the services and helpers shared by every part of the
+    screen."""
+
+    def __init__(self, activity_logger, report_exporter):
+        """Remember the activity log and the exporter every part uses."""
+        self._activity_logger = activity_logger
+        self._report_exporter = report_exporter
+
+    SYSTEM_NAME = (
+        "Supermarket Basket Data Management and AI-Ready Analytics System"
+    )
+
+    # How dates are written inside the system, such as 2015-07-21.
+    STORED_DATE = "%Y-%m-%d"
+
+    # How tall the Records table is, in pixels.
+    TABLE_HEIGHT = 560
+
+    # On the Statistics page, the table and the chart beside it.
+    TABLE_AND_CHART = [1, 1.4]
+
+    def _log(self, action, detail):
+        """Write one line to the activity log.
+
+        If the log cannot be written, say so on the page; the action
+        itself has already happened and is not undone.
+        """
+        try:
+            self._activity_logger.log(action, detail)
+        except ActivityLoggerError as error:
+            if st.session_state["problem"] is None:
+                st.session_state["problem"] = str(error)
+
+    def _stored_date(self, chosen_date):
+        """Return a date from a date picker as YYYY-MM-DD text, or None."""
+        if chosen_date is None:
+            return None
+        return chosen_date.strftime(self.STORED_DATE)
+
+    def _shown_time(self, when):
+        """Return a date and time in words, such as "1 December 2026,
+        22:21", as the Dataset and Activity log pages show it."""
+        # The day of the month without a leading 0, such as "1", not "01".
+        return str(when.day) + when.strftime(" %B %Y, %H:%M")
+
+    def _basket_was_changed(self, notice):
+        """Go back to the Records page and say what was done."""
+        st.session_state["notice"] = notice
+        # A new table, so the old row is no longer selected.
+        st.session_state["table_version"] += 1
+        st.rerun()
+
+    def _download_button(self, table, name, filtered):
+        """Show a Download CSV button that saves table, as on screen.
+
+        name says what the table is; when filtered is True, the filters
+        applied are added to the file's name, such as
+        "most-purchased-member-2552.csv". Each download is logged.
+        """
+        file_name = self._file_name(name, filtered) + "." + CsvFormat.extension
+        content = self._report_exporter.export({name: table}, CsvFormat())
+        if st.download_button(
+            "Download CSV", content, file_name=file_name,
+            mime=CsvFormat.mime_type, icon=":material/download:",
+            key="download_" + file_name,
+        ):
+            self._log(ActivityLogger.EXPORTED, file_name)
+
+    def _file_name(self, name, filtered):
+        """Return name, and the filters if filtered, as a file name made
+        of small letters, digits and dashes only."""
+        words = name
+        if filtered and not st.session_state["filter"].is_empty():
+            words = words + " " + st.session_state["filter"].describe()
+        letters = ""
+        for character in words.lower():
+            if character.isalnum():
+                letters = letters + character
+            else:
+                letters = letters + " "
+        return "-".join(letters.split())
+
+    def _show_chart(self, chart):
+        """Show a chart across the width of its column."""
+        st.altair_chart(chart, use_container_width=True)
+
+    def _count(self, count, word):
+        """Return count and word, such as "1 basket" or "8 baskets"."""
+        if count == 1:
+            return "1 " + word
+        return self._number(count) + " " + word + "s"
+
+    def _number(self, value):
+        """Return a whole number as text with commas, such as 38,765."""
+        return format(value, ",")

@@ -1,0 +1,207 @@
+"""The form for adding a basket or updating one, on the Records page.
+
+BasketForm opens the pop-up, checks every value with InputValidator,
+asks before saving over another basket, and saves through the
+BasketRepository.
+"""
+
+from datetime import datetime
+
+import streamlit as st
+
+from basket_system.activity_logger import ActivityLoggerError
+from basket_system.basket_repository import BasketRepositoryError
+from basket_system.database_manager import DatabaseManagerError
+from basket_system.pages.screen_part import ScreenPart
+
+
+class BasketForm(ScreenPart):
+    """The add and update form, its checks and its saving."""
+
+    def __init__(self, activity_logger, report_exporter, input_validator,
+                 data_cleaner, basket_repository):
+        """Remember the validator, cleaner and repository the form asks."""
+        super().__init__(activity_logger, report_exporter)
+        self._input_validator = input_validator
+        self._data_cleaner = data_cleaner
+        self._basket_repository = basket_repository
+
+    def open(self, basket):
+        """Open the form: empty to add a basket, filled in to update one."""
+        version = st.session_state["form_version"] + 1
+        st.session_state["form_version"] = version
+        key = "form_" + str(version) + "_"
+
+        # Each item line has a number; the form remembers which exist.
+        if basket is None:
+            title = "Add basket"
+            code = None
+            st.session_state["form_lines"] = [0]
+        else:
+            title = "Update basket " + basket["basket_code"]
+            code = basket["basket_code"]
+            st.session_state[key + "member"] = str(basket["member_number"])
+            st.session_state[key + "date"] = datetime.strptime(
+                basket["date"], self.STORED_DATE
+            )
+            line_numbers = []
+            for number, line in enumerate(basket["items"]):
+                st.session_state[key + "item_" + str(number)] = line["item"]
+                st.session_state[key + "quantity_" + str(number)] = (
+                    line["quantity"]
+                )
+                line_numbers.append(number)
+            st.session_state["form_lines"] = line_numbers
+
+        st.session_state["form_waiting"] = None
+        ask = st.dialog(title)(self._basket_form)
+        ask(code)
+
+    def _basket_form(self, basket_code):
+        """The Add / Update form. basket_code is None when adding."""
+        key = "form_" + str(st.session_state["form_version"]) + "_"
+
+        # A basket with a new item waits here for the user to confirm.
+        waiting = st.session_state["form_waiting"]
+        if waiting is not None:
+            new_names = '", "'.join(waiting["new_names"])
+            if len(waiting["new_names"]) == 1:
+                st.warning('This adds a new item: "' + new_names + '"')
+            else:
+                st.warning('This adds new items: "' + new_names + '"')
+            confirm_column, back_column = st.columns(2)
+            if confirm_column.button(
+                "Confirm", type="primary", width="stretch"
+            ):
+                self._save_basket(basket_code, waiting)
+            if back_column.button("Go back", width="stretch"):
+                st.session_state["form_waiting"] = None
+                st.rerun(scope="fragment")
+            return
+
+        member_text = st.text_input("Member number", key=key + "member")
+        if key + "date" in st.session_state:
+            chosen_date = st.date_input(
+                "Date", format="YYYY-MM-DD", min_value="2000-01-01",
+                max_value="today", key=key + "date",
+            )
+        else:
+            chosen_date = st.date_input(
+                "Date", value=None, format="YYYY-MM-DD",
+                min_value="2000-01-01", max_value="today", key=key + "date",
+            )
+
+        st.caption("Items and quantities")
+        item_names = self._basket_repository.item_names()
+        line_numbers = st.session_state["form_lines"]
+        entered = []
+        for number in line_numbers:
+            item_key = key + "item_" + str(number)
+            quantity_key = key + "quantity_" + str(number)
+            if quantity_key not in st.session_state:
+                st.session_state[quantity_key] = 1
+
+            columns = st.columns([6, 3, 1], vertical_alignment="bottom")
+            name = columns[0].selectbox(
+                "Item", item_names, index=None,
+                placeholder="Choose or type an item",
+                accept_new_options=True, key=item_key,
+                label_visibility="collapsed",
+            )
+            quantity = columns[1].number_input(
+                "Quantity", min_value=1, step=1, key=quantity_key,
+                label_visibility="collapsed",
+            )
+            if columns[2].button(
+                "", icon=":material/close:", key=key + "remove_" + str(number),
+                disabled=(len(line_numbers) == 1), help="Remove this item",
+            ):
+                line_numbers.remove(number)
+                st.rerun(scope="fragment")
+            entered.append((name, quantity))
+
+        if st.button("Add another item", icon=":material/add:"):
+            line_numbers.append(max(line_numbers) + 1)
+            st.rerun(scope="fragment")
+
+        save_column, cancel_column = st.columns(2)
+        if save_column.button("Save", type="primary", width="stretch"):
+            self._check_and_save(
+                basket_code, member_text, chosen_date, entered, item_names
+            )
+        if cancel_column.button("Cancel", width="stretch"):
+            st.rerun()
+
+    def _check_and_save(self, basket_code, member_text, chosen_date,
+                        entered, item_names):
+        """Check what was typed in the form; save it if every value is valid.
+
+        A problem is shown in the form and nothing is saved. A basket
+        with an item the system has not seen waits for confirmation.
+        """
+        problems = []
+
+        reason = self._input_validator.check_member_number(member_text)
+        if reason is not None:
+            problems.append(reason)
+
+        if chosen_date is None:
+            problems.append("Date must not be empty")
+        else:
+            date_text = self._stored_date(chosen_date)
+            reason = self._input_validator.check_date(
+                date_text, self.STORED_DATE
+            )
+            if reason is not None:
+                problems.append(reason)
+
+        items = []
+        new_names = []
+        for name, quantity in entered:
+            if name is None:
+                name = ""
+            # The same tidying the dataset file gets.
+            name = self._data_cleaner.tidy_item_name(name)
+            reason = self._input_validator.check_item_name(name)
+            if reason is not None:
+                problems.append(reason)
+                continue
+            items.append((name, int(quantity)))
+            if name not in item_names and name not in new_names:
+                new_names.append(name)
+
+        if len(problems) > 0:
+            for problem in problems:
+                st.error(problem)
+            return
+
+        basket = {
+            "member_number": int(member_text.strip()),
+            "date": date_text,
+            "items": items,
+            "new_names": new_names,
+        }
+        if len(new_names) > 0:
+            st.session_state["form_waiting"] = basket
+            st.rerun(scope="fragment")
+        self._save_basket(basket_code, basket)
+
+    def _save_basket(self, basket_code, basket):
+        """Save the checked basket: a new one, or a change to basket_code."""
+        try:
+            if basket_code is None:
+                self._basket_repository.add_basket(
+                    basket["member_number"], basket["date"], basket["items"]
+                )
+                notice = "The basket was added."
+            else:
+                self._basket_repository.update_basket(
+                    basket_code, basket["member_number"], basket["date"],
+                    basket["items"],
+                )
+                notice = "Basket " + basket_code + " was updated."
+        except (BasketRepositoryError, DatabaseManagerError,
+                ActivityLoggerError) as error:
+            st.error(str(error))
+            return
+        self._basket_was_changed(notice)
