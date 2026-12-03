@@ -172,7 +172,10 @@ class InputValidator:
         """Check that a typed query only reads data.
 
         The SQL queries page is read only, so the query must start with
-        SELECT (in any case, after any spaces). This is the first of two
+        SELECT (in any case, after any spaces). A query that starts
+        with WITH also only reads, but it is refused on purpose: WITH is
+        not in the lecture materials, and one plain rule is easier to
+        explain and to trust. This is the first of two
         locks: it gives the user a plain reason. The second, in
         BasketRepository.run_select, makes the database itself refuse
         any change.

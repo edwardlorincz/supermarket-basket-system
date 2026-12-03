@@ -940,6 +940,17 @@ class TestRunSelect(RepositoryTestCase):
         self.assertEqual(str(caught.exception),
                          "The query could not run: no such table: basket")
 
+    def test_a_statement_with_no_table_is_refused(self):
+        for query in ["PRAGMA query_only = OFF", "PRAGMA foreign_keys = OFF"]:
+            with self.assertRaises(BasketRepositoryError) as caught:
+                self.repository.run_select(query)
+            self.assertEqual(
+                str(caught.exception),
+                "The query could not run: it gives no table to show",
+                query,
+            )
+        self.assertEqual(self.counts(), [2, 3, 3, 4])
+
     def test_read_only_lasts_for_that_query_only(self):
         self.repository.run_select("SELECT 1")
         self.repository.add_basket(3000, "2015-02-01", [("soda", 1)])

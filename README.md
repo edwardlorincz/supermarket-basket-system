@@ -47,7 +47,7 @@ the system gives back.
 | **Overview** | top bar | Five totals (records, basket lines, members, items, baskets), the key findings and two charts |
 | **Statistics** | Analyse | Items, Members, Baskets and Activity, with filters and charts |
 | **Item links** | Analyse | What is bought together: also bought, related items, common pairs |
-| **SQL queries** | Analyse | Run your own SELECT queries (read only), or pick an example |
+| **SQL queries** | Analyse | Run your own SELECT queries (read only), or pick an example. A query must start with SELECT, so one starting with WITH is refused |
 | **Records** | Manage data | Every basket: filter, add, update and delete |
 
 On Records and Statistics, the **Filters** button beside the title opens

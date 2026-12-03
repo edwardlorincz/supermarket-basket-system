@@ -451,12 +451,19 @@ class BasketRepository:
         beyond the lecture materials; agreed as an exception, build log
         entry 122.) Python already refuses two statements in one go.
         Raises BasketRepositoryError, with the database's reason, if the
-        query cannot run.
+        query cannot run or gives no table to show.
         """
         try:
             with closing(self._database_manager.connect()) as con:
                 con.execute("PRAGMA query_only = ON")
                 cursor = con.execute(query)
+                # A statement that reads nothing (a PRAGMA setting, for
+                # example) has no columns to show.
+                if cursor.description is None:
+                    raise BasketRepositoryError(
+                        "The query could not run: it gives no table "
+                        "to show"
+                    )
                 columns = []
                 for column in cursor.description:
                     columns.append(column[0])
