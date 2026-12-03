@@ -185,6 +185,20 @@ class TestEveryPageDraws(PageTestCase):
         self.assertTrue("Counting 14,963 baskets from 3,898 members"
                         in captions)
 
+    def test_statistics_explains_the_balanced_tree(self):
+        app = self.open("Statistics")
+        explained = False
+        for item in app.markdown:
+            if item.value.startswith(
+                    "This tree holds 132 different counts in 8 levels, "
+                    "and the fewest possible is 8."):
+                explained = True
+                self.assertTrue(
+                    "the tree would have 132 levels, one per count"
+                    in item.value
+                )
+        self.assertTrue(explained)
+
     def test_item_links(self):
         app = self.open("Item links")
         self.no_errors(app)

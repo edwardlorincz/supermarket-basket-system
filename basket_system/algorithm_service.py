@@ -324,14 +324,17 @@ class AlgorithmService:
         return ranked
 
     def _build_tree(self, counts):
-        """Return a search tree of counts, inserted in the order given.
+        """Return a search tree of counts, with as few levels as it can
+        have (see SearchTree.fill).
 
-        counts come in name order, which keeps the tree fairly balanced
-        and puts tied names in alphabetical order.
+        counts come in name order, so names with the same count stay in
+        alphabetical order.
         """
-        tree = SearchTree()
+        pairs = []
         for row in counts:
-            tree.insert(row["baskets"], row["item"])
+            pairs.append((row["baskets"], row["item"]))
+        tree = SearchTree()
+        tree.fill(pairs)
         return tree
 
     def _rows(self, nodes, how_many, quantities, chosen_baskets):

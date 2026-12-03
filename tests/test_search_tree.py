@@ -7,6 +7,9 @@ These tests were written from the agreed specification (build log entry
 not what one version of it happens to do. The tree is a binary search
 tree as in the binary trees lab: the key is how many baskets an item is
 in, and a node keeps the names of every item with that count.
+
+The TestFill and TestTallTrees classes were added with the balanced
+build and the loop insert (build log entry 192).
 """
 
 import unittest
@@ -155,6 +158,120 @@ class TestLevels(unittest.TestCase):
 
     def test_height_is_the_number_of_levels(self):
         self.assertEqual(len(tree_of(LAB_SAMPLE).levels()), 3)
+
+
+def fewest_levels(nodes):
+    """Return the fewest levels a tree of that many nodes can have:
+    each level holds up to twice as many nodes as the one above."""
+    levels = 0
+    room = 0
+    width = 1
+    while room < nodes:
+        room = room + width
+        width = width * 2
+        levels = levels + 1
+    return levels
+
+
+class TestFill(unittest.TestCase):
+
+    def test_an_empty_list_leaves_the_tree_empty(self):
+        tree = SearchTree()
+        tree.fill([])
+        self.assertEqual(tree.in_order(), [])
+        self.assertEqual(tree.levels(), [])
+
+    def test_the_middle_count_goes_to_the_top(self):
+        tree = SearchTree()
+        tree.fill([(10, "a"), (20, "b"), (30, "c"), (40, "d"), (50, "e"),
+                   (60, "f"), (70, "g")])
+        self.assertEqual(tree.levels(), [[40], [20, 60], [10, 30, 50, 70]])
+
+    def test_the_order_given_does_not_change_the_shape(self):
+        sorted_pairs = [(1, "a"), (2, "b"), (3, "c"), (4, "d"), (5, "e")]
+        mixed_pairs = [(4, "d"), (1, "a"), (5, "e"), (3, "c"), (2, "b")]
+        first = SearchTree()
+        first.fill(sorted_pairs)
+        second = SearchTree()
+        second.fill(mixed_pairs)
+        self.assertEqual(first.levels(), [[3], [1, 4], [2, 5]])
+        self.assertEqual(second.levels(), first.levels())
+
+    def test_a_filled_tree_has_the_fewest_levels_possible(self):
+        for size in [1, 2, 3, 4, 7, 8, 15, 16, 100, 132, 1000]:
+            pairs = []
+            for count in range(size):
+                pairs.append((count, "item " + str(count)))
+            tree = SearchTree()
+            tree.fill(pairs)
+            self.assertEqual(len(tree.levels()), fewest_levels(size), size)
+
+    def test_filling_and_inserting_give_the_same_walk(self):
+        pairs = [(50, "a"), (30, "b"), (70, "c"), (30, "d"), (20, "e"),
+                 (70, "f"), (10, "g")]
+        filled = SearchTree()
+        filled.fill(pairs)
+        self.assertEqual(filled.in_order(), tree_of(pairs).in_order())
+
+    def test_names_with_one_count_keep_the_order_given(self):
+        tree = SearchTree()
+        tree.fill([(5, "apples"), (9, "bread"), (5, "cheese"),
+                   (5, "dates")])
+        self.assertEqual(tree.in_order(), [
+            {"count": 5, "names": ["apples", "cheese", "dates"]},
+            {"count": 9, "names": ["bread"]},
+        ])
+        # Two different counts make two nodes, however many names.
+        self.assertEqual(tree.levels(), [[5], [9]])
+
+    def test_the_range_search_works_on_a_filled_tree(self):
+        pairs = []
+        for count in range(1, 101):
+            pairs.append((count, "item " + str(count)))
+        tree = SearchTree()
+        tree.fill(pairs)
+        found = []
+        for node in tree.in_range(40, 44):
+            found.append(node["count"])
+        self.assertEqual(found, [40, 41, 42, 43, 44])
+
+    def test_filling_a_tree_that_has_nodes_still_stores_every_pair(self):
+        tree = SearchTree()
+        tree.fill([(5, "a"), (1, "b")])
+        tree.fill([(5, "c"), (3, "d"), (1, "e")])
+        self.assertEqual(tree.in_order(), [
+            {"count": 1, "names": ["b", "e"]},
+            {"count": 3, "names": ["d"]},
+            {"count": 5, "names": ["a", "c"]},
+        ])
+
+    def test_the_pairs_are_not_changed(self):
+        pairs = [(3, "c"), (1, "a"), (2, "b")]
+        SearchTree().fill(pairs)
+        self.assertEqual(pairs, [(3, "c"), (1, "a"), (2, "b")])
+
+
+class TestTallTrees(unittest.TestCase):
+    """Insert is a loop, so a very tall tree can still be added to."""
+
+    def test_inserting_sorted_counts_past_the_call_limit(self):
+        # Python stops at about 1,000 calls inside one another. The
+        # lab's insert calls itself once per level, so this straight
+        # line of 5,000 counts would stop it; the loop does not. (The
+        # walks still call themselves, so only levels() is used here.)
+        tree = SearchTree()
+        for count in range(5000):
+            tree.insert(count, "item " + str(count))
+        self.assertEqual(len(tree.levels()), 5000)
+
+    def test_the_same_counts_filled_make_a_short_tree(self):
+        pairs = []
+        for count in range(5000):
+            pairs.append((count, "item " + str(count)))
+        tree = SearchTree()
+        tree.fill(pairs)
+        self.assertEqual(len(tree.levels()), 13)
+        self.assertEqual(len(tree.in_order()), 5000)
 
 
 class Untouchable:

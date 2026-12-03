@@ -7,8 +7,8 @@ filled with the small set of baskets described in
 test_basket_repository (SUMMARY_RECORDS). Across its 8 baskets:
     bread 5 baskets (quantity 5), butter 2 (6), eggs 3 (3), soda 3 (5),
     whole milk 3 (4).
-Inserted in name order, the tree is 5 [bread] at the top, 2 [butter]
-to its left, and 3 [eggs, soda, whole milk] to the right of that.
+Built with the balanced build, the tree is 3 [eggs, soda, whole milk]
+at the top, 2 [butter] to its left and 5 [bread] to its right.
 """
 
 import os
@@ -157,19 +157,20 @@ class TestFrequencyRange(AlgorithmTestCase):
 
     def test_range_does_not_change_the_tree(self):
         self.assertEqual(self.statistics(fewest=3)["levels"],
-                         [[5], [2], [3]])
+                         [[3], [2, 5]])
 
 
 class TestTreeShape(AlgorithmTestCase):
 
     def test_levels_and_heights(self):
         result = self.statistics()
-        self.assertEqual(result["levels"], [[5], [2], [3]])
+        # The middle count is at the top, so the tree is balanced.
+        self.assertEqual(result["levels"], [[3], [2, 5]])
         # Three different counts: at best 2 levels, at worst 3.
         self.assertEqual(
             [result["height"], result["best_height"],
              result["worst_height"]],
-            [3, 2, 3],
+            [2, 2, 3],
         )
 
     def test_best_height_by_doubling(self):
@@ -431,5 +432,5 @@ class TestRealDataset(AlgorithmTestCase):
         self.assertEqual(
             [result["height"], result["best_height"],
              result["worst_height"]],
-            [14, 8, 132],
+            [8, 8, 132],
         )

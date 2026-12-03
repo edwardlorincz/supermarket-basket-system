@@ -14,16 +14,18 @@ exception for this script, build log entry 132).
    record kept so far: O(n squared). The slow way below compares keys
    only and skips the checks DataCleaner also makes, so if anything it
    understates the difference.
-2. Building the search tree. The program inserts the counts in item
-   name order, which keeps the tree fairly balanced: O(n log n) on
-   average. Inserting them already sorted makes a straight line: O(n
-   squared). Sizes stop below 1,000 because the tree's insert calls
-   itself once per level, and Python allows about 1,000 calls in a row.
+2. Building the search tree. The program's balanced build
+   (SearchTree.fill) sorts the counts and adds the middle one first:
+   O(n log n), and the tree has the fewest levels possible. Inserting
+   the counts one by one in item name order, as the program did before,
+   is also O(n log n) on average but leaves a taller tree. Inserting
+   them already sorted makes a straight line: O(n squared).
 3. Finding a range of counts. The tree's range search (in_range) only
    opens a branch that can hold an answer: O(h + k) for a tree of h
    levels and k results. The old way walked every node in order and
-   then kept those in the range: O(n). Both search a balanced tree for
-   the same 20 counts in the middle, so k stays the same as n grows.
+   then kept those in the range: O(n). Both search a tree built with
+   fill for the same 20 counts in the middle, so k stays the same as n
+   grows.
 
 This script is for the report only; the program does not use it.
 """
@@ -52,6 +54,8 @@ CHART = os.path.join("..", "Report", "timing-chart.png")
 # and 178): the program's way in blue, the slower way in amber.
 PROGRAM_COLOUR = "#4D8DFF"
 SLOWER_COLOUR = "#F5A524"
+# A third line, where a chart compares three ways: grey.
+OTHER_COLOUR = "#8B93A1"
 DARK_STYLE = {
     "figure.facecolor": "#101216",
     "axes.facecolor": "#101216",
@@ -101,6 +105,16 @@ def build_tree(counts):
     return tree
 
 
+def fill_tree(counts):
+    """Build a new search tree from counts with the balanced build."""
+    pairs = []
+    for count in counts:
+        pairs.append((count, "item " + str(count)))
+    tree = SearchTree()
+    tree.fill(pairs)
+    return tree
+
+
 def name_order(size):
     """Return 0 to size - 1 scrambled, as counts in item name order are.
 
@@ -110,21 +124,6 @@ def name_order(size):
     counts = []
     for number in range(size):
         counts.append((number * 7919) % size)
-    return counts
-
-
-def balanced_order(low, high, counts):
-    """Add low to high to counts, each middle first, then each half.
-
-    Inserting in this order gives a balanced tree, so its height grows
-    like log n and the range search can be compared fairly.
-    """
-    if low > high:
-        return counts
-    middle = (low + high) // 2
-    counts.append(middle)
-    balanced_order(low, middle - 1, counts)
-    balanced_order(middle + 1, high, counts)
     return counts
 
 
@@ -166,14 +165,20 @@ def main():
 
     print()
     print("2. Building the search tree (seconds)")
-    print("counts    name order   sorted")
+    print("counts    balanced     name order   sorted       levels")
+    fill_times = []
     name_times = []
     sorted_times = []
     for size in TREE_SIZES:
+        fill_times.append(average_time(fill_tree, name_order(size)))
         name_times.append(average_time(build_tree, name_order(size)))
         sorted_times.append(average_time(build_tree, list(range(size))))
-        print(str(size).ljust(10) + ("%.4f" % name_times[-1]).ljust(13)
-              + "%.4f" % sorted_times[-1])
+        levels = (str(len(fill_tree(name_order(size)).levels())) + " / "
+                  + str(len(build_tree(name_order(size)).levels())) + " / "
+                  + str(size))
+        print(str(size).ljust(10) + ("%.4f" % fill_times[-1]).ljust(13)
+              + ("%.4f" % name_times[-1]).ljust(13)
+              + ("%.4f" % sorted_times[-1]).ljust(13) + levels)
 
     print()
     print("3. Finding " + str(RANGE_WIDTH) + " counts in a range ("
@@ -182,7 +187,7 @@ def main():
     search_times = []
     walk_times = []
     for size in RANGE_SIZES:
-        tree = build_tree(balanced_order(0, size - 1, []))
+        tree = fill_tree(list(range(size)))
         low = size // 2
         high = low + RANGE_WIDTH - 1
         search_times.append(average_time(
@@ -204,9 +209,12 @@ def main():
     left.set_xlabel("Rows")
     left.set_ylabel("Seconds")
     left.legend()
-    middle.plot(TREE_SIZES, name_times,
-                label="Name order (the program): O(n log n)",
+    middle.plot(TREE_SIZES, fill_times,
+                label="Balanced build (the program): O(n log n)",
                 color=PROGRAM_COLOUR)
+    middle.plot(TREE_SIZES, name_times,
+                label="One by one in name order: O(n log n)",
+                color=OTHER_COLOUR)
     middle.plot(TREE_SIZES, sorted_times,
                 label="Sorted order, a straight line: O(n squared)",
                 color=SLOWER_COLOUR)

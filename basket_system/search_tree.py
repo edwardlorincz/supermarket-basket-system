@@ -9,8 +9,18 @@ One change from the lab: the lab ignores a key it already has, but many
 items share a count. So each node keeps a list of the names with its
 count, and an equal count adds the name to that list.
 
-One addition: a range search (in_range) that joins the lab's search and
-inorder, so a range of counts is found without visiting every node.
+Three additions:
+- a range search (in_range) that joins the lab's search and inorder, so
+  a range of counts is found without visiting every node;
+- insert is a loop, not the lab's recursion, so adding to a very tall
+  tree cannot run into Python's limit on nested calls;
+- a balanced build (fill) that adds the middle count first, then the
+  middle of each half, so the tree has as few levels as it can.
+
+The walks (in_order and in_range) still call themselves once per level,
+as the lab's do, so a tree taller than about 1,000 levels can be added
+to but not walked. A tree built with fill never gets near that: a
+million different counts make 20 levels.
 """
 
 from collections import deque
@@ -31,21 +41,29 @@ class TreeNode:
         """Put name into the tree below this node, under its count.
 
         A smaller count goes left and a larger one goes right, as in
-        the lab. An equal count adds the name to this node's list.
-        Returns this node.
+        the lab. An equal count adds the name to that node's list.
+        The lab's insert calls itself once per level; this one walks
+        down in a loop instead, so adding works however tall the tree
+        is. Returns this node.
         """
-        if count < self.count:
-            if self.left is None:
-                self.left = TreeNode(count, name)
+        node = self
+        placed = False
+        while not placed:
+            if count < node.count:
+                if node.left is None:
+                    node.left = TreeNode(count, name)
+                    placed = True
+                else:
+                    node = node.left
+            elif count > node.count:
+                if node.right is None:
+                    node.right = TreeNode(count, name)
+                    placed = True
+                else:
+                    node = node.right
             else:
-                self.left.insert(count, name)
-        elif count > self.count:
-            if self.right is None:
-                self.right = TreeNode(count, name)
-            else:
-                self.right.insert(count, name)
-        else:
-            self.names.append(name)
+                node.names.append(name)
+                placed = True
         return self
 
     def in_order(self):
@@ -94,6 +112,47 @@ class SearchTree:
             self.root = TreeNode(count, name)
         else:
             self.root.insert(count, name)
+
+    def fill(self, pairs):
+        """Add every (count, name) pair, in the order that keeps the
+        tree as shallow as it can be.
+
+        The different counts are sorted, then the middle one is added
+        first, then the middle of each half, and so on (see
+        _middle_first). Every node then has about as many counts on its
+        left as on its right, so n different counts make the fewest
+        levels possible. Names with the same count share a node, in the
+        order they were given.
+
+        It is meant for an empty tree: added to a tree that already has
+        nodes, the pairs are still stored correctly, but the shape is
+        not promised. Sorting costs O(n log n), paid once when the tree
+        is built.
+        """
+        names_by_count = {}
+        for count, name in pairs:
+            if count not in names_by_count:
+                names_by_count[count] = []
+            names_by_count[count].append(name)
+        counts = sorted(names_by_count)
+        order = self._middle_first(counts, 0, len(counts) - 1, [])
+        for count in order:
+            for name in names_by_count[count]:
+                self.insert(count, name)
+
+    def _middle_first(self, counts, low, high, order):
+        """Add counts[low] to counts[high] to order: the middle one,
+        then the left half the same way, then the right half.
+
+        counts must be sorted. Returns order.
+        """
+        if low > high:
+            return order
+        middle = (low + high) // 2
+        order.append(counts[middle])
+        self._middle_first(counts, low, middle - 1, order)
+        self._middle_first(counts, middle + 1, high, order)
+        return order
 
     def in_order(self):
         """Return every node, least purchased first.

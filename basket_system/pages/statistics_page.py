@@ -171,12 +171,14 @@ class StatisticsPage(Page):
         st.write(
             "This tree holds " + self._count(result["worst_height"],
                                              "different count")
-            + " in " + self._count(result["height"], "level") + ". The "
-            "fewest possible is " + str(result["best_height"]) + ". If "
-            "the counts had been added smallest first, the tree would "
-            "have " + str(result["worst_height"]) + " levels, one per "
-            "count, and would work like a list. Adding the items in name "
-            "order keeps it close to the fewest."
+            + " in " + self._count(result["height"], "level") + ", and "
+            "the fewest possible is " + str(result["best_height"]) + ". "
+            "The counts are sorted and the middle one is added first, "
+            "then the middle of each half, so every node has about as "
+            "many counts on its left as on its right. If the counts had "
+            "been added smallest first, the tree would have "
+            + self._count(result["worst_height"], "level")
+            + ", one per count, and would work like a list."
         )
         levels = []
         for number in range(len(result["levels"])):

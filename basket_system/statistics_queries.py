@@ -26,7 +26,8 @@ class StatisticsQueries(BasketStore):
 
         Each item is a dictionary {"item", "baskets", "quantity"}:
         how many of the baskets it is in, and the quantities added up.
-        Name order is the order the search tree is built in.
+        Name order is the order the search tree keeps the names of
+        items that have the same count.
         Raises BasketRepositoryError if the database cannot be read.
         """
         chosen, values = self._chosen_baskets(basket_filter)
