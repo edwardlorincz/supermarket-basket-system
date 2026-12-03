@@ -48,6 +48,24 @@ REPEATS = 3
 # A range search takes microseconds, so each time is for this many.
 SEARCHES = 200
 CHART = os.path.join("..", "Report", "timing-chart.png")
+# The chart is drawn in the program's own colours (build log entries 148
+# and 178): the program's way in blue, the slower way in amber.
+PROGRAM_COLOUR = "#4D8DFF"
+SLOWER_COLOUR = "#F5A524"
+DARK_STYLE = {
+    "figure.facecolor": "#101216",
+    "axes.facecolor": "#101216",
+    "savefig.facecolor": "#101216",
+    "axes.edgecolor": "#262A33",
+    "axes.labelcolor": "#ECEDEF",
+    "axes.titlecolor": "#ECEDEF",
+    "xtick.color": "#ECEDEF",
+    "ytick.color": "#ECEDEF",
+    "text.color": "#ECEDEF",
+    "grid.color": "#262A33",
+    "legend.facecolor": "#1A1D24",
+    "legend.edgecolor": "#262A33",
+}
 
 
 def average_time(job, value):
@@ -174,27 +192,35 @@ def main():
         print(str(size).ljust(10) + ("%.4f" % search_times[-1]).ljust(13)
               + "%.4f" % walk_times[-1])
 
+    plt.rcParams.update(DARK_STYLE)
     figure, (left, middle, right) = plt.subplots(1, 3, figsize=(16, 4))
     left.plot(ROW_SIZES, dictionary_times,
-              label="Dictionary (DataCleaner): O(n)")
+              label="Dictionary (DataCleaner): O(n)", color=PROGRAM_COLOUR)
     left.plot(ROW_SIZES, comparing_times,
-              label="Comparing every record: O(n squared)")
+              label="Comparing every record: O(n squared)",
+              color=SLOWER_COLOUR)
+    left.grid(True)
     left.set_title("Merging repeated rows")
     left.set_xlabel("Rows")
     left.set_ylabel("Seconds")
     left.legend()
     middle.plot(TREE_SIZES, name_times,
-                label="Name order (the program): O(n log n)")
+                label="Name order (the program): O(n log n)",
+                color=PROGRAM_COLOUR)
     middle.plot(TREE_SIZES, sorted_times,
-                label="Sorted order, a straight line: O(n squared)")
+                label="Sorted order, a straight line: O(n squared)",
+                color=SLOWER_COLOUR)
+    middle.grid(True)
     middle.set_title("Building the search tree")
     middle.set_xlabel("Different counts")
     middle.set_ylabel("Seconds")
     middle.legend()
     right.plot(RANGE_SIZES, search_times,
-               label="Range search (the program): O(h + k)")
+               label="Range search (the program): O(h + k)",
+               color=PROGRAM_COLOUR)
     right.plot(RANGE_SIZES, walk_times,
-               label="Walk every node, then filter: O(n)")
+               label="Walk every node, then filter: O(n)", color=SLOWER_COLOUR)
+    right.grid(True)
     right.set_title("Finding " + str(RANGE_WIDTH) + " counts in a range")
     right.set_xlabel("Different counts")
     right.set_ylabel("Seconds for " + str(SEARCHES) + " searches")

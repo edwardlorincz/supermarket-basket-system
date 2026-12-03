@@ -82,12 +82,27 @@ python -m coverage report
 
 ## Timing evidence
 
-`timing.py` measures two pieces of the program at growing sizes and
-saves a chart in the `Report` folder beside `Project`:
+`timing.py` measures three pieces of the program at growing sizes
+(merging repeated rows, building the search tree, and the tree's range
+search) and saves a chart in the `Report` folder beside `Project`:
 
 ```bash
 python timing.py
 ```
+
+## Deliverable files
+
+`export_deliverables.py` makes two of the files the brief asks for, in
+the `deliverables` folder, without touching the program's own database:
+
+```bash
+python export_deliverables.py
+```
+
+| File | Holds |
+|---|---|
+| `deliverables/schema.sql` | The four tables and two indexes, read back from a database the program has just made |
+| `deliverables/cleaned-baskets.csv` | The cleaned dataset: one row per basket line (basket code, member, date, item, quantity), 38,006 lines |
 
 ## Folder layout
 
@@ -100,3 +115,4 @@ python timing.py
 | `static/` | The two fonts (Fraunces, Space Grotesk, with their licences) and the logo, so the program needs no internet |
 | `settings.ini`, `.streamlit/` | The two settings files |
 | `timing.py` | The timing script |
+| `export_deliverables.py`, `deliverables/` | The script that makes the schema and cleaned dataset files, and those files |

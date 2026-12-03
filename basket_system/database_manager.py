@@ -176,6 +176,33 @@ class DatabaseManager:
                 + self._database_path
             )
 
+    def schema(self):
+        """Return the statements that made the tables and indexes.
+
+        They are read back from the database itself (its sqlite_master
+        table), in the order they were made, so a copy written to a
+        file cannot differ from what the program really uses. SQLite's
+        own tables and its automatic indexes are left out.
+
+        Raises DatabaseManagerError if the database cannot be read.
+        """
+        try:
+            with closing(self.connect()) as con:
+                rows = con.execute(
+                    "SELECT sql FROM sqlite_master "
+                    "WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' "
+                    "ORDER BY rowid"
+                ).fetchall()
+        except sqlite3.Error:
+            raise DatabaseManagerError(
+                "The database schema could not be read from "
+                + self._database_path
+            )
+        statements = []
+        for row in rows:
+            statements.append(row[0])
+        return statements
+
     @property
     def database_path(self):
         """The full path of the database file."""

@@ -289,3 +289,56 @@ class TestRules(DatabaseTestCase):
                     con.execute(ADD_LINE, (1, 99, 1))
             count = con.execute(COUNT_LINES).fetchone()[0]
         self.assertEqual(count, 1)
+
+
+class TestSchema(DatabaseTestCase):
+    """schema() gives back the statements the tables and indexes were
+    made with, for the schema.sql deliverable (build log entry 177)."""
+
+    def test_four_tables_then_two_indexes_in_the_order_made(self):
+        statements = DatabaseManager.get_instance(self.path).schema()
+        starts = []
+        for statement in statements:
+            starts.append(statement.split("(")[0].strip())
+        self.assertEqual(starts, [
+            'CREATE TABLE "members"',
+            'CREATE TABLE "items"',
+            'CREATE TABLE "transactions"',
+            'CREATE TABLE "basket_items"',
+            'CREATE INDEX "idx_transactions_date"\n        ON "transactions"',
+            'CREATE INDEX "idx_basket_items_item_id"\n        ON '
+            '"basket_items"',
+        ])
+
+    def test_the_keys_and_rules_are_in_it(self):
+        statements = DatabaseManager.get_instance(self.path).schema()
+        transactions = statements[2]
+        basket_items = statements[3]
+        self.assertTrue('UNIQUE("member_number", "date")' in transactions)
+        self.assertTrue("FOREIGN KEY" in transactions)
+        self.assertTrue('PRIMARY KEY("transaction_id", "item_id")'
+                        in basket_items)
+        self.assertTrue('CHECK("quantity" > 0)' in basket_items)
+
+    def test_the_statements_build_the_same_tables_again(self):
+        statements = DatabaseManager.get_instance(self.path).schema()
+        with closing(sqlite3.connect(":memory:")) as con:
+            for statement in statements:
+                con.execute(statement)
+            rows = con.execute(
+                "SELECT type, name FROM sqlite_master "
+                "WHERE name NOT LIKE 'sqlite_%' ORDER BY rowid"
+            ).fetchall()
+        self.assertEqual(rows, [
+            ("table", "members"), ("table", "items"),
+            ("table", "transactions"), ("table", "basket_items"),
+            ("index", "idx_transactions_date"),
+            ("index", "idx_basket_items_item_id"),
+        ])
+
+    def test_a_damaged_database_gives_a_plain_error(self):
+        manager = DatabaseManager.get_instance(self.path)
+        with open(self.path, "w") as file:
+            file.write("this is not a database")
+        with self.assertRaises(DatabaseManagerError):
+            manager.schema()
