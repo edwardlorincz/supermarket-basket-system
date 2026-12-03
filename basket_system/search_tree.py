@@ -8,6 +8,9 @@ in-order walk gives the items from least to most purchased.
 One change from the lab: the lab ignores a key it already has, but many
 items share a count. So each node keeps a list of the names with its
 count, and an equal count adds the name to that list.
+
+One addition: a range search (in_range) that joins the lab's search and
+inorder, so a range of counts is found without visiting every node.
 """
 
 from collections import deque
@@ -54,6 +57,28 @@ class TreeNode:
         right = self.right.in_order() if self.right else []
         return left + [{"count": self.count, "names": self.names}] + right
 
+    def in_range(self, low, high):
+        """Return the nodes from low to high counts, smallest first.
+
+        It joins the lab's search and inorder: like search, it only
+        goes down a side that can hold an answer, and like inorder, it
+        gives left, this node, then right. Smaller counts are all to
+        the left, so the left side is opened only when low is below
+        this count, and the right side only when high is above it.
+        None leaves that end of the range open. Both ends are included.
+        """
+        left = []
+        if self.left and (low is None or low < self.count):
+            left = self.left.in_range(low, high)
+        middle = []
+        if (low is None or low <= self.count) and \
+                (high is None or self.count <= high):
+            middle = [{"count": self.count, "names": self.names}]
+        right = []
+        if self.right and (high is None or self.count < high):
+            right = self.right.in_range(low, high)
+        return left + middle + right
+
 
 class SearchTree:
     """The whole tree. It holds the top node (the root), so an empty
@@ -79,6 +104,17 @@ class SearchTree:
         if self.root is None:
             return []
         return self.root.in_order()
+
+    def in_range(self, low, high):
+        """Return the nodes with counts from low to high, least first.
+
+        Each node is a dictionary {"count", "names"}. None leaves that
+        end open, so in_range(None, None) is the same as in_order().
+        Empty if the tree is empty.
+        """
+        if self.root is None:
+            return []
+        return self.root.in_range(low, high)
 
     def levels(self):
         """Return the counts level by level, top first.

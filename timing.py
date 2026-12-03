@@ -2,7 +2,7 @@
 
 Run from the Project folder with:  python timing.py
 
-Two experiments, each at growing sizes, timed with time.time() as the
+Three experiments, each at growing sizes, timed with time.time() as the
 algorithms lecture shows, repeated and averaged. The times are printed
 as a table and drawn as a chart, saved in the Report folder beside
 Project (plt.savefig is beyond the lecture materials; agreed as an
@@ -19,6 +19,11 @@ exception for this script, build log entry 132).
    average. Inserting them already sorted makes a straight line: O(n
    squared). Sizes stop below 1,000 because the tree's insert calls
    itself once per level, and Python allows about 1,000 calls in a row.
+3. Finding a range of counts. The tree's range search (in_range) only
+   opens a branch that can hold an answer: O(h + k) for a tree of h
+   levels and k results. The old way walked every node in order and
+   then kept those in the range: O(n). Both search a balanced tree for
+   the same 20 counts in the middle, so k stays the same as n grows.
 
 This script is for the report only; the program does not use it.
 """
@@ -37,7 +42,11 @@ from basket_system.settings import Settings
 
 ROW_SIZES = [2000, 4000, 8000, 16000]
 TREE_SIZES = [100, 200, 400, 800]
+RANGE_SIZES = [1000, 2000, 4000, 8000]
+RANGE_WIDTH = 20
 REPEATS = 3
+# A range search takes microseconds, so each time is for this many.
+SEARCHES = 200
 CHART = os.path.join("..", "Report", "timing-chart.png")
 
 
@@ -86,8 +95,38 @@ def name_order(size):
     return counts
 
 
+def balanced_order(low, high, counts):
+    """Add low to high to counts, each middle first, then each half.
+
+    Inserting in this order gives a balanced tree, so its height grows
+    like log n and the range search can be compared fairly.
+    """
+    if low > high:
+        return counts
+    middle = (low + high) // 2
+    counts.append(middle)
+    balanced_order(low, middle - 1, counts)
+    balanced_order(middle + 1, high, counts)
+    return counts
+
+
+def walk_then_filter(tree, low, high):
+    """The old way: walk every node, then keep those in the range."""
+    kept = []
+    for node in tree.in_order():
+        if low <= node["count"] <= high:
+            kept.append(node)
+    return kept
+
+
+def search_many_times(job):
+    """Run job() SEARCHES times."""
+    for _ in range(SEARCHES):
+        job()
+
+
 def main():
-    """Run both experiments, print the times and save the chart."""
+    """Run the three experiments, print the times and save the chart."""
     settings = Settings("settings.ini")
     rows = DataLoader(settings.dataset_path).load()
     cleaner = DataCleaner(InputValidator(), settings.date_format)
@@ -118,7 +157,24 @@ def main():
         print(str(size).ljust(10) + ("%.4f" % name_times[-1]).ljust(13)
               + "%.4f" % sorted_times[-1])
 
-    figure, (left, right) = plt.subplots(1, 2, figsize=(11, 4))
+    print()
+    print("3. Finding " + str(RANGE_WIDTH) + " counts in a range ("
+          + str(SEARCHES) + " searches, seconds)")
+    print("counts    range search walk then filter")
+    search_times = []
+    walk_times = []
+    for size in RANGE_SIZES:
+        tree = build_tree(balanced_order(0, size - 1, []))
+        low = size // 2
+        high = low + RANGE_WIDTH - 1
+        search_times.append(average_time(
+            search_many_times, lambda: tree.in_range(low, high)))
+        walk_times.append(average_time(
+            search_many_times, lambda: walk_then_filter(tree, low, high)))
+        print(str(size).ljust(10) + ("%.4f" % search_times[-1]).ljust(13)
+              + "%.4f" % walk_times[-1])
+
+    figure, (left, middle, right) = plt.subplots(1, 3, figsize=(16, 4))
     left.plot(ROW_SIZES, dictionary_times,
               label="Dictionary (DataCleaner): O(n)")
     left.plot(ROW_SIZES, comparing_times,
@@ -127,13 +183,21 @@ def main():
     left.set_xlabel("Rows")
     left.set_ylabel("Seconds")
     left.legend()
-    right.plot(TREE_SIZES, name_times,
-               label="Name order (the program): O(n log n)")
-    right.plot(TREE_SIZES, sorted_times,
-               label="Sorted order, a straight line: O(n squared)")
-    right.set_title("Building the search tree")
+    middle.plot(TREE_SIZES, name_times,
+                label="Name order (the program): O(n log n)")
+    middle.plot(TREE_SIZES, sorted_times,
+                label="Sorted order, a straight line: O(n squared)")
+    middle.set_title("Building the search tree")
+    middle.set_xlabel("Different counts")
+    middle.set_ylabel("Seconds")
+    middle.legend()
+    right.plot(RANGE_SIZES, search_times,
+               label="Range search (the program): O(h + k)")
+    right.plot(RANGE_SIZES, walk_times,
+               label="Walk every node, then filter: O(n)")
+    right.set_title("Finding " + str(RANGE_WIDTH) + " counts in a range")
     right.set_xlabel("Different counts")
-    right.set_ylabel("Seconds")
+    right.set_ylabel("Seconds for " + str(SEARCHES) + " searches")
     right.legend()
     plt.tight_layout()
     plt.savefig(CHART, dpi=150)

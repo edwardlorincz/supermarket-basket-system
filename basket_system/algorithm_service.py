@@ -73,8 +73,7 @@ class AlgorithmService:
             chosen_baskets = chosen_baskets + row["baskets"]
 
         tree = self._build_tree(counts)
-        nodes = tree.in_order()
-        in_range = self._in_range(nodes, fewest_baskets, most_baskets)
+        in_range = tree.in_range(fewest_baskets, most_baskets)
         items_in_range = 0
         for node in in_range:
             items_in_range = items_in_range + len(node["names"])
@@ -86,6 +85,9 @@ class AlgorithmService:
         most = self._rows(in_range, how_many, quantities, chosen_baskets)
 
         levels = tree.levels()
+        node_count = 0
+        for level in levels:
+            node_count = node_count + len(level)
         return {
             "most_purchased": most,
             "least_purchased": least,
@@ -93,8 +95,8 @@ class AlgorithmService:
             "items_in_range": items_in_range,
             "levels": levels,
             "height": len(levels),
-            "best_height": self._best_height(len(nodes)),
-            "worst_height": len(nodes),
+            "best_height": self._best_height(node_count),
+            "worst_height": node_count,
         }
 
     def item_links(self, item, how_many):
@@ -328,17 +330,6 @@ class AlgorithmService:
         for row in counts:
             tree.insert(row["baskets"], row["item"])
         return tree
-
-    def _in_range(self, nodes, fewest_baskets, most_baskets):
-        """Return the nodes whose count is in the range, in order."""
-        kept = []
-        for node in nodes:
-            if fewest_baskets is not None and node["count"] < fewest_baskets:
-                continue
-            if most_baskets is not None and node["count"] > most_baskets:
-                continue
-            kept.append(node)
-        return kept
 
     def _rows(self, nodes, how_many, quantities, chosen_baskets):
         """Return up to how_many table rows from nodes, in their order."""

@@ -155,3 +155,96 @@ class TestLevels(unittest.TestCase):
 
     def test_height_is_the_number_of_levels(self):
         self.assertEqual(len(tree_of(LAB_SAMPLE).levels()), 3)
+
+
+class Untouchable:
+    """Stands in for a branch the range search must skip: opening it
+    fails the test."""
+
+    def in_range(self, low, high):
+        raise AssertionError("the search opened a branch that cannot match")
+
+
+def counts_in_range(tree, low, high):
+    """Return just the counts the tree's range search gives."""
+    counts = []
+    for node in tree.in_range(low, high):
+        counts.append(node["count"])
+    return counts
+
+
+class TestInRange(unittest.TestCase):
+    """The range search: only counts from low to high, least first,
+    without opening branches that cannot hold a match (build log
+    entries 171 and 172). None leaves that end of the range open."""
+
+    def test_both_ends_keep_only_the_counts_between(self):
+        self.assertEqual(counts_in_range(tree_of(LAB_SAMPLE), 30, 60),
+                         [30, 40, 50, 60])
+
+    # Boundary values: the ends of the range are kept
+
+    def test_a_range_of_one_count(self):
+        self.assertEqual(counts_in_range(tree_of(LAB_SAMPLE), 40, 40), [40])
+
+    def test_one_inside_each_end(self):
+        self.assertEqual(counts_in_range(tree_of(LAB_SAMPLE), 31, 59),
+                         [40, 50])
+
+    def test_only_a_low_end(self):
+        self.assertEqual(counts_in_range(tree_of(LAB_SAMPLE), 60, None),
+                         [60, 70, 80])
+
+    def test_only_a_high_end(self):
+        self.assertEqual(counts_in_range(tree_of(LAB_SAMPLE), None, 30),
+                         [20, 30])
+
+    def test_no_ends_gives_the_whole_walk(self):
+        tree = tree_of(LAB_SAMPLE)
+        self.assertEqual(tree.in_range(None, None), tree.in_order())
+
+    def test_a_range_between_two_counts_is_empty(self):
+        self.assertEqual(counts_in_range(tree_of(LAB_SAMPLE), 41, 49), [])
+
+    def test_a_range_above_every_count_is_empty(self):
+        self.assertEqual(counts_in_range(tree_of(LAB_SAMPLE), 90, 100), [])
+
+    def test_tied_names_come_back_together(self):
+        tree = tree_of([(5, "bread"), (3, "milk"), (5, "eggs")])
+        self.assertEqual(tree.in_range(5, 5),
+                         [{"count": 5, "names": ["bread", "eggs"]}])
+
+    def test_empty_tree_gives_nothing(self):
+        self.assertEqual(SearchTree().in_range(1, 10), [])
+
+    def test_one_node(self):
+        self.assertEqual(TreeNode(5, "bread").in_range(None, None),
+                         [{"count": 5, "names": ["bread"]}])
+
+    # The point of the search: branches that cannot match are not opened
+
+    def test_skips_the_smaller_branch_when_low_is_above_the_node(self):
+        node = TreeNode(50, "a")
+        node.left = Untouchable()
+        node.insert(70, "c")
+        self.assertEqual(node.in_range(60, 80),
+                         [{"count": 70, "names": ["c"]}])
+
+    def test_skips_the_smaller_branch_when_low_equals_the_node(self):
+        node = TreeNode(50, "a")
+        node.left = Untouchable()
+        self.assertEqual(node.in_range(50, None),
+                         [{"count": 50, "names": ["a"]}])
+
+    def test_skips_the_larger_branch_when_high_is_below_the_node(self):
+        node = TreeNode(50, "a")
+        node.insert(30, "b")
+        node.right = Untouchable()
+        self.assertEqual(node.in_range(10, 40),
+                         [{"count": 30, "names": ["b"]}])
+
+    def test_skips_the_larger_branch_when_high_equals_the_node(self):
+        node = TreeNode(50, "a")
+        node.right = Untouchable()
+        self.assertEqual(node.in_range(None, 50),
+                         [{"count": 50, "names": ["a"]}])
