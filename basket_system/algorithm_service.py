@@ -2,8 +2,8 @@
 
 The AlgorithmService class stores no data. Each time it is asked, it
 builds the search tree or the item graph from the database and walks
-it. It writes no SQL: it asks the BasketRepository, the only class that
-does.
+it. It writes no SQL: it asks the BasketRepository for baskets and
+StatisticsQueries for counts.
 
 Three measures from market basket analysis are used, each a plain
 division: support (the share of all baskets holding an item or pair),
@@ -27,11 +27,14 @@ class AlgorithmService:
     """Uses the search tree to rank items by how often they are bought,
     and the item graph to find which items go together."""
 
-    def __init__(self, basket_repository, input_validator, settings):
-        """Remember the repository to ask, the validator to check the
+    def __init__(self, basket_repository, statistics_queries,
+                 input_validator, settings):
+        """Remember the repository to ask for baskets, the
+        StatisticsQueries to ask for counts, the validator to check the
         user's choices with, and the settings that say which links are
         trusted (link_minimum, strong_lift, related_steps)."""
         self._repository = basket_repository
+        self._statistics_queries = statistics_queries
         self._validator = input_validator
         self._settings = settings
 
@@ -64,12 +67,12 @@ class AlgorithmService:
             if reason is not None:
                 raise AlgorithmServiceError(reason)
 
-        counts = self._repository.item_counts(basket_filter)
+        counts = self._statistics_queries.item_counts(basket_filter)
         quantities = {}
         for row in counts:
             quantities[row["item"]] = row["quantity"]
         chosen_baskets = 0
-        for row in self._repository.basket_sizes(basket_filter):
+        for row in self._statistics_queries.basket_sizes(basket_filter):
             chosen_baskets = chosen_baskets + row["baskets"]
 
         tree = self._build_tree(counts)
@@ -127,7 +130,7 @@ class AlgorithmService:
         everything = Filter()
         baskets = self._repository.find_baskets(everything)
         counts = {}
-        for row in self._repository.item_counts(everything):
+        for row in self._statistics_queries.item_counts(everything):
             counts[row["item"]] = row["baskets"]
         if item not in counts:
             raise AlgorithmServiceError(
@@ -176,12 +179,12 @@ class AlgorithmService:
         Each is {"item", "baskets", "quantity", "share"}, as in
         item_statistics; items with the same count are in name order.
         """
-        counts = self._repository.item_counts(basket_filter)
+        counts = self._statistics_queries.item_counts(basket_filter)
         quantities = {}
         for row in counts:
             quantities[row["item"]] = row["quantity"]
         chosen_baskets = 0
-        for row in self._repository.basket_sizes(basket_filter):
+        for row in self._statistics_queries.basket_sizes(basket_filter):
             chosen_baskets = chosen_baskets + row["baskets"]
 
         nodes = self._build_tree(counts).in_order()
@@ -202,7 +205,7 @@ class AlgorithmService:
         everything = Filter()
         baskets = self._repository.find_baskets(everything)
         counts = {}
-        for row in self._repository.item_counts(everything):
+        for row in self._statistics_queries.item_counts(everything):
             counts[row["item"]] = row["baskets"]
         graph = self._build_graph(baskets)
         pairs = self._pairs(graph, counts, len(baskets))

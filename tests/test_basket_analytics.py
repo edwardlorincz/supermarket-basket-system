@@ -23,6 +23,7 @@ from basket_system.database_manager import DatabaseManager
 from basket_system.filter import Filter
 from basket_system.input_validator import InputValidator
 from basket_system.settings import Settings
+from basket_system.statistics_queries import StatisticsQueries
 from tests.test_basket_repository import SUMMARY_RECORDS
 
 
@@ -37,7 +38,8 @@ class AnalyticsTestCase(unittest.TestCase):
         )
         self.repository = BasketRepository(manager)
         self.repository.replace_all_baskets(SUMMARY_RECORDS)
-        self.analytics = BasketAnalytics(self.repository, InputValidator())
+        self.analytics = BasketAnalytics(StatisticsQueries(manager),
+                                         InputValidator())
 
     def tearDown(self):
         DatabaseManager._instance = None

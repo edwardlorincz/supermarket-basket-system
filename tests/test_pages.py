@@ -21,6 +21,7 @@ from basket_system.basket_repository import BasketRepository
 from basket_system.database_manager import DatabaseManager
 from basket_system.filter import Filter
 from basket_system.pages.screen_part import ScreenPart
+from basket_system.statistics_queries import StatisticsQueries
 
 
 def page_script(folder, title):
@@ -51,6 +52,7 @@ def page_script(folder, title):
     from basket_system.input_validator import InputValidator
     from basket_system.report_exporter import ReportExporter
     from basket_system.settings import Settings
+    from basket_system.statistics_queries import StatisticsQueries
     from basket_system.user_interface import UserInterface
     from basket_system.visualisation_service import VisualisationService
 
@@ -61,8 +63,9 @@ def page_script(folder, title):
     repository = BasketRepository(manager)
     logger = ActivityLogger(os.path.join(folder, "activity.log"))
     repository.subscribe(logger)
-    analytics = BasketAnalytics(repository, validator)
-    algorithms = AlgorithmService(repository, validator, settings)
+    queries = StatisticsQueries(manager)
+    analytics = BasketAnalytics(queries, validator)
+    algorithms = AlgorithmService(repository, queries, validator, settings)
     interface = UserInterface(
         settings, DataLoader(settings.dataset_path), validator,
         DataCleaner(validator, settings.date_format), repository, logger,
@@ -111,6 +114,12 @@ class PageTestCase(unittest.TestCase):
     def repository(self):
         """Return a repository on the test's own database."""
         return BasketRepository(DatabaseManager.get_instance(
+            os.path.join(self.folder.name, "test.db")
+        ))
+
+    def queries(self):
+        """Return the statistics queries on the test's own database."""
+        return StatisticsQueries(DatabaseManager.get_instance(
             os.path.join(self.folder.name, "test.db")
         ))
 
@@ -310,7 +319,7 @@ class TestOtherPageActions(PageTestCase):
         app.text_area(key="sql_text").input("DELETE FROM members").run()
         app = self.button(app, "Run query").click().run()
         self.assertTrue(len(app.error) >= 1)
-        self.assertEqual(self.repository().count_members(Filter()), 3898)
+        self.assertEqual(self.queries().count_members(Filter()), 3898)
 
     def test_choosing_an_item_on_item_links(self):
         app = self.open("Item links")

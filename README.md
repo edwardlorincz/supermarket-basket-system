@@ -118,8 +118,8 @@ python export_deliverables.py
 | Folder or file | Holds |
 |---|---|
 | `main.py` | Starts the program: makes the objects and starts the interface |
-| `basket_system/` | One file per class: fifteen classes for the data, database, analysis and router, and `pages/` with the eight page classes, their `Page` and `ScreenPart` bases, `FiltersBar` and `BasketForm` |
-| `tests/` | One test file per class file |
+| `basket_system/` | One file per class or small family of classes: eighteen files for the data, database, analysis and router (the two that write SQL about baskets, `BasketRepository` and `StatisticsQueries`, share the `BasketStore` base class), and `pages/` with the eight page classes, their `Page` and `ScreenPart` bases, `FiltersBar` and `BasketForm` |
+| `tests/` | One test file per class file (`BasketStore` is tested with `StatisticsQueries`) |
 | `data/` | The dataset CSV, and the database the program makes |
 | `static/` | The two fonts (Fraunces, Space Grotesk, with their licences) and the logo, so the program needs no internet |
 | `settings.ini`, `.streamlit/` | The two settings files |

@@ -26,6 +26,7 @@ from basket_system.database_manager import DatabaseManager
 from basket_system.filter import Filter
 from basket_system.input_validator import InputValidator
 from basket_system.settings import Settings
+from basket_system.statistics_queries import StatisticsQueries
 from tests.test_basket_repository import SUMMARY_RECORDS
 
 
@@ -57,8 +58,9 @@ class AlgorithmTestCase(unittest.TestCase):
         )
         self.repository = BasketRepository(manager)
         self.repository.replace_all_baskets(SUMMARY_RECORDS)
-        self.service = AlgorithmService(self.repository, InputValidator(),
-                                        LinkSettings())
+        self.queries = StatisticsQueries(manager)
+        self.service = AlgorithmService(self.repository, self.queries,
+                                        InputValidator(), LinkSettings())
 
     def tearDown(self):
         DatabaseManager._instance = None
@@ -402,8 +404,8 @@ class TestRealDataset(AlgorithmTestCase):
 
     def test_real_item_links(self):
         settings = self.load_real_dataset()
-        service = AlgorithmService(self.repository, InputValidator(),
-                                   settings)
+        service = AlgorithmService(self.repository, self.queries,
+                                   InputValidator(), settings)
         result = service.item_links("frankfurter", 5)
         self.assertEqual(result["also_bought"][0]["item"], "mustard")
         self.assertEqual(result["also_bought"][0]["lift"], 2.3)

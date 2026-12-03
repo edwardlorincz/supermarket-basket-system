@@ -29,6 +29,7 @@ from basket_system.report_exporter import (
     ReportExporter,
     ReportExporterError,
 )
+from basket_system.statistics_queries import StatisticsQueries
 from tests.test_algorithm_service import LinkSettings
 from tests.test_basket_repository import SUMMARY_RECORDS
 
@@ -88,9 +89,11 @@ class ReportTestCase(unittest.TestCase):
         repository = BasketRepository(manager)
         repository.replace_all_baskets(SUMMARY_RECORDS)
         validator = InputValidator()
+        queries = StatisticsQueries(manager)
         self.exporter = ReportExporter(
-            BasketAnalytics(repository, validator),
-            AlgorithmService(repository, validator, LinkSettings()),
+            BasketAnalytics(queries, validator),
+            AlgorithmService(repository, queries, validator,
+                             LinkSettings()),
         )
         self.repository = repository
 

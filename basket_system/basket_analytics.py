@@ -1,8 +1,8 @@
 """Working out the statistics shown on the Statistics page.
 
-The BasketAnalytics class asks the BasketRepository for summaries of
-the baskets that pass a Filter, and turns them into what the page
-shows. It writes no SQL: the repository is the only class that does.
+The BasketAnalytics class asks StatisticsQueries for summaries of the
+baskets that pass a Filter, and turns them into what the page shows.
+It writes no SQL: that is the storage classes' work.
 """
 
 from basket_system.filter import Filter
@@ -20,10 +20,10 @@ class BasketAnalytics:
     DAY = "day"
     MONTH = "month"
 
-    def __init__(self, basket_repository, input_validator):
-        """Remember the repository to ask and the validator to check
-        list lengths with."""
-        self._repository = basket_repository
+    def __init__(self, statistics_queries, input_validator):
+        """Remember the StatisticsQueries to ask and the validator to
+        check list lengths with."""
+        self._statistics_queries = statistics_queries
         self._validator = input_validator
 
     def filter_totals(self, basket_filter):
@@ -38,17 +38,17 @@ class BasketAnalytics:
         """
         baskets = 0
         basket_lines = 0
-        for row in self._repository.basket_sizes(basket_filter):
+        for row in self._statistics_queries.basket_sizes(basket_filter):
             baskets = baskets + row["baskets"]
             basket_lines = basket_lines + row["size"] * row["baskets"]
-        items = self._repository.item_counts(basket_filter)
+        items = self._statistics_queries.item_counts(basket_filter)
         records = 0
         for item in items:
             records = records + item["quantity"]
         return {
             "records": records,
             "basket_lines": basket_lines,
-            "members": self._repository.count_members(basket_filter),
+            "members": self._statistics_queries.count_members(basket_filter),
             "items": len(items),
             "baskets": baskets,
         }
@@ -57,11 +57,13 @@ class BasketAnalytics:
         """Return the how_many members with the most baskets.
 
         Each is a dictionary {"member_number", "baskets",
-        "items_bought"}; see BasketRepository.member_activity.
+        "items_bought"}; see StatisticsQueries.member_activity.
         Raises BasketAnalyticsError if how_many is not from 1 to 20.
         """
         self._check_list_length(how_many)
-        return self._repository.member_activity(basket_filter, how_many)
+        return self._statistics_queries.member_activity(
+            basket_filter, how_many
+        )
 
     def repeat_purchases(self, basket_filter, how_many):
         """Return what members bought again, as a dictionary.
@@ -74,9 +76,11 @@ class BasketAnalytics:
         Raises BasketAnalyticsError if how_many is not from 1 to 20.
         """
         self._check_list_length(how_many)
-        repeats = self._repository.repeat_purchases(basket_filter, how_many)
+        repeats = self._statistics_queries.repeat_purchases(
+            basket_filter, how_many
+        )
         return {
-            "members": self._repository.count_members(basket_filter),
+            "members": self._statistics_queries.count_members(basket_filter),
             "members_with_repeats": repeats["members_with_repeats"],
             "items": repeats["items"],
         }
@@ -97,7 +101,7 @@ class BasketAnalytics:
                 'Activity can be shown by "' + self.DAY + '" or by "'
                 + self.MONTH + '", not by "' + str(period) + '"'
             )
-        days = self._repository.baskets_per_day(basket_filter)
+        days = self._statistics_queries.baskets_per_day(basket_filter)
         if period == self.DAY:
             return days
         return self._months(days)
@@ -112,7 +116,7 @@ class BasketAnalytics:
         smallest first. When no basket passes, the three sizes are None
         and "per_size" is empty.
         """
-        per_size = self._repository.basket_sizes(basket_filter)
+        per_size = self._statistics_queries.basket_sizes(basket_filter)
         if len(per_size) == 0:
             return {"smallest": None, "largest": None, "average": None,
                     "per_size": []}
@@ -141,7 +145,7 @@ class BasketAnalytics:
         baskets first, where share is the percentage of the members.
         Empty when no basket passes the filter.
         """
-        counts = self._repository.baskets_per_member(basket_filter)
+        counts = self._statistics_queries.baskets_per_member(basket_filter)
         members = 0
         for row in counts:
             members = members + row["members"]

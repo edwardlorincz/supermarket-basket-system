@@ -20,6 +20,7 @@ from basket_system.database_manager import (
 from basket_system.input_validator import InputValidator
 from basket_system.report_exporter import ReportExporter
 from basket_system.settings import Settings, SettingsError
+from basket_system.statistics_queries import StatisticsQueries
 from basket_system.user_interface import UserInterface
 from basket_system.visualisation_service import VisualisationService
 
@@ -43,9 +44,10 @@ def main():
     # The logger hears about every basket added, updated or deleted.
     basket_repository.subscribe(activity_logger)
 
-    basket_analytics = BasketAnalytics(basket_repository, input_validator)
+    statistics_queries = StatisticsQueries(database_manager)
+    basket_analytics = BasketAnalytics(statistics_queries, input_validator)
     algorithm_service = AlgorithmService(
-        basket_repository, input_validator, settings
+        basket_repository, statistics_queries, input_validator, settings
     )
     visualisation_service = VisualisationService()
     report_exporter = ReportExporter(basket_analytics, algorithm_service)
