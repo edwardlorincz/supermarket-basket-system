@@ -25,20 +25,24 @@ class RecordsPage(Page):
     TITLE = "Records"
 
     def draw(self):
-        """Show the baskets, the Filters bar and the three basket actions."""
+        """Show the baskets, the filters and the three basket actions."""
         with st.container(
             horizontal=True,
             horizontal_alignment="distribute",
             vertical_alignment="center",
         ):
             st.title(self._page_title("Records"), width="content")
-            if st.button(
-                "Add basket",
-                type="primary",
-                icon=":material/add:",
-                width="content",
-            ):
-                self._form.open(None)
+            # The two buttons sit together on the right of the title.
+            with st.container(horizontal=True, horizontal_alignment="right",
+                              vertical_alignment="center"):
+                self._filters.button()
+                if st.button(
+                    "Add basket",
+                    type="primary",
+                    icon=":material/add:",
+                    width="content",
+                ):
+                    self._form.open(None)
 
         # Always there, so the rest of the page keeps its place whether
         # or not there is something to say.
@@ -47,8 +51,8 @@ class RecordsPage(Page):
                 st.success(st.session_state["notice"])
                 st.session_state["notice"] = None
 
+        self._filters.chips()
         try:
-            self._filters.draw()
             baskets = self._basket_repository.find_baskets(
                 st.session_state["filter"]
             )

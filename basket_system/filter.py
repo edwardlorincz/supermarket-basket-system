@@ -105,36 +105,77 @@ class Filter:
         return self._join("HAVING", conditions), values
 
     def describe(self):
-        """Return what is applied in plain English, for the Filters bar.
+        """Return what is applied in plain English, in one line.
 
         For example "Member 2552 · Year: 2015". Empty if nothing is set.
+        Used where there is no room for chips, such as a file's name.
+        """
+        labels = []
+        for name, label in self.parts():
+            labels.append(label)
+        return " · ".join(labels)
+
+    def parts(self):
+        """Return each applied filter on its own, in a fixed order.
+
+        Each part is (name, label), such as ("year", "Year: 2015"); the
+        Filters bar shows one chip per part. The two basket size ends
+        make one part, "size". Empty if nothing is set.
         """
         parts = []
         if self._member_number is not None:
-            parts.append("Member " + str(self._member_number))
+            parts.append(("member", "Member " + str(self._member_number)))
         if self._item is not None:
-            parts.append("Item: " + self._item)
+            parts.append(("item", "Item: " + self._item))
         if self._date_from is not None:
-            parts.append("From " + self._date_from)
+            parts.append(("from", "From " + self._date_from))
         if self._date_to is not None:
-            parts.append("To " + self._date_to)
+            parts.append(("to", "To " + self._date_to))
         if self._month is not None:
-            parts.append("Month: " + self.MONTHS[self._month - 1])
+            parts.append(("month", "Month: " + self.MONTHS[self._month - 1]))
         if self._year is not None:
-            parts.append("Year: " + str(self._year))
+            parts.append(("year", "Year: " + str(self._year)))
 
         smallest = self._smallest_basket
         largest = self._largest_basket
         if smallest is not None and largest is not None:
-            parts.append(
-                "Basket size: " + str(smallest) + " to " + str(largest)
-            )
+            parts.append(("size", "Basket size: " + str(smallest) + " to "
+                          + str(largest)))
         elif smallest is not None:
-            parts.append("Basket size: " + str(smallest) + " or more")
+            parts.append(("size", "Basket size: " + str(smallest)
+                          + " or more"))
         elif largest is not None:
-            parts.append("Basket size: " + str(largest) + " or fewer")
+            parts.append(("size", "Basket size: " + str(largest)
+                          + " or fewer"))
+        return parts
 
-        return " · ".join(parts)
+    def without(self, name):
+        """Return a new Filter with the part called name taken away and
+        every other part kept. This filter is not changed.
+
+        Raises ValueError if name is not one of the parts' names.
+        """
+        choices = {
+            "member": self._member_number, "item": self._item,
+            "from": self._date_from, "to": self._date_to,
+            "month": self._month, "year": self._year,
+            "smallest": self._smallest_basket,
+            "largest": self._largest_basket,
+        }
+        if name == "size":
+            choices["smallest"] = None
+            choices["largest"] = None
+        elif name in ["member", "item", "from", "to", "month", "year"]:
+            choices[name] = None
+        else:
+            raise ValueError("There is no filter part called " + name)
+        return Filter(
+            member_number=choices["member"], item=choices["item"],
+            date_from=choices["from"], date_to=choices["to"],
+            month=choices["month"], year=choices["year"],
+            smallest_basket=choices["smallest"],
+            largest_basket=choices["largest"],
+        )
 
     def _join(self, keyword, conditions):
         """Return keyword followed by the conditions joined with AND."""

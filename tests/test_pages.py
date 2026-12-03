@@ -336,3 +336,72 @@ class TestOtherPageActions(PageTestCase):
         app = self.open("Activity log")
         self.no_errors(app)
         self.assertEqual(self.metrics(app)["Changes to baskets"], "1")
+
+
+class TestFilterChips(PageTestCase):
+    """The Filters button and the chips under the title (build log
+    entries 184 and 185)."""
+
+    def filtered_statistics(self):
+        """Open Statistics with member 1808 and the year 2015 applied."""
+        app = self.open("Statistics")
+        self.widget(app.text_input, "filters_", "_member").input("1808")
+        self.widget(app.selectbox, "filters_", "_year").select("2015")
+        return self.button(app, "Apply").click().run()
+
+    def filters_label(self, app):
+        """Return the Filters button's label. AppTest holds a drop-down
+        as a block, with its label in the block's description."""
+        return app.get("popover")[0].proto.popover.label
+
+    def chip_labels(self, app):
+        """Return the labels of the chips (and Clear all) on the page."""
+        labels = []
+        for item in app.button:
+            if item.key is not None and "_chip_" in item.key:
+                labels.append(item.label)
+        return labels
+
+    def test_no_chips_before_filtering(self):
+        app = self.open("Statistics")
+        self.assertEqual(self.chip_labels(app), [])
+        self.assertEqual(self.filters_label(app), "Filters")
+
+    def test_the_button_counts_and_a_chip_shows_each_filter(self):
+        app = self.filtered_statistics()
+        self.no_errors(app)
+        self.assertEqual(self.filters_label(app), "Filters (2)")
+        self.assertEqual(self.chip_labels(app),
+                         ["Member 1808", "Year: 2015", "Clear all"])
+        # The chips are the one place the filters are named.
+        self.assertEqual(app.get("badge"), [])
+
+    def test_a_chip_takes_away_just_its_filter(self):
+        app = self.filtered_statistics()
+        app = self.button(app, "Member 1808").click().run()
+        self.no_errors(app)
+        self.assertEqual(self.chip_labels(app), ["Year: 2015"])
+        self.assertEqual(self.filters_label(app), "Filters (1)")
+
+    def test_clear_all_takes_every_filter_away(self):
+        app = self.filtered_statistics()
+        app = self.button(app, "Clear all").click().run()
+        self.assertEqual(self.chip_labels(app), [])
+        captions = [item.value for item in app.caption]
+        self.assertTrue("Counting 14,963 baskets from 3,898 members"
+                        in captions)
+
+    def test_a_refused_choice_is_shown_under_the_title(self):
+        app = self.open("Records")
+        self.widget(app.text_input, "filters_", "_member").input("12ab")
+        app = self.button(app, "Apply").click().run()
+        messages = " ".join(item.value for item in app.error)
+        self.assertTrue("member number" in messages.lower())
+        self.assertEqual(self.chip_labels(app), [])
+
+    def test_the_records_page_shares_the_filters(self):
+        app = self.open("Records")
+        self.widget(app.text_input, "filters_", "_member").input("1808")
+        app = self.button(app, "Apply").click().run()
+        self.no_errors(app)
+        self.assertEqual(self.chip_labels(app), ["Member 1808"])

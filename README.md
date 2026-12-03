@@ -49,6 +49,12 @@ the system gives back.
 | **Item links** | Analyse | What is bought together: also bought, related items, common pairs |
 | **SQL queries** | Analyse | Run your own SELECT queries (read only), or pick an example |
 | **Records** | Manage data | Every basket: filter, add, update and delete |
+
+On Records and Statistics, the **Filters** button beside the title opens
+the eight filters, and shows how many are applied, such as "Filters (2)".
+Each applied filter appears as a chip under the title; its cross takes
+that one filter away, and Clear all takes them all. Both pages share the
+same filters.
 | **Dataset** | Manage data | What cleaning the file found; reset the database to the file |
 | **Export** | Output | The full report as Excel, or one section as CSV |
 | **Activity log** | Output | Every change, download, query, load and reset, newest first |

@@ -1,19 +1,25 @@
-"""The Filters bar, used by the Records and Statistics pages.
+"""The filters, used by the Records and Statistics pages.
 
-FiltersBar draws the filter fields, checks them with InputValidator and
-keeps the chosen Filter in the session, so both pages follow it.
+FiltersBar draws two things a page places: a Filters button for the
+page's title row, which opens the filter fields, and a row of chips
+under the title, one for each filter applied, each removing just its
+own filter (build log entries 184 and 185). It checks the fields with
+InputValidator and keeps the chosen Filter in the session, so both
+pages follow it.
 """
 
 from datetime import datetime
 
 import streamlit as st
 
+from basket_system.basket_repository import BasketRepositoryError
+from basket_system.database_manager import DatabaseManagerError
 from basket_system.filter import Filter
 from basket_system.pages.screen_part import ScreenPart
 
 
 class FiltersBar(ScreenPart):
-    """Draws the filters and keeps the chosen Filter."""
+    """Draws the Filters button and chips and keeps the chosen Filter."""
 
     def __init__(self, activity_logger, report_exporter, input_validator,
                  basket_repository):
@@ -22,19 +28,27 @@ class FiltersBar(ScreenPart):
         self._input_validator = input_validator
         self._basket_repository = basket_repository
 
-    def draw(self):
-        """Show the Filters bar, and apply the choices when asked."""
+    def button(self):
+        """Show the Filters button, with how many filters are applied,
+        and apply the fields' choices when asked. Meant for the page's
+        title row."""
         current = st.session_state["filter"]
         key = "filters_" + str(st.session_state["filters_version"]) + "_"
         any_choice = "Any"
 
         label = "Filters"
         if not current.is_empty():
-            label = "Filters · " + current.describe()
+            label = "Filters (" + str(len(current.parts())) + ")"
 
-        item_choices = [any_choice] + self._basket_repository.item_names()
+        try:
+            item_names = self._basket_repository.item_names()
+            years = self._basket_repository.years()
+        except (BasketRepositoryError, DatabaseManagerError) as error:
+            st.session_state["filter_problems"] = [str(error)]
+            return
+        item_choices = [any_choice] + item_names
         year_choices = [any_choice]
-        for year in self._basket_repository.years():
+        for year in years:
             year_choices.append(str(year))
         month_choices = [any_choice] + Filter.MONTHS
 
@@ -57,7 +71,8 @@ class FiltersBar(ScreenPart):
 
         # A form, so the choices are sent together when a button is
         # pressed and not one at a time as they are typed.
-        with st.expander(label), st.form(key + "form", border=False):
+        with st.popover(label, icon=":material/filter_list:"), \
+                st.form(key + "form", border=False):
             first_row = st.columns(4)
             member_text = first_row[0].text_input(
                 "Member number", value=member_start, placeholder=any_choice,
@@ -104,11 +119,8 @@ class FiltersBar(ScreenPart):
                 )
 
             if clear:
-                st.session_state["filter"] = Filter()
                 # New keys give every field back its empty starting value.
-                st.session_state["filters_version"] += 1
-                st.session_state["table_version"] += 1
-                st.rerun()
+                self._use(Filter())
 
             if apply:
                 problems = []
@@ -137,8 +149,9 @@ class FiltersBar(ScreenPart):
                     problems.append(reason)
 
                 if len(problems) > 0:
-                    for problem in problems:
-                        st.error(problem)
+                    # Shown under the title by chips(), where they stay
+                    # in view when the drop-down closes.
+                    st.session_state["filter_problems"] = problems
                     return
 
                 item = None
@@ -159,6 +172,42 @@ class FiltersBar(ScreenPart):
                 )
                 st.session_state["table_version"] += 1
                 st.rerun()
+
+    def chips(self):
+        """Show a chip for each filter applied, under the page's title.
+
+        Pressing a chip's cross takes away just that filter; Clear all
+        appears when two or more are applied. Any reason the last
+        Apply was refused is shown here too. Shows nothing when there
+        is nothing to say.
+        """
+        for problem in st.session_state["filter_problems"]:
+            st.error(problem)
+        st.session_state["filter_problems"] = []
+
+        current = st.session_state["filter"]
+        parts = current.parts()
+        if len(parts) == 0:
+            return
+        key = "filters_" + str(st.session_state["filters_version"]) + "_"
+        with st.container(horizontal=True):
+            for name, label in parts:
+                if st.button(label, icon=":material/close:",
+                             key=key + "chip_" + name,
+                             help="Take this filter away"):
+                    self._use(current.without(name))
+            if len(parts) >= 2:
+                if st.button("Clear all", type="tertiary",
+                             key=key + "chip_clear"):
+                    self._use(Filter())
+
+    def _use(self, chosen):
+        """Apply chosen as the filter and draw the page again, with the
+        fields starting from it and no basket selected."""
+        st.session_state["filter"] = chosen
+        st.session_state["filters_version"] += 1
+        st.session_state["table_version"] += 1
+        st.rerun()
 
     def _picker_date(self, text):
         """Return YYYY-MM-DD text as a date for a date picker, or None."""

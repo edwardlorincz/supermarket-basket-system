@@ -171,3 +171,70 @@ class TestChoicesCanBeReadBack(unittest.TestCase):
         self.assertEqual(one_filter.year, 2015)
         self.assertEqual(one_filter.smallest_basket, 3)
         self.assertEqual(one_filter.largest_basket, 5)
+
+
+# Every filter set at once, for the parts and without tests.
+EVERYTHING = Filter(member_number=2552, item="whole milk",
+                    date_from="2015-01-01", date_to="2015-06-30", month=3,
+                    year=2015, smallest_basket=2, largest_basket=4)
+
+
+class TestParts(unittest.TestCase):
+    """parts() gives each applied filter on its own, for the chips on
+    the Records and Statistics pages (build log entries 184 and 185)."""
+
+    def test_no_filter_has_no_parts(self):
+        self.assertEqual(Filter().parts(), [])
+
+    def test_every_part_in_order(self):
+        self.assertEqual(EVERYTHING.parts(), [
+            ("member", "Member 2552"),
+            ("item", "Item: whole milk"),
+            ("from", "From 2015-01-01"),
+            ("to", "To 2015-06-30"),
+            ("month", "Month: March"),
+            ("year", "Year: 2015"),
+            ("size", "Basket size: 2 to 4"),
+        ])
+
+    def test_basket_size_is_one_part(self):
+        self.assertEqual(Filter(smallest_basket=3).parts(),
+                         [("size", "Basket size: 3 or more")])
+
+    def test_describe_joins_the_parts(self):
+        labels = []
+        for name, label in EVERYTHING.parts():
+            labels.append(label)
+        self.assertEqual(EVERYTHING.describe(), " · ".join(labels))
+
+
+class TestWithout(unittest.TestCase):
+    """without(name) gives a new filter with one part taken away and
+    every other part kept."""
+
+    def test_each_part_can_be_taken_away(self):
+        for name, label in EVERYTHING.parts():
+            left = EVERYTHING.without(name)
+            names = []
+            for other, other_label in left.parts():
+                names.append(other)
+            self.assertFalse(name in names, name)
+            self.assertEqual(len(names), 6, name)
+
+    def test_taking_away_the_size_clears_both_ends(self):
+        left = Filter(smallest_basket=2, largest_basket=4).without("size")
+        self.assertTrue(left.is_empty())
+
+    def test_the_original_is_not_changed(self):
+        EVERYTHING.without("member")
+        self.assertEqual(EVERYTHING.member_number, 2552)
+
+    def test_the_last_part_taken_away_leaves_no_filter(self):
+        self.assertTrue(Filter(year=2015).without("year").is_empty())
+
+    def test_an_unknown_part_is_refused(self):
+        with self.assertRaises(ValueError):
+            Filter(year=2015).without("colour")
+        # The two ends of the basket size are one part, "size".
+        with self.assertRaises(ValueError):
+            Filter(smallest_basket=2).without("smallest")

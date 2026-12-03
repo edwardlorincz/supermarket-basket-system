@@ -40,9 +40,13 @@ class StatisticsPage(Page):
     def draw(self):
         """Show the four Statistics tabs for the baskets that pass the
         filters. The filters are the same ones the Records page uses."""
-        st.title(self._page_title("Statistics"))
+        with st.container(horizontal=True,
+                          horizontal_alignment="distribute",
+                          vertical_alignment="center"):
+            st.title(self._page_title("Statistics"), width="content")
+            self._filters.button()
+        self._filters.chips()
         try:
-            self._filters.draw()
             basket_filter = st.session_state["filter"]
             totals = self._basket_analytics.filter_totals(basket_filter)
         except (BasketRepositoryError, DatabaseManagerError) as error:
@@ -60,9 +64,6 @@ class StatisticsPage(Page):
             "Counting " + self._count(totals["baskets"], "basket")
             + " from " + self._count(totals["members"], "member")
         )
-        if not basket_filter.is_empty():
-            st.badge("Filtered", icon=":material/filter_alt:")
-            context = context + " · " + basket_filter.describe()
         st.caption(context)
 
         tabs = st.tabs(["Items", "Members", "Baskets", "Activity"])

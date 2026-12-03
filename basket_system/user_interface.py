@@ -140,6 +140,7 @@ class UserInterface:
             st.session_state["notice"] = None
             st.session_state["table_version"] = 0
             st.session_state["filters_version"] = 0
+            st.session_state["filter_problems"] = []
             st.session_state["form_version"] = 0
             # What the Statistics page remembers: a new number each time
             # a clicked bar has been applied (see _show_clickable_chart).
