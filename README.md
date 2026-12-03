@@ -99,6 +99,23 @@ search) and saves a chart in the `Report` folder beside `Project`:
 python timing.py
 ```
 
+## Recommender evidence
+
+`recommender_test.py` tests whether the item links can predict what a
+customer buys, before any recommender is built. It learns from the
+baskets before 1 July 2015, hides one item at a time in the later
+baskets, and counts how often each way of suggesting puts the hidden
+item among up to five suggestions. It prints a table and saves a chart
+in the `Report` folder beside `Project`:
+
+```bash
+python recommender_test.py
+```
+
+On the supplied dataset the best-selling items (24.6%) are not beaten
+by suggestions based on what is in the basket (confidence 23.3%, lift
+6.3%), so no recommender was added to the program.
+
 ## Deliverable files
 
 `export_deliverables.py` makes two of the files the brief asks for, in
@@ -119,9 +136,10 @@ python export_deliverables.py
 |---|---|
 | `main.py` | Starts the program: makes the objects and starts the interface |
 | `basket_system/` | One file per class or small family of classes: eighteen files for the data, database, analysis and router (the two that write SQL about baskets, `BasketRepository` and `StatisticsQueries`, share the `BasketStore` base class), and `pages/` with the eight page classes, their `Page` and `ScreenPart` bases, `FiltersBar` and `BasketForm` |
-| `tests/` | One test file per class file (`BasketStore` is tested with `StatisticsQueries`) |
+| `tests/` | One test file per class file (`BasketStore` is tested with `StatisticsQueries`), and one for `recommender_test.py` |
 | `data/` | The dataset CSV, and the database the program makes |
 | `static/` | The two fonts (Fraunces, Space Grotesk, with their licences) and the logo, so the program needs no internet |
 | `settings.ini`, `.streamlit/` | The two settings files |
 | `timing.py` | The timing script |
+| `recommender_test.py` | The recommender test script |
 | `export_deliverables.py`, `deliverables/` | The script that makes the schema and cleaned dataset files, and those files |
