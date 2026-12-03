@@ -124,6 +124,15 @@ class UserInterface:
         st.set_page_config(page_title=Page.SYSTEM_NAME, layout="wide")
         st.html(self._page_style())
 
+        self._start_session()
+        st.logo(self.LOGO)
+        current_page = st.navigation(self._make_pages(), position="top")
+        current_page.run()
+
+    def _start_session(self):
+        """The first time a user opens the program, load the dataset if
+        the database is empty and set up what the pages remember
+        between clicks. Later reruns change nothing here."""
         if "cleaning_report" not in st.session_state:
             self._dataset_page.start_up()
             # What the Records page remembers between clicks.
@@ -139,10 +148,6 @@ class UserInterface:
             # a clicked row has been applied, and the item to move to.
             st.session_state["related_version"] = 0
             st.session_state["links_next_item"] = None
-
-        st.logo(self.LOGO)
-        current_page = st.navigation(self._make_pages(), position="top")
-        current_page.run()
 
     # The top bar
 

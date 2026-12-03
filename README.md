@@ -72,6 +72,9 @@ From the `Project` folder:
 python -m unittest
 ```
 
+`tests/test_pages.py` opens every page with Streamlit's AppTest and uses
+its main controls, so it takes about 20 seconds; the rest take a few.
+
 To see how much of the code the tests reach, install `coverage`
 (`pip install coverage`), then:
 
@@ -109,7 +112,7 @@ python export_deliverables.py
 | Folder or file | Holds |
 |---|---|
 | `main.py` | Starts the program: makes the objects and starts the interface |
-| `basket_system/` | One file per class (fifteen classes) |
+| `basket_system/` | One file per class: fifteen classes for the data, database, analysis and router, and `pages/` with the eight page classes, their `Page` and `ScreenPart` bases, `FiltersBar` and `BasketForm` |
 | `tests/` | One test file per class file |
 | `data/` | The dataset CSV, and the database the program makes |
 | `static/` | The two fonts (Fraunces, Space Grotesk, with their licences) and the logo, so the program needs no internet |

@@ -28,6 +28,18 @@ class BasketForm(ScreenPart):
 
     def open(self, basket):
         """Open the form: empty to add a basket, filled in to update one."""
+        title, code = self._prepare(basket)
+        ask = st.dialog(title)(self._basket_form)
+        ask(code)
+
+    def _prepare(self, basket):
+        """Set the form up in the session: empty to add a basket, filled
+        in with basket to update it. Returns the pop-up's title and the
+        basket's code (None when adding).
+
+        Kept apart from open() so the tests can set the form up once and
+        then draw it as often as the pop-up would be redrawn.
+        """
         version = st.session_state["form_version"] + 1
         st.session_state["form_version"] = version
         key = "form_" + str(version) + "_"
@@ -54,8 +66,7 @@ class BasketForm(ScreenPart):
             st.session_state["form_lines"] = line_numbers
 
         st.session_state["form_waiting"] = None
-        ask = st.dialog(title)(self._basket_form)
-        ask(code)
+        return title, code
 
     def _basket_form(self, basket_code):
         """The Add / Update form. basket_code is None when adding."""

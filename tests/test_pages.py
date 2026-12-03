@@ -1,0 +1,338 @@
+"""Tests for the pages, through Streamlit's own testing tool (AppTest).
+
+Run from the Project folder with:  python -m unittest
+
+AppTest runs a page without a browser: a test can read what the page
+drew and press its buttons (Streamlit, 2026a). Each test gets its own
+temporary folder with its own database and activity log; the first run
+loads the real dataset into it, as the program does on its first start.
+Every page is opened, and the main thing a manager does on it is done
+through the screen (build log entry 182).
+"""
+
+import os
+import tempfile
+import unittest
+from datetime import date
+
+from streamlit.testing.v1 import AppTest
+
+from basket_system.basket_repository import BasketRepository
+from basket_system.database_manager import DatabaseManager
+from basket_system.filter import Filter
+
+
+def page_script(folder, title):
+    """Make the system's objects around folder and draw one page.
+
+    AppTest runs this function as if it were the program's own script,
+    so everything it needs is imported inside it. It builds the same
+    objects main.py does, but with the database and log in folder.
+
+    Three titles are not pages but the pop-ups on the Records page:
+    "Add form", "Update form" and "Delete pop-up". In the program a
+    pop-up redraws on its own when a button in it is pressed; AppTest
+    always reruns the whole script, so here the pop-up's contents are
+    drawn on every run instead, for the first basket in the table.
+    """
+    import os
+
+    import streamlit as st
+
+    from basket_system.activity_logger import ActivityLogger
+    from basket_system.algorithm_service import AlgorithmService
+    from basket_system.basket_analytics import BasketAnalytics
+    from basket_system.basket_repository import BasketRepository
+    from basket_system.data_cleaner import DataCleaner
+    from basket_system.data_loader import DataLoader
+    from basket_system.database_manager import DatabaseManager
+    from basket_system.filter import Filter
+    from basket_system.input_validator import InputValidator
+    from basket_system.report_exporter import ReportExporter
+    from basket_system.settings import Settings
+    from basket_system.user_interface import UserInterface
+    from basket_system.visualisation_service import VisualisationService
+
+    settings = Settings("settings.ini")
+    DatabaseManager._instance = None
+    manager = DatabaseManager.get_instance(os.path.join(folder, "test.db"))
+    validator = InputValidator()
+    repository = BasketRepository(manager)
+    logger = ActivityLogger(os.path.join(folder, "activity.log"))
+    repository.subscribe(logger)
+    analytics = BasketAnalytics(repository, validator)
+    algorithms = AlgorithmService(repository, validator, settings)
+    interface = UserInterface(
+        settings, DataLoader(settings.dataset_path), validator,
+        DataCleaner(validator, settings.date_format), repository, logger,
+        analytics, algorithms, VisualisationService(),
+        ReportExporter(analytics, algorithms),
+    )
+    interface._start_session()
+    records = interface._pages["Records"]
+    if title in ["Update form", "Delete pop-up"]:
+        if "test_basket" not in st.session_state:
+            st.session_state["test_basket"] = repository.find_baskets(
+                Filter())[0]
+        basket = st.session_state["test_basket"]
+    if title == "Add form":
+        if "test_code" not in st.session_state:
+            st.session_state["test_code"] = records._form._prepare(None)[1]
+        records._form._basket_form(st.session_state["test_code"])
+    elif title == "Update form":
+        if "test_code" not in st.session_state:
+            st.session_state["test_code"] = records._form._prepare(basket)[1]
+        records._form._basket_form(st.session_state["test_code"])
+    elif title == "Delete pop-up":
+        records._delete_pop_up(basket)
+    else:
+        interface._pages[title].draw()
+
+
+class PageTestCase(unittest.TestCase):
+    """Gives each test a temporary folder and a way to open a page."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        DatabaseManager._instance = None
+
+    def tearDown(self):
+        DatabaseManager._instance = None
+        self.folder.cleanup()
+
+    def open(self, title):
+        """Open the page called title and return the AppTest."""
+        app = AppTest.from_function(
+            page_script, args=(self.folder.name, title), default_timeout=60
+        )
+        return app.run()
+
+    def repository(self):
+        """Return a repository on the test's own database."""
+        return BasketRepository(DatabaseManager.get_instance(
+            os.path.join(self.folder.name, "test.db")
+        ))
+
+    def no_errors(self, app):
+        """Check the page raised nothing and showed no error box."""
+        self.assertEqual([item.value for item in app.exception], [])
+        self.assertEqual([item.value for item in app.error], [])
+
+    def button(self, app, label):
+        """Return the one button with this label."""
+        found = [item for item in app.button if item.label == label]
+        self.assertEqual(len(found), 1, label)
+        return found[0]
+
+    def widget(self, widgets, start, ending):
+        """Return the one widget whose key starts with start ("form_" or
+        "filters_") and ends with ending."""
+        found = [item for item in widgets
+                 if item.key is not None and item.key.startswith(start)
+                 and item.key.endswith(ending)]
+        self.assertEqual(len(found), 1, ending)
+        return found[0]
+
+    def metrics(self, app):
+        """Return the page's tiles as {label: value}."""
+        shown = {}
+        for item in app.metric:
+            shown[item.label] = item.value
+        return shown
+
+    def select_first_basket(self, app):
+        """Click the first cell of the Records table.
+
+        AppTest cannot click a table, so the click is put where the
+        table keeps it. It lasts one run, so it is put back before each
+        later press of a button in the basket panel.
+        """
+        app.session_state["records_table_0"] = {
+            "selection": {"rows": [], "columns": [],
+                          "cells": [[0, "Basket"]]},
+        }
+        return app
+
+
+class TestEveryPageDraws(PageTestCase):
+    """Each page opens with the real dataset, shows no error, and shows
+    its own title and main content."""
+
+    def test_overview(self):
+        app = self.open("Overview")
+        self.no_errors(app)
+        self.assertTrue("Overview" in app.title[0].value)
+        self.assertEqual(self.metrics(app), {
+            "Records": "38,765", "Basket lines": "38,006",
+            "Members": "3,898", "Items": "167", "Baskets": "14,963",
+        })
+
+    def test_statistics(self):
+        app = self.open("Statistics")
+        self.no_errors(app)
+        self.assertTrue("Statistics" in app.title[0].value)
+        captions = [item.value for item in app.caption]
+        self.assertTrue("Counting 14,963 baskets from 3,898 members"
+                        in captions)
+
+    def test_item_links(self):
+        app = self.open("Item links")
+        self.no_errors(app)
+        self.assertTrue("Item links" in app.title[0].value)
+        headings = [item.value for item in app.subheader]
+        self.assertTrue("Customers who bought whole milk also bought"
+                        in headings)
+
+    def test_sql_queries(self):
+        app = self.open("SQL queries")
+        self.no_errors(app)
+        self.assertTrue("SQL queries" in app.title[0].value)
+        self.assertEqual(app.text_area(key="sql_text").label, "Query")
+
+    def test_records(self):
+        app = self.open("Records")
+        self.no_errors(app)
+        self.assertTrue("Records" in app.title[0].value)
+        captions = [item.value for item in app.caption]
+        self.assertTrue(
+            "14,963 baskets. Click a basket to see its items." in captions
+        )
+
+    def test_dataset(self):
+        app = self.open("Dataset")
+        self.no_errors(app)
+        self.assertTrue("Dataset" in app.title[0].value)
+        shown = self.metrics(app)
+        self.assertEqual(shown["Rows in the file"], "38,765")
+        self.assertEqual(shown["Basket lines kept"], "38,006")
+
+    def test_export(self):
+        app = self.open("Export")
+        self.no_errors(app)
+        self.assertTrue("Export" in app.title[0].value)
+        self.assertTrue(len(app.get("download_button")) >= 1)
+
+    def test_activity_log(self):
+        app = self.open("Activity log")
+        self.no_errors(app)
+        self.assertTrue("Activity log" in app.title[0].value)
+        # The first start loaded the dataset, and the log says so.
+        self.assertEqual(self.metrics(app)["Loads and resets"], "1")
+
+
+class TestRecordsActions(PageTestCase):
+    """Adding, updating and deleting baskets through the Records page."""
+
+    def test_selecting_a_basket_shows_it(self):
+        app = self.select_first_basket(self.open("Records")).run()
+        self.no_errors(app)
+        self.assertTrue(app.markdown[0].value.startswith("**Basket "))
+        self.button(app, "Update")
+        self.button(app, "Delete")
+
+    def test_add_basket_opens_the_empty_form(self):
+        app = self.button(self.open("Records"), "Add basket").click().run()
+        self.no_errors(app)
+        self.assertEqual(self.widget(app.text_input, "form_", "_member")
+                         .value, "")
+        self.button(app, "Save")
+
+    def test_adding_a_basket(self):
+        app = self.open("Add form")
+        self.widget(app.text_input, "form_", "_member").input("1000")
+        self.widget(app.date_input, "form_", "_date").set_value(
+            date(2016, 1, 5))
+        self.widget(app.selectbox, "form_", "_item_0").select("whole milk")
+        app = self.button(app, "Save").click().run()
+        self.no_errors(app)
+        self.assertEqual(self.repository().count_baskets(), 14964)
+        found = self.repository().find_baskets(
+            Filter(member_number=1000, date_from="2016-01-05",
+                   date_to="2016-01-05")
+        )
+        self.assertEqual(found[0]["items"],
+                         [{"item": "whole milk", "quantity": 1}])
+
+    def test_a_refused_member_number_says_why(self):
+        app = self.open("Add form")
+        self.widget(app.text_input, "form_", "_member").input("12ab")
+        self.widget(app.date_input, "form_", "_date").set_value(
+            date(2016, 1, 5))
+        self.widget(app.selectbox, "form_", "_item_0").select("whole milk")
+        app = self.button(app, "Save").click().run()
+        messages = " ".join(item.value for item in app.error)
+        self.assertTrue("member number" in messages.lower())
+        self.assertEqual(self.repository().count_baskets(), 14963)
+
+    def test_updating_a_basket(self):
+        app = self.open("Update form")
+        member = self.widget(app.text_input, "form_", "_member").value
+        self.widget(app.number_input, "form_", "_quantity_0").set_value(3)
+        app = self.button(app, "Save").click().run()
+        self.no_errors(app)
+        changed = self.repository().find_baskets(
+            Filter(member_number=int(member)))
+        quantities = []
+        for basket in changed:
+            quantities.append(basket["items"][0]["quantity"])
+        self.assertTrue(3 in quantities)
+
+    def test_deleting_a_basket(self):
+        app = self.open("Delete pop-up")
+        self.assertTrue("It cannot be undone." in app.markdown[0].value)
+        app = self.button(app, "Confirm").click().run()
+        self.no_errors(app)
+        self.assertEqual(self.repository().count_baskets(), 14962)
+
+
+class TestOtherPageActions(PageTestCase):
+    """The main action on each of the other pages."""
+
+    def test_a_filter_narrows_the_statistics(self):
+        app = self.open("Statistics")
+        self.widget(app.text_input, "filters_", "_member").input("1808")
+        app = self.button(app, "Apply").click().run()
+        self.no_errors(app)
+        captions = " ".join(item.value for item in app.caption)
+        self.assertTrue("from 1 member" in captions)
+        self.assertFalse("from 3,898 members" in captions)
+
+    def test_an_example_query_gives_rows(self):
+        app = self.open("SQL queries")
+        app.selectbox(key="sql_example").select("Most active members").run()
+        app = self.button(app, "Run query").click().run()
+        self.no_errors(app)
+        self.assertEqual(len(app.dataframe[0].value), 10)
+
+    def test_a_change_is_refused_on_the_sql_page(self):
+        app = self.open("SQL queries")
+        app.text_area(key="sql_text").input("DELETE FROM members").run()
+        app = self.button(app, "Run query").click().run()
+        self.assertTrue(len(app.error) >= 1)
+        self.assertEqual(self.repository().count_members(Filter()), 3898)
+
+    def test_choosing_an_item_on_item_links(self):
+        app = self.open("Item links")
+        app.selectbox(key="links_item").select("frankfurter").run()
+        self.no_errors(app)
+        headings = [item.value for item in app.subheader]
+        self.assertTrue("Customers who bought frankfurter also bought"
+                        in headings)
+
+    def test_the_reset_warning_appears(self):
+        app = self.open("Dataset")
+        app = self.button(app, "Reset to dataset file").click().run()
+        self.no_errors(app)
+        said = [item.value for item in app.markdown]
+        self.assertTrue("This resets the database to the dataset file."
+                        in said)
+        self.button(app, "Confirm")
+        # Nothing is replaced until the reset is confirmed.
+        self.assertEqual(self.repository().count_baskets(), 14963)
+
+    def test_a_change_appears_in_the_activity_log(self):
+        app = self.open("Delete pop-up")
+        self.button(app, "Confirm").click().run()
+        app = self.open("Activity log")
+        self.no_errors(app)
+        self.assertEqual(self.metrics(app)["Changes to baskets"], "1")
