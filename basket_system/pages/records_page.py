@@ -104,7 +104,7 @@ class RecordsPage(Page):
             rows,
             hide_index=True,
             width="stretch",
-            height=self.TABLE_HEIGHT,
+            height=self._table_height(len(rows)),
             on_select="rerun",
             selection_mode="single-cell",
             key=table_key,

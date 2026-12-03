@@ -82,7 +82,7 @@ class StatisticsPage(Page):
         """Show the most and least purchased items, from the search tree."""
         boxes = st.columns(3)
         rows = boxes[0].number_input(
-            "Rows", min_value=1, max_value=20,
+            "Rows to show", min_value=1, max_value=20,
             value=self._settings.starting_rows,
             step=1, key="items_rows",
         )
@@ -193,7 +193,7 @@ class StatisticsPage(Page):
         """Show the most active members, how many baskets members have,
         and the repeat purchases."""
         rows = st.columns(3)[0].number_input(
-            "Rows", min_value=1, max_value=20,
+            "Rows to show", min_value=1, max_value=20,
             value=self._settings.starting_rows,
             step=1, key="members_rows",
         )

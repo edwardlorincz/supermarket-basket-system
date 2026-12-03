@@ -79,9 +79,11 @@ class DatasetPage(Page):
             self._log(ActivityLogger.LOAD_FAILED, str(error))
 
     def _load_detail(self, records):
-        """Return the log detail for a load: how many records, which file."""
+        """Return the log detail for a load: how many basket lines, and
+        which file."""
         file_name = os.path.basename(self._settings.dataset_path)
-        return self._number(len(records)) + " records from " + file_name
+        return (self._number(len(records)) + " basket lines from "
+                + file_name)
 
     def _clean_dataset_file(self):
         """Read and clean the dataset file and keep the cleaning report.

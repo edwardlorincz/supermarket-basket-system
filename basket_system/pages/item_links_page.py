@@ -62,7 +62,7 @@ class ItemLinksPage(Page):
         item = boxes[0].selectbox("Item", items, index=start,
                                   key="links_item")
         rows = boxes[1].number_input(
-            "Rows", min_value=1, max_value=20,
+            "Rows to show", min_value=1, max_value=20,
             value=self._settings.starting_rows, step=1, key="links_rows",
         )
         try:
@@ -100,9 +100,8 @@ class ItemLinksPage(Page):
                 "Confidence": str(row["confidence"]) + "%",
                 "Lift": row["lift"],
             })
-        with st.columns(self.TABLE_AND_CHART)[0]:
-            st.dataframe(table, hide_index=True, width="stretch")
-            self._download_button(table, "also bought with " + item, False)
+        st.dataframe(table, hide_index=True, width="stretch")
+        self._download_button(table, "also bought with " + item, False)
         st.caption(
             "Lift above 1: bought together more often than chance. "
             "Confidence: the share of " + item + "'s baskets that also "

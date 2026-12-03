@@ -72,6 +72,6 @@ class ActivityLogPage(Page):
                     "Detail": entry["detail"],
                 })
             st.dataframe(table, hide_index=True, width="stretch",
-                         height=self.TABLE_HEIGHT)
+                         height=self._table_height(len(table)))
             st.caption(self._count(len(shown), "line"))
             self._download_button(download, name, False)

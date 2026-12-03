@@ -29,7 +29,7 @@ class ScreenPart:
     # How dates are written inside the system, such as 2015-07-21.
     STORED_DATE = "%Y-%m-%d"
 
-    # How tall the Records table is, in pixels.
+    # The most height a long table takes, in pixels; it scrolls after.
     TABLE_HEIGHT = 560
 
     # On the Statistics page, the table and the chart beside it.
@@ -99,6 +99,17 @@ class ScreenPart:
     def _show_chart(self, chart):
         """Show a chart across the width of its column."""
         st.altair_chart(chart, use_container_width=True)
+
+    def _table_height(self, rows):
+        """Return the height in pixels for a table of rows lines: just
+        tall enough for them, up to TABLE_HEIGHT, after which the table
+        scrolls. So a short table leaves no empty box below its lines.
+        """
+        # Streamlit draws each line, and the heading, 35 pixels tall.
+        height = (rows + 1) * 35 + 3
+        if height > self.TABLE_HEIGHT:
+            return self.TABLE_HEIGHT
+        return height
 
     def _count(self, count, word):
         """Return count and word, such as "1 basket" or "8 baskets"."""

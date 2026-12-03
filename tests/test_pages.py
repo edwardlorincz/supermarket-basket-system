@@ -20,6 +20,7 @@ from streamlit.testing.v1 import AppTest
 from basket_system.basket_repository import BasketRepository
 from basket_system.database_manager import DatabaseManager
 from basket_system.filter import Filter
+from basket_system.pages.screen_part import ScreenPart
 
 
 def page_script(folder, title):
@@ -405,3 +406,45 @@ class TestFilterChips(PageTestCase):
         app = self.button(app, "Apply").click().run()
         self.no_errors(app)
         self.assertEqual(self.chip_labels(app), ["Member 1808"])
+
+
+class TestPolish(PageTestCase):
+    """The four fixes from the polish pass (build log entries 187 and
+    188)."""
+
+
+    def test_the_load_line_counts_basket_lines(self):
+        self.open("Activity log")
+        with open(os.path.join(self.folder.name, "activity.log")) as file:
+            text = file.read()
+        self.assertTrue("38,006 basket lines from" in text)
+
+    def test_the_list_length_boxes_say_rows_to_show(self):
+        for title in ["Statistics", "Item links"]:
+            app = self.open(title)
+            labels = [item.label for item in app.number_input]
+            self.assertTrue("Rows to show" in labels, title)
+            self.assertFalse("Rows" in labels, title)
+
+
+class TestTableHeight(unittest.TestCase):
+    """A table is only as tall as its lines, up to TABLE_HEIGHT, so a
+    short one leaves no empty box (polish fix 1). AppTest does not show
+    a table's height, so the helper is checked on its own."""
+
+    def setUp(self):
+        self.part = ScreenPart(None, None)
+
+    def test_one_line_and_the_heading(self):
+        self.assertEqual(self.part._table_height(1), 73)
+
+    def test_each_line_adds_35_pixels(self):
+        self.assertEqual(self.part._table_height(3) -
+                         self.part._table_height(2), 35)
+
+    def test_a_long_table_stops_at_the_most(self):
+        self.assertEqual(self.part._table_height(14963),
+                         ScreenPart.TABLE_HEIGHT)
+        # 14 lines and the heading are 528 pixels; 15 would pass 560.
+        self.assertEqual(self.part._table_height(14), 528)
+        self.assertEqual(self.part._table_height(15), ScreenPart.TABLE_HEIGHT)
