@@ -24,12 +24,14 @@ from basket_system.pages.screen_part import ScreenPart
 from basket_system.statistics_queries import StatisticsQueries
 
 
-def page_script(folder, title):
+def page_script(folder, title, date_format):
     """Make the system's objects around folder and draw one page.
 
     AppTest runs this function as if it were the program's own script,
     so everything it needs is imported inside it. It builds the same
     objects main.py does, but with the database and log in folder.
+    date_format is None to use the one in settings.ini, or another
+    format to see what a wrong setting does.
 
     Three titles are not pages but the pop-ups on the Records page:
     "Add form", "Update form" and "Delete pop-up". In the program a
@@ -57,6 +59,8 @@ def page_script(folder, title):
     from basket_system.visualisation_service import VisualisationService
 
     settings = Settings("settings.ini")
+    if date_format is None:
+        date_format = settings.date_format
     DatabaseManager._instance = None
     manager = DatabaseManager.get_instance(os.path.join(folder, "test.db"))
     validator = InputValidator()
@@ -68,7 +72,7 @@ def page_script(folder, title):
     algorithms = AlgorithmService(repository, queries, validator, settings)
     interface = UserInterface(
         settings, DataLoader(settings.dataset_path), validator,
-        DataCleaner(validator, settings.date_format), repository, logger,
+        DataCleaner(validator, date_format), repository, logger,
         analytics, algorithms, VisualisationService(),
         ReportExporter(analytics, algorithms),
     )
@@ -104,10 +108,14 @@ class PageTestCase(unittest.TestCase):
         DatabaseManager._instance = None
         self.folder.cleanup()
 
-    def open(self, title):
-        """Open the page called title and return the AppTest."""
+    def open(self, title, date_format=None):
+        """Open the page called title and return the AppTest.
+
+        date_format is left out to use the one in settings.ini.
+        """
         app = AppTest.from_function(
-            page_script, args=(self.folder.name, title), default_timeout=60
+            page_script, args=(self.folder.name, title, date_format),
+            default_timeout=60,
         )
         return app.run()
 
@@ -328,6 +336,16 @@ class TestOtherPageActions(PageTestCase):
         self.no_errors(app)
         self.assertEqual(len(app.dataframe[0].value), 10)
 
+    def test_two_columns_with_one_name_are_both_shown(self):
+        app = self.open("SQL queries")
+        app.text_area(key="sql_text").input(
+            "SELECT 1 AS id, 2 AS id, 3 AS name").run()
+        app = self.button(app, "Run query").click().run()
+        self.no_errors(app)
+        table = app.dataframe[0].value
+        self.assertEqual(list(table.columns), ["id", "id (2)", "name"])
+        self.assertEqual(list(table.iloc[0]), [1, 2, 3])
+
     def test_a_change_is_refused_on_the_sql_page(self):
         app = self.open("SQL queries")
         app.text_area(key="sql_text").input("DELETE FROM members").run()
@@ -360,6 +378,56 @@ class TestOtherPageActions(PageTestCase):
         app = self.open("Activity log")
         self.no_errors(app)
         self.assertEqual(self.metrics(app)["Changes to baskets"], "1")
+
+
+class TestNothingUsable(PageTestCase):
+    """A first start where no row of the file can be used says so; it
+    does not open on an empty program without a word (build log entry
+    196). The wrong setting here is the date format: the file's dates
+    are day first, and this format expects the year first."""
+
+    WRONG_FORMAT = "%Y/%m/%d"
+    SAID = ("No row of Supermarket_dataset_PAI.csv could be used "
+            "(38,765 rows read), so no baskets were loaded. If every "
+            "date was refused, check date_format in settings.ini.")
+
+    def log_text(self):
+        """Return the test's activity log as one piece of text."""
+        path = os.path.join(self.folder.name, "activity.log")
+        with open(path, encoding="utf-8") as file:
+            return file.read()
+
+    def test_the_overview_gives_the_warning(self):
+        app = self.open("Overview", self.WRONG_FORMAT)
+        self.assertEqual([item.value for item in app.exception], [])
+        warnings = [item.value for item in app.warning]
+        self.assertEqual(
+            warnings, [self.SAID + " The Dataset page has the details."]
+        )
+        self.assertEqual(self.repository().count_baskets(), 0)
+
+    def test_it_is_logged_as_a_failed_load_not_a_load(self):
+        self.open("Overview", self.WRONG_FORMAT)
+        log = self.log_text()
+        self.assertTrue("Dataset load failed" in log)
+        self.assertTrue("No row of Supermarket_dataset_PAI.csv" in log)
+        self.assertFalse("Dataset loaded" in log)
+
+    def test_the_dataset_page_shows_every_row_left_out(self):
+        app = self.open("Dataset", self.WRONG_FORMAT)
+        self.assertEqual([item.value for item in app.exception], [])
+        self.assertEqual([item.value for item in app.error], [self.SAID])
+        shown = self.metrics(app)
+        self.assertEqual(shown["Rows in the file"], "38,765")
+        self.assertEqual(shown["Rows left out"], "38,765")
+        self.assertEqual(shown["Basket lines kept"], "0")
+
+    def test_the_right_format_still_loads_everything(self):
+        app = self.open("Overview")
+        self.no_errors(app)
+        self.assertEqual([item.value for item in app.warning], [])
+        self.assertTrue("Dataset loaded" in self.log_text())
+        self.assertEqual(self.repository().count_baskets(), 14963)
 
 
 class TestFilterChips(PageTestCase):
@@ -448,6 +516,38 @@ class TestPolish(PageTestCase):
             labels = [item.label for item in app.number_input]
             self.assertTrue("Rows to show" in labels, title)
             self.assertFalse("Rows" in labels, title)
+
+
+class TestColumnNames(unittest.TestCase):
+    """The SQL queries page gives every column of a result its own
+    name, so none is lost (build log entry 196)."""
+
+    def setUp(self):
+        from basket_system.pages.sql_page import SqlPage
+        self.page = SqlPage(None, None, None, None)
+
+    def test_different_names_are_left_alone(self):
+        self.assertEqual(self.page._column_names(["id", "name"]),
+                         ["id", "name"])
+
+    def test_a_repeated_name_is_numbered(self):
+        self.assertEqual(
+            self.page._column_names(["id", "name", "id", "id", "name"]),
+            ["id", "name", "id (2)", "id (3)", "name (2)"],
+        )
+
+    def test_a_numbered_name_never_matches_a_real_column(self):
+        self.assertEqual(
+            self.page._column_names(["id", "id (2)", "id"]),
+            ["id", "id (2)", "id (3)"],
+        )
+        self.assertEqual(
+            self.page._column_names(["id", "id", "id (2)"]),
+            ["id", "id (3)", "id (2)"],
+        )
+
+    def test_no_columns(self):
+        self.assertEqual(self.page._column_names([]), [])
 
 
 class TestTableHeight(unittest.TestCase):

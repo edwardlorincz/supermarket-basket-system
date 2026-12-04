@@ -57,7 +57,8 @@ class Settings:
         self._check_all_present(parser)
 
         # File locations in the settings file are relative to the folder
-        # the settings file is in, so the program works from any folder.
+        # the settings file is in, not to the folder the program was
+        # started from.
         folder = os.path.dirname(os.path.abspath(file_path))
         self._dataset_path = os.path.join(folder, parser["paths"]["dataset"])
         self._database_path = os.path.join(folder, parser["paths"]["database"])

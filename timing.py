@@ -5,8 +5,9 @@ Run from the Project folder with:  python timing.py
 Three experiments, each at growing sizes, timed with time.time() as the
 algorithms lecture shows, repeated and averaged. The times are printed
 as a table and drawn as a chart, saved in the Report folder beside
-Project (plt.savefig is beyond the lecture materials; agreed as an
-exception for this script, build log entry 132).
+Project, which is made if it is not there (plt.savefig is beyond the
+lecture materials; agreed as an exception for this script, build log
+entry 132).
 
 1. Merging repeated rows. DataCleaner.clean, the program's own code,
    finds each (member, date, item) in a dictionary: one look-up per row,
@@ -234,6 +235,8 @@ def main():
     right.set_ylabel("Seconds for " + str(SEARCHES) + " searches")
     right.legend()
     plt.tight_layout()
+    # On a fresh copy of the project there is no Report folder yet.
+    os.makedirs(os.path.dirname(CHART), exist_ok=True)
     plt.savefig(CHART, dpi=150)
     print()
     print("Chart saved: " + CHART)

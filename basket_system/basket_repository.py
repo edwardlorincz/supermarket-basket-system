@@ -246,11 +246,16 @@ class BasketRepository(BasketStore):
         the second of two locks (the first is
         InputValidator.check_select_query): the query runs on a
         connection set to read only, so the database itself refuses any
-        change, however the query is written. (PRAGMA query_only is
-        beyond the lecture materials; agreed as an exception, build log
-        entry 122.) Python already refuses two statements in one go.
-        Raises BasketRepositoryError, with the database's reason, if the
-        query cannot run or gives no table to show.
+        change to the baskets or the tables, however the query is
+        written. (PRAGMA query_only is beyond the lecture materials;
+        agreed as an exception, build log entry 122.) Python already
+        refuses two statements in one go. Read only does not stop
+        every statement that is not a SELECT: a PRAGMA can still change
+        a setting of the database file, and ATTACH can make an empty
+        file. Those are what the first lock is for, so the page needs
+        both.
+        Raises BasketRepositoryError, with the reason, if the query
+        cannot run or gives no table to show.
         """
         try:
             with closing(self._database_manager.connect()) as con:
@@ -269,7 +274,9 @@ class BasketRepository(BasketStore):
                 rows = cursor.fetchall()
         # sqlite3.Warning is what this Python version raises for two
         # statements in one go; it is not one of sqlite3.Error's kinds.
-        except (sqlite3.Error, sqlite3.Warning) as error:
+        # ValueError is what it raises for a query holding a character
+        # that cannot be in SQL text (the null character).
+        except (sqlite3.Error, sqlite3.Warning, ValueError) as error:
             raise BasketRepositoryError(
                 "The query could not run: " + str(error)
             )

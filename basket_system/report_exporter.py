@@ -8,9 +8,11 @@ uses it, without needing to know how that format works. A new format
 would be one new subclass, with no change to ReportExporter.
 
 Files are made with pandas, as the Python bootcamp teaches (to_csv and
-to_excel). pandas is used only here, for writing; loading and cleaning
-the dataset use the project's own code. Nothing is written to disk:
-the contents are handed to the page, which gives them to the browser.
+to_excel). In the program, pandas is used only here, for writing;
+loading and cleaning the dataset use the project's own code. (The
+export_deliverables.py script, which is not part of the program, also
+writes its CSV file with pandas.) Nothing is written to disk: the
+contents are handed to the page, which gives them to the browser.
 
 ReportExporter also gathers the report itself: the key findings shown
 on the Overview page, and every section of the full report.
@@ -133,7 +135,7 @@ class ReportExporter:
                           + "% of baskets", "Statistics"),
             self._finding("Most active member",
                           str(member[0]["member_number"]) + ", "
-                          + str(member[0]["baskets"]) + " baskets",
+                          + self._baskets(member[0]["baskets"]),
                           "Statistics"),
             self._finding("Average basket",
                           str(sizes["average"]) + " items", "Statistics"),
@@ -171,8 +173,14 @@ class ReportExporter:
             findings.append(self._finding(
                 "Most common pair",
                 pairs[0]["first"] + " with " + pairs[0]["second"] + ", "
-                + str(pairs[0]["together"]) + " baskets", "Item links"))
+                + self._baskets(pairs[0]["together"]), "Item links"))
         return findings
+
+    def _baskets(self, count):
+        """Return count as words: "1 basket" or "222 baskets"."""
+        if count == 1:
+            return "1 basket"
+        return str(count) + " baskets"
 
     def report_sections(self):
         """Return every section of the full report, from the whole

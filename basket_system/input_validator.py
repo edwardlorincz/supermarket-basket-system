@@ -178,7 +178,7 @@ class InputValidator:
         explain and to trust. This is the first of two
         locks: it gives the user a plain reason. The second, in
         BasketRepository.run_select, makes the database itself refuse
-        any change.
+        any change to the baskets or the tables.
         Returns None if the query may be run, or the reason it may not.
         """
         words = text.split()

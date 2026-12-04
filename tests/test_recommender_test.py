@@ -18,6 +18,8 @@ In the train baskets: bread is in 4, butter 2, milk 2, jam 1.
 Together: bread and butter 2, bread and jam 1, bread and milk 1.
 """
 
+import os
+import tempfile
 import unittest
 
 from basket_system.data_cleaner import DataCleaner
@@ -31,6 +33,7 @@ from recommender_test import (
     confidence_scores,
     count_hits,
     count_items,
+    draw_chart,
     lift_scores,
     measure,
     popular_scores,
@@ -296,6 +299,19 @@ class TestMeasure(RecommenderTestCase):
         self.assertEqual(result["trials"], 0)
         for row in result["rows"]:
             self.assertEqual(row["rate"], 0.0)
+
+
+class TestDrawChart(RecommenderTestCase):
+
+    def test_the_chart_is_saved_in_a_folder_that_was_not_there(self):
+        # On a fresh copy of the project there is no Report folder; the
+        # script used to stop with an error at this point.
+        result = measure(self.baskets, SPLIT, 1, 1)
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "Report", "chart.png")
+            draw_chart(result, path)
+            self.assertTrue(os.path.isfile(path))
+            self.assertTrue(os.path.getsize(path) > 0)
 
 
 class TestRealDataset(unittest.TestCase):

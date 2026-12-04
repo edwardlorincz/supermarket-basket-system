@@ -5,3 +5,9 @@ logs/
 # Python's own working files.
 __pycache__/
 .coverage
+
+# The environment the README makes inside the project folder.
+.venv/
+
+# A file macOS adds to folders.
+.DS_Store

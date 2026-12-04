@@ -111,16 +111,38 @@ class SqlPage(Page):
         result = st.session_state.get("sql_result")
         if result is None:
             return
+        names = self._column_names(result["columns"])
         rows = []
         for row in result["rows"]:
             line = {}
-            for number in range(len(result["columns"])):
-                line[result["columns"][number]] = row[number]
+            for number in range(len(names)):
+                line[names[number]] = row[number]
             rows.append(line)
         with st.container(border=True):
             st.dataframe(rows, hide_index=True, width="stretch")
             st.caption(self._count(len(rows), "row"))
             self._download_button(rows, "sql result", False)
+
+    def _column_names(self, columns):
+        """Return columns with every name different.
+
+        A query can give two columns the same name: SELECT * from two
+        joined tables gives two called id. The table on the page and
+        the CSV file need a different name for each, or the second
+        would take the place of the first, so a repeat is numbered:
+        id, id (2), id (3). A number is passed over if the query has a
+        column of its own with that very name, so only repeats are
+        ever renamed.
+        """
+        names = []
+        for column in columns:
+            name = column
+            number = 1
+            while name in names or (number > 1 and name in columns):
+                number = number + 1
+                name = column + " (" + str(number) + ")"
+            names.append(name)
+        return names
 
     def _use_example(self):
         """Put the picked example query in the query box."""

@@ -46,6 +46,13 @@ class DatasetPage(Page):
         If the database is empty (the first time the program runs), the
         cleaned records are stored as well. A database that already
         holds baskets is never changed here.
+
+        On a first start, a file that has rows, none of which could be
+        used, is reported as a problem and logged as a failed load. The
+        usual cause is a wrong setting, such as the date format, and
+        opening on an empty program without a word would hide it. When
+        the database already holds baskets it is left alone, and the
+        cleaning report on this page shows the rows left out.
         """
         st.session_state["cleaning_report"] = None
         st.session_state["problem"] = None
@@ -54,10 +61,16 @@ class DatasetPage(Page):
             first_start = self._basket_repository.count_baskets() == 0
             records = self._clean_dataset_file()
             if first_start:
-                self._basket_repository.replace_all_baskets(records)
-                self._log(
-                    ActivityLogger.DATASET_LOADED, self._load_detail(records)
-                )
+                if len(records) == 0 and self._data_loader.rows_read > 0:
+                    problem = self._nothing_usable()
+                    st.session_state["problem"] = problem
+                    self._log(ActivityLogger.LOAD_FAILED, problem)
+                else:
+                    self._basket_repository.replace_all_baskets(records)
+                    self._log(
+                        ActivityLogger.DATASET_LOADED,
+                        self._load_detail(records),
+                    )
         except (DataLoadError, BasketRepositoryError,
                 DatabaseManagerError) as error:
             st.session_state["problem"] = str(error)
@@ -73,10 +86,24 @@ class DatasetPage(Page):
             self._log(
                 ActivityLogger.DATABASE_RESET, self._load_detail(records)
             )
+            # The reset happened, but it left nothing: say why.
+            if len(records) == 0 and self._data_loader.rows_read > 0:
+                st.session_state["problem"] = self._nothing_usable()
         except (DataLoadError, BasketRepositoryError,
                 DatabaseManagerError) as error:
             st.session_state["problem"] = str(error)
             self._log(ActivityLogger.LOAD_FAILED, str(error))
+
+    def _nothing_usable(self):
+        """Return the message for a dataset file that has rows, none of
+        which could be used."""
+        file_name = os.path.basename(self._settings.dataset_path)
+        return (
+            "No row of " + file_name + " could be used ("
+            + self._count(self._data_loader.rows_read, "row")
+            + " read), so no baskets were loaded. If every date was "
+            "refused, check date_format in settings.ini."
+        )
 
     def _load_detail(self, records):
         """Return the log detail for a load: how many basket lines, and
@@ -220,7 +247,8 @@ class DatasetPage(Page):
 
         st.caption(
             kept + " kept + " + merged + " merged + " + left_out
-            + " left out = " + rows_in_file + " rows"
+            + " left out = "
+            + self._count(report["rows_in_file"], "row")
         )
 
     def _show_names_tidied(self, report):

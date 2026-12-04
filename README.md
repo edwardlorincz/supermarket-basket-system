@@ -15,7 +15,7 @@ browser: statistics, item links, SQL queries and exports.
 
 ## Install
 
-From the `Project` folder:
+From the project folder (the one that holds `main.py`):
 
 ```bash
 python3 -m venv .venv
@@ -25,7 +25,7 @@ pip install -r requirements.txt
 
 ## Run
 
-From the `Project` folder, with the environment active:
+From the project folder, with the environment active:
 
 ```bash
 streamlit run main.py
@@ -49,51 +49,60 @@ the system gives back.
 | **Item links** | Analyse | What is bought together: also bought, related items, common pairs |
 | **SQL queries** | Analyse | Run your own SELECT queries (read only), or pick an example. A query must start with SELECT, so one starting with WITH is refused |
 | **Records** | Manage data | Every basket: filter, add, update and delete |
+| **Dataset** | Manage data | What cleaning the file found; reset the database to the file |
+| **Export** | Output | The full report as Excel, or one section as CSV |
+| **Activity log** | Output | Every change, download, query, load and reset, newest first |
 
 On Records and Statistics, the **Filters** button beside the title opens
 the eight filters, and shows how many are applied, such as "Filters (2)".
 Each applied filter appears as a chip under the title; its cross takes
 that one filter away, and Clear all takes them all. Both pages share the
 same filters.
-| **Dataset** | Manage data | What cleaning the file found; reset the database to the file |
-| **Export** | Output | The full report as Excel, or one section as CSV |
-| **Activity log** | Output | Every change, download, query, load and reset, newest first |
 
-Every data table has a **Download CSV** button. Changes to baskets,
-downloads and SQL queries are written to `logs/activity.log`, shown on
-the Activity log page.
+The tables of baskets, statistics, item links, query results, key
+findings and log entries each have a **Download CSV** button. Changes to
+baskets, downloads and SQL queries are written to `logs/activity.log`,
+shown on the Activity log page.
 
 ## The two settings files
 
 - **`settings.ini`**: where the dataset, database and log are; how dates
-  are written in the dataset; how many rows lists start with; and the
-  rules for trusted and strong item links. Each value has a comment.
+  are written in the dataset; how many rows lists start with; the rules
+  for trusted and strong item links; and how many steps the search for
+  related items takes. Each value has a comment.
 - **`.streamlit/config.toml`**: how the program looks (colours, fonts, corners).
 
 ## Tests
 
-From the `Project` folder:
+From the project folder:
 
 ```bash
 python -m unittest
 ```
 
-`tests/test_pages.py` opens every page with Streamlit's AppTest and uses
-its main controls, so it takes about 20 seconds; the rest take a few.
+The whole run takes under a minute. Most of that is
+`tests/test_pages.py`, which opens every page with Streamlit's AppTest
+and uses its main controls. For each of those tests Streamlit prints a
+"missing ScriptRunContext" warning, which says itself that it can be
+ignored; the run ends with `OK`.
 
 To see how much of the code the tests reach, install `coverage`
 (`pip install coverage`), then:
 
 ```bash
-python -m coverage run -m unittest
+python -m coverage run --source=basket_system -m unittest
 python -m coverage report
 ```
+
+`--source=basket_system` measures the program's own classes. Without it
+the report stops at a temporary file the page tests make.
 
 ## Timing evidence
 
 `timing.py` measures three pieces of the program at growing sizes
 (merging repeated rows, building the search tree, and the tree's range
-search) and saves a chart in the `Report` folder beside `Project`:
+search) and saves a chart in a `Report` folder beside the project folder
+(the folder is made if it is not there):
 
 ```bash
 python timing.py
@@ -106,7 +115,7 @@ customer buys, before any recommender is built. It learns from the
 baskets before 1 July 2015, hides one item at a time in the later
 baskets, and counts how often each way of suggesting puts the hidden
 item among up to five suggestions. It prints a table and saves a chart
-in the `Report` folder beside `Project`:
+in the same `Report` folder:
 
 ```bash
 python recommender_test.py
@@ -136,10 +145,12 @@ python export_deliverables.py
 |---|---|
 | `main.py` | Starts the program: makes the objects and starts the interface |
 | `basket_system/` | One file per class or small family of classes: eighteen files for the data, database, analysis and router (the two that write SQL about baskets, `BasketRepository` and `StatisticsQueries`, share the `BasketStore` base class), and `pages/` with the eight page classes, their `Page` and `ScreenPart` bases, `FiltersBar` and `BasketForm` |
-| `tests/` | One test file per class file (`BasketStore` is tested with `StatisticsQueries`), and one for `recommender_test.py` |
+| `tests/` | One test file for each data, database and analysis class (`BasketStore` is tested with `StatisticsQueries`, and `Observer` through the classes that use it), `test_pages.py` for the router and every page, and one for `recommender_test.py` |
 | `data/` | The dataset CSV, and the database the program makes |
+| `logs/` | The activity log, made the first time the program runs |
 | `static/` | The two fonts (Fraunces, Space Grotesk, with their licences) and the logo, so the program needs no internet |
 | `settings.ini`, `.streamlit/` | The two settings files |
+| `requirements.txt` | The packages to install, with their versions |
 | `timing.py` | The timing script |
 | `recommender_test.py` | The recommender test script |
 | `export_deliverables.py`, `deliverables/` | The script that makes the schema and cleaned dataset files, and those files |

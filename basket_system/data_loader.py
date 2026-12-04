@@ -35,7 +35,10 @@ class DataLoader:
 
         Each row is a dictionary with four keys: "line" (its line number
         in the file), "member_number", "date" and "item". The three
-        values are kept as text, exactly as written in the file.
+        values are kept as text, exactly as written in the file. A blank
+        line is passed over but still counted, so "line" matches what a
+        text editor shows; if a value in quotes runs over several
+        lines, "line" is the last of them.
 
         A row with a value missing, or with too many values, is left out
         and noted in skipped.
@@ -56,8 +59,15 @@ class DataLoader:
                 reader = csv.DictReader(file)
                 self._check_headings(reader.fieldnames)
 
-                # The headings are line 1, so the first row is line 2.
-                for line, row in enumerate(reader, start=2):
+                for row in reader:
+                    # The reader keeps count of the lines it has read
+                    # (line_num), blank ones included. Counting the
+                    # rows here instead would fall behind after a blank
+                    # line, because the reader does not hand those out.
+                    # (line_num and csv.Error, below, are from the csv
+                    # module's own documentation, not the lecture
+                    # materials; build log entry 196.)
+                    line = reader.line_num
                     self._rows_read += 1
 
                     # DictReader gives None for a value that is missing,
@@ -87,6 +97,12 @@ class DataLoader:
             # For example the path is a folder, or reading is not allowed.
             raise DataLoadError(
                 "Dataset file could not be opened: " + self._file_path
+            )
+        except csv.Error:
+            # The csv module's own error: the text is not laid out as a
+            # CSV file, for example one value is far too long to be data.
+            raise DataLoadError(
+                "Dataset file is not a readable CSV file: " + self._file_path
             )
 
         return rows

@@ -39,7 +39,8 @@ Three things to know when reading the figures:
   is true of the supplied data.
 
 The results are printed as a table and drawn as a bar chart, saved in
-the Report folder beside Project. Horizontal bars (barh) are used in
+the Report folder beside Project, which is made if it is not there.
+Horizontal bars (barh) are used in
 the CUDA and GPU programming tutorial notebook; plt.savefig is beyond
 the lecture materials, the same agreed exception as timing.py (build
 log entry 132).
@@ -291,7 +292,11 @@ def measure(baskets, split_date, minimum, how_many):
 
 
 def draw_chart(result, path):
-    """Save the results as a horizontal bar chart."""
+    """Save the results as a horizontal bar chart at path.
+
+    The folder in path is made if it is not there, as it is not on a
+    fresh copy of the project.
+    """
     names = []
     rates = []
     colours = []
@@ -323,6 +328,9 @@ def draw_chart(result, path):
                    + " trials)")
     axes.set_xlabel("Hits (%)")
     plt.tight_layout()
+    folder = os.path.dirname(path)
+    if folder != "":
+        os.makedirs(folder, exist_ok=True)
     plt.savefig(path, dpi=150)
 
 

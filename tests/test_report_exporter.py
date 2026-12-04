@@ -153,6 +153,19 @@ class TestKeyFindings(ReportTestCase):
         self.assertFalse("Most common pair" in findings)
         self.assertFalse("Strongest link" in findings)
 
+    def test_one_basket_is_not_called_baskets(self):
+        records = []
+        for item in ["bread", "soda"]:
+            records.append({"member_number": 1000, "date": "2015-03-01",
+                            "item": item, "quantity": 1})
+        self.repository.replace_all_baskets(records)
+        findings = {}
+        for row in self.exporter.key_findings():
+            findings[row["Finding"]] = row["Result"]
+        self.assertEqual(findings["Most active member"], "1000, 1 basket")
+        self.assertEqual(findings["Most common pair"],
+                         "bread with soda, 1 basket")
+
     def test_no_baskets_no_findings(self):
         self.repository.replace_all_baskets([])
         self.assertEqual(self.exporter.key_findings(), [])

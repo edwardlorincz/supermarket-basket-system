@@ -747,6 +747,16 @@ class TestRunSelect(RepositoryTestCase):
             self.assertTrue("readonly" in str(caught.exception), query)
         self.assertEqual(self.counts(), [2, 3, 3, 4])
 
+    def test_a_query_with_a_null_character_is_refused(self):
+        # Python stops this query before the database sees it, with an
+        # error of its own kind; the repository still gives its own.
+        with self.assertRaises(BasketRepositoryError) as caught:
+            self.repository.run_select("SELECT name FROM items\x00")
+        self.assertTrue(
+            str(caught.exception).startswith("The query could not run: ")
+        )
+        self.assertEqual(self.counts(), [2, 3, 3, 4])
+
     def test_two_statements_are_refused(self):
         with self.assertRaises(BasketRepositoryError):
             self.repository.run_select(

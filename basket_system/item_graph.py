@@ -67,8 +67,10 @@ class ItemGraph:
     def edges(self):
         """Return every pair once, as (first, second, weight).
 
-        Each link is stored from both ends, so a pair is put in name
-        order and skipped the second time it is met.
+        Each link is stored from both ends, so each pair is remembered
+        in name order and skipped the second time it is met. The pair
+        handed back is in the order it was first met, which need not be
+        name order.
         """
         seen = set()
         result = []

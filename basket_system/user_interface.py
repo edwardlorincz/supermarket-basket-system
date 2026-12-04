@@ -135,7 +135,9 @@ class UserInterface:
         between clicks. Later reruns change nothing here."""
         if "cleaning_report" not in st.session_state:
             self._dataset_page.start_up()
-            # What the Records page remembers between clicks.
+            # What the Filters bar (shared by Records and Statistics),
+            # the basket form and the Records table remember between
+            # clicks.
             st.session_state["filter"] = Filter()
             st.session_state["notice"] = None
             st.session_state["table_version"] = 0
