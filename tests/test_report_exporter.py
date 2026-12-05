@@ -94,6 +94,7 @@ class ReportTestCase(unittest.TestCase):
             BasketAnalytics(queries, validator),
             AlgorithmService(repository, queries, validator,
                              LinkSettings()),
+            repository,
         )
         self.repository = repository
 
@@ -169,6 +170,78 @@ class TestKeyFindings(ReportTestCase):
     def test_no_baskets_no_findings(self):
         self.repository.replace_all_baskets([])
         self.assertEqual(self.exporter.key_findings(), [])
+
+
+class TestDataForAiTools(ReportTestCase):
+    """The baskets in the two shapes AI tools read (build log entry
+    204). The summary baskets, in member then date order:
+        1000 2015-01-10  bread, whole milk
+        1000 2015-02-03  eggs, whole milk
+        1000 2015-03-20  bread, soda, whole milk
+        2000 2015-01-10  bread, soda
+        2000 2015-03-01  bread, soda
+        3000 2014-12-31  eggs
+        4000 2015-03-20  bread, butter, eggs
+        5000 2015-02-03  butter
+    """
+
+    ITEMS = ["bread", "butter", "eggs", "soda", "whole milk"]
+
+    def test_the_list_has_one_row_per_basket_in_order(self):
+        rows = self.exporter.basket_list()
+        codes = []
+        for row in rows:
+            codes.append(row["basket_code"])
+        self.assertEqual(codes, [
+            "1000_2015-01-10", "1000_2015-02-03", "1000_2015-03-20",
+            "2000_2015-01-10", "2000_2015-03-01", "3000_2014-12-31",
+            "4000_2015-03-20", "5000_2015-02-03",
+        ])
+        self.assertEqual(rows[2], {
+            "basket_code": "1000_2015-03-20", "member_number": 1000,
+            "date": "2015-03-20", "items": "bread;soda;whole milk",
+        })
+        self.assertEqual(rows[5]["items"], "eggs")
+
+    def test_the_table_has_a_column_for_every_item(self):
+        rows = self.exporter.basket_table()
+        self.assertEqual(len(rows), 8)
+        self.assertEqual(list(rows[0]), ["basket_code"] + self.ITEMS)
+        self.assertEqual(rows[6], {
+            "basket_code": "4000_2015-03-20", "bread": 1, "butter": 1,
+            "eggs": 1, "soda": 0, "whole milk": 0,
+        })
+
+    def test_quantities_are_left_out_of_the_table(self):
+        # Member 5000 bought 4 butter in one basket: still 1.
+        last = self.exporter.basket_table()[7]
+        self.assertEqual(last["butter"], 1)
+
+    def test_the_two_shapes_agree(self):
+        lists = self.exporter.basket_list()
+        tables = self.exporter.basket_table()
+        for number in range(len(lists)):
+            self.assertEqual(lists[number]["basket_code"],
+                             tables[number]["basket_code"])
+            held = []
+            for item in self.ITEMS:
+                if tables[number][item] == 1:
+                    held.append(item)
+            self.assertEqual(";".join(held), lists[number]["items"])
+
+    def test_both_shapes_write_as_csv(self):
+        content = self.exporter.export(
+            {"table": self.exporter.basket_table()}, CsvFormat())
+        lines = content.decode("utf-8-sig").splitlines()
+        self.assertEqual(lines[0],
+                         "basket_code,bread,butter,eggs,soda,whole milk")
+        self.assertEqual(lines[1], "1000_2015-01-10,1,0,0,0,1")
+        self.assertEqual(len(lines), 9)
+
+    def test_no_baskets_give_no_rows(self):
+        self.repository.replace_all_baskets([])
+        self.assertEqual(self.exporter.basket_list(), [])
+        self.assertEqual(self.exporter.basket_table(), [])
 
 
 class TestReportSections(ReportTestCase):

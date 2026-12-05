@@ -14,6 +14,8 @@ from io import BytesIO
 import pandas as pd
 
 from export_deliverables import (
+    AI_LIST_FILE,
+    AI_TABLE_FILE,
     BASKETS_FILE,
     EVIDENCE_FILE,
     REPORT_FILE,
@@ -198,6 +200,21 @@ class TestSavedFiles(unittest.TestCase):
         self.assertEqual(self.saved(EVIDENCE_FILE), self.made["evidence"])
         self.assertTrue("| Levels in this tree | 8 |"
                         in self.made["evidence"])
+
+    def test_the_two_files_for_ai_tools(self):
+        for path, made in [(AI_LIST_FILE, self.made["ai_list"]),
+                           (AI_TABLE_FILE, self.made["ai_table"])]:
+            with open(path, "rb") as file:
+                self.assertEqual(file.read(), made, path)
+        table = pd.read_csv(AI_TABLE_FILE)
+        self.assertEqual(table.shape, (14963, 168))
+        # Each basket's ones add up to its different items: 38,006 lines.
+        self.assertEqual(int(table.drop(columns="basket_code").sum().sum()),
+                         38006)
+        lists = pd.read_csv(AI_LIST_FILE)
+        self.assertEqual(len(lists), 14963)
+        self.assertEqual(list(lists["basket_code"]),
+                         list(table["basket_code"]))
 
     def test_the_full_report_file_has_the_same_sheets(self):
         # An Excel file holds the time it was made, so the two are

@@ -50,7 +50,7 @@ the system gives back.
 | **SQL queries** | Analyse | Run your own SELECT queries (read only), or pick an example. A query must start with SELECT, so one starting with WITH is refused |
 | **Records** | Manage data | Every basket: filter, add, update and delete |
 | **Dataset** | Manage data | What cleaning the file found; reset the database to the file |
-| **Export** | Output | The full report as Excel, or one section as CSV |
+| **Export** | Output | The full report as Excel, one section as CSV, or every basket in the two shapes AI tools read |
 | **Activity log** | Output | Every change, download, query, load and reset, newest first |
 
 On Records and Statistics, the **Filters** button beside the title opens
@@ -127,7 +127,7 @@ by suggestions based on what is in the basket (confidence 23.3%, lift
 
 ## Deliverable files
 
-`export_deliverables.py` makes five of the files the brief asks for, in
+`export_deliverables.py` makes seven of the files the brief asks for, in
 the `deliverables` folder, without touching the program's own database:
 
 ```bash
@@ -140,6 +140,8 @@ python export_deliverables.py
 | `deliverables/cleaned-baskets.csv` | The cleaned dataset: one row per basket line (basket code, member, date, item, quantity), 38,006 lines |
 | `deliverables/sql-examples.md` | The six example queries from the SQL queries page, each with its output |
 | `deliverables/full-report.xlsx` | The full report the Export page gives: ten sheets of statistics and item links |
+| `deliverables/baskets-for-ai-list.csv` | Every basket as one row with its items joined by `;`, the shape association rule mining reads (also on the Export page) |
+| `deliverables/baskets-for-ai-table.csv` | Every basket as one row with a 0 or 1 for each of the 167 items, the shape machine-learning libraries read (also on the Export page) |
 | `deliverables/structure-evidence.md` | What the search tree and the item graph give: the tree's shape, its rankings and a range search; the graph's size and the breadth-first search from whole milk |
 
 Each file is made through the same calls the pages make, and a test
@@ -159,4 +161,4 @@ checks that the saved files match what the script makes now.
 | `requirements.txt` | The packages to install, with their versions |
 | `timing.py` | The timing script |
 | `recommender_test.py` | The recommender test script |
-| `export_deliverables.py`, `deliverables/` | The script that makes the five deliverable files, and those files |
+| `export_deliverables.py`, `deliverables/` | The script that makes the seven deliverable files, and those files |

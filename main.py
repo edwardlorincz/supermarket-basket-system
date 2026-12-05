@@ -50,7 +50,9 @@ def main():
         basket_repository, statistics_queries, input_validator, settings
     )
     visualisation_service = VisualisationService()
-    report_exporter = ReportExporter(basket_analytics, algorithm_service)
+    report_exporter = ReportExporter(
+        basket_analytics, algorithm_service, basket_repository
+    )
 
     user_interface = UserInterface(
         settings, data_loader, input_validator, data_cleaner,

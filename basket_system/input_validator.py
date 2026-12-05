@@ -196,8 +196,9 @@ class InputValidator:
         """Check that name is a usable item name.
 
         The name should already be tidied (see DataCleaner). It must not
-        be empty, must be at most 50 characters and must contain at
-        least one letter.
+        be empty, must be at most 50 characters, must contain at least
+        one letter, and must not contain a semicolon: the basket list
+        for AI tools joins a basket's items with one (ReportExporter).
         Returns None if it is valid, or the reason it is not.
         """
         if name.strip() == "":
@@ -217,4 +218,6 @@ class InputValidator:
                 "Item name must contain at least one letter, not '"
                 + name + "'"
             )
+        if ";" in name:
+            return "Item name must not contain a semicolon (;)"
         return None

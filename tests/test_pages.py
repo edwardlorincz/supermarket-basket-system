@@ -74,7 +74,7 @@ def page_script(folder, title, date_format):
         settings, DataLoader(settings.dataset_path), validator,
         DataCleaner(validator, date_format), repository, logger,
         analytics, algorithms, VisualisationService(),
-        ReportExporter(analytics, algorithms),
+        ReportExporter(analytics, algorithms, repository),
     )
     interface._start_session()
     records = interface._pages["Records"]
@@ -243,6 +243,17 @@ class TestEveryPageDraws(PageTestCase):
         self.no_errors(app)
         self.assertTrue("Export" in app.title[0].value)
         self.assertTrue(len(app.get("download_button")) >= 1)
+
+    def test_export_offers_the_data_for_ai_tools(self):
+        app = self.open("Export")
+        self.no_errors(app)
+        headings = [item.value for item in app.subheader]
+        self.assertTrue("Data for AI tools" in headings)
+        labels = []
+        for button in app.get("download_button"):
+            labels.append(button.proto.label)
+        self.assertTrue("Baskets as lists (CSV)" in labels)
+        self.assertTrue("Baskets as a table (CSV)" in labels)
 
     def test_activity_log(self):
         app = self.open("Activity log")

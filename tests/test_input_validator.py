@@ -339,6 +339,11 @@ class TestItemName(unittest.TestCase):
         for name in names:
             self.assertTrue(self.check(name) is None, name)
 
+    def test_a_semicolon_is_refused(self):
+        # The basket list for AI tools joins items with one.
+        self.assertEqual(self.check("milk;bread"),
+                         "Item name must not contain a semicolon (;)")
+
     def test_bad_values_are_refused(self):
         bad_values = ["", "   ", "123", "---", "/", "42 (7)"]
         for name in bad_values:

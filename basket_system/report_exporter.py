@@ -15,7 +15,9 @@ writes its CSV file with pandas.) Nothing is written to disk: the
 contents are handed to the page, which gives them to the browser.
 
 ReportExporter also gathers the report itself: the key findings shown
-on the Overview page, and every section of the full report.
+on the Overview page, and every section of the full report. And it
+lays the baskets out in the two shapes AI tools read (basket_list and
+basket_table, build log entry 204).
 """
 
 from abc import ABC, abstractmethod
@@ -103,10 +105,17 @@ class ReportExporter:
     # filters on Records and Statistics do not apply to exports.
     WHOLE_DATASET = Filter()
 
-    def __init__(self, basket_analytics, algorithm_service):
-        """Remember the classes the report's figures come from."""
+    # The mark between the items of one basket in basket_list.
+    # InputValidator refuses an item name holding it.
+    ITEM_SEPARATOR = ";"
+
+    def __init__(self, basket_analytics, algorithm_service,
+                 basket_repository):
+        """Remember the classes the report's figures come from, and the
+        repository the baskets are read from."""
         self._analytics = basket_analytics
         self._algorithms = algorithm_service
+        self._repository = basket_repository
 
     def export(self, sections, export_format):
         """Return sections as a file, made by export_format.
@@ -115,6 +124,58 @@ class ReportExporter:
         ExcelFormat, and the exporter does not need to know which.
         """
         return export_format.file_content(sections)
+
+    def basket_list(self):
+        """Return every basket as one row, for association rule mining.
+
+        Each row is {"basket_code", "member_number", "date", "items"},
+        where items are the basket's items in name order, joined by
+        ITEM_SEPARATOR. This is the shape tools that find item rules,
+        such as the Apriori algorithm, read: one basket, the items in
+        it. Baskets are in member order, then date order.
+        """
+        rows = []
+        for basket in self._baskets_in_order():
+            names = []
+            for line in basket["items"]:
+                names.append(line["item"])
+            rows.append({
+                "basket_code": basket["basket_code"],
+                "member_number": basket["member_number"],
+                "date": basket["date"],
+                "items": self.ITEM_SEPARATOR.join(names),
+            })
+        return rows
+
+    def basket_table(self):
+        """Return every basket as one row of 0s and 1s, for
+        machine-learning libraries.
+
+        Each row has "basket_code", then one value for every item in
+        the database, in name order: 1 if the basket holds the item and
+        0 if it does not. How many of an item were bought is left out;
+        these tools ask only whether an item is in a basket. Baskets
+        are in the same order as basket_list.
+        """
+        names = self._repository.item_names()
+        rows = []
+        for basket in self._baskets_in_order():
+            row = {"basket_code": basket["basket_code"]}
+            for name in names:
+                row[name] = 0
+            for line in basket["items"]:
+                row[line["item"]] = 1
+            rows.append(row)
+        return rows
+
+    def _baskets_in_order(self):
+        """Return every basket, in member order, then date order."""
+        baskets = self._repository.find_baskets(self.WHOLE_DATASET)
+        # Member numbers always have four digits (InputValidator) and
+        # dates are written year first, so the text "member date" sorts
+        # in member order, then date order.
+        return sorted(baskets, key=lambda basket: (
+            str(basket["member_number"]) + " " + basket["date"]))
 
     def key_findings(self):
         """Return the headline findings from the whole dataset.

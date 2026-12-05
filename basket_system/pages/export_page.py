@@ -1,5 +1,5 @@
-"""The Export page: the full report as one Excel file, or one section as
-a CSV file.
+"""The Export page: the full report as one Excel file, one section as a
+CSV file, or the baskets in the two shapes AI tools read.
 """
 
 import streamlit as st
@@ -9,7 +9,7 @@ from basket_system.algorithm_service import AlgorithmServiceError
 from basket_system.basket_repository import BasketRepositoryError
 from basket_system.database_manager import DatabaseManagerError
 from basket_system.pages.page import Page
-from basket_system.report_exporter import ExcelFormat
+from basket_system.report_exporter import CsvFormat, ExcelFormat
 
 
 class ExportPage(Page):
@@ -23,6 +23,17 @@ class ExportPage(Page):
 
     # The name of the full report's file.
     REPORT_FILE = "basket-report"
+
+    # The two files for AI tools: (button, file name, what it suits).
+    AI_FILES = [
+        ("Baskets as lists", "baskets-for-ai-list",
+         "One row per basket, its items joined by a semicolon: the shape "
+         "association rule mining reads, such as the Apriori algorithm."),
+        ("Baskets as a table", "baskets-for-ai-table",
+         "One row per basket and one column per item, 1 if the basket "
+         "holds it and 0 if not: the shape machine-learning libraries "
+         "read."),
+    ]
 
     def draw(self):
         """Offer the full report as Excel, or one section as CSV."""
@@ -60,3 +71,34 @@ class ExportPage(Page):
                 name = st.selectbox("Section", list(sections),
                                     key="export_section")
                 self._download_button(sections[name], name, False)
+
+        self._data_for_ai_tools()
+
+    def _data_for_ai_tools(self):
+        """Offer every basket in the two shapes AI tools read."""
+        try:
+            tables = [self._report_exporter.basket_list(),
+                      self._report_exporter.basket_table()]
+        except (BasketRepositoryError, DatabaseManagerError) as error:
+            st.error(str(error))
+            return
+        with st.container(border=True):
+            st.subheader("Data for AI tools")
+            st.write(
+                "Every basket, ready for the tools the report suggests "
+                "for future work."
+            )
+            columns = st.columns(2)
+            for number in range(len(self.AI_FILES)):
+                label, name, use = self.AI_FILES[number]
+                file_name = name + "." + CsvFormat.extension
+                with columns[number]:
+                    st.caption(use)
+                    if st.download_button(
+                        label + " (CSV)",
+                        self._report_exporter.export(
+                            {name: tables[number]}, CsvFormat()),
+                        file_name=file_name, mime=CsvFormat.mime_type,
+                        icon=":material/download:", key="download_" + name,
+                    ):
+                        self._log(ActivityLogger.EXPORTED, file_name)

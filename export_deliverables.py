@@ -1,4 +1,4 @@
-"""Makes five of the files the brief asks to be submitted.
+"""Makes seven of the files the brief asks to be submitted.
 
 Run from the Project folder with:  python export_deliverables.py
 
@@ -19,12 +19,17 @@ Run from the Project folder with:  python export_deliverables.py
    item graph give for the whole dataset: the tree's shape, its
    rankings and a range search; the graph's size and the breadth-first
    search from one item.
+6. deliverables/baskets-for-ai-list.csv and
+7. deliverables/baskets-for-ai-table.csv: every basket in the two
+   shapes AI tools read, the same files the Export page gives (one row
+   per basket with its items, and one row per basket with a 0 or 1 for
+   each item).
 
 Each file is made by the same calls the pages make, so it shows what
 the program really does. Everything is done in a temporary database, so
 the program's own database is never touched. Like timing.py, this
 script is for the submission only; the program does not use it (build
-log entries 177 and 197).
+log entries 177, 197 and 204).
 """
 
 import os
@@ -41,7 +46,11 @@ from basket_system.database_manager import DatabaseManager
 from basket_system.filter import Filter
 from basket_system.input_validator import InputValidator
 from basket_system.pages.sql_page import SqlPage
-from basket_system.report_exporter import ExcelFormat, ReportExporter
+from basket_system.report_exporter import (
+    CsvFormat,
+    ExcelFormat,
+    ReportExporter,
+)
 from basket_system.settings import Settings
 from basket_system.statistics_queries import StatisticsQueries
 
@@ -52,6 +61,8 @@ BASKETS_FILE = os.path.join(FOLDER, "cleaned-baskets.csv")
 SQL_FILE = os.path.join(FOLDER, "sql-examples.md")
 REPORT_FILE = os.path.join(FOLDER, "full-report.xlsx")
 EVIDENCE_FILE = os.path.join(FOLDER, "structure-evidence.md")
+AI_LIST_FILE = os.path.join(FOLDER, "baskets-for-ai-list.csv")
+AI_TABLE_FILE = os.path.join(FOLDER, "baskets-for-ai-table.csv")
 SCHEMA_HEADING = (
     "-- The database schema of the Supermarket Basket Data Management and\n"
     "-- AI-Ready Analytics System (SQLite): four tables and two indexes.\n"
@@ -270,11 +281,12 @@ def evidence_text(everything, in_range, links, item, low, high,
 
 def contents():
     """Load, clean and store the dataset in a temporary database and
-    return what goes into the five files, as a dictionary.
+    return what goes into the seven files, as a dictionary.
 
     "statements" and "baskets" are for the schema and the cleaned
     dataset; "sql" and "evidence" are the text of the two Markdown
-    files; "report" is the Excel file's bytes; "rows_received" is how
+    files; "report", "ai_list" and "ai_table" are the bytes of the
+    Excel file and the two files for AI tools; "rows_received" is how
     many rows the dataset file had.
     """
     settings = Settings("settings.ini")
@@ -294,7 +306,7 @@ def contents():
         algorithms = AlgorithmService(repository, queries, validator,
                                       settings)
         exporter = ReportExporter(BasketAnalytics(queries, validator),
-                                  algorithms)
+                                  algorithms, repository)
         made = {
             "statements": manager.schema(),
             "baskets": repository.find_baskets(Filter()),
@@ -310,6 +322,10 @@ def contents():
                 algorithms.item_links(EVIDENCE_ITEM, LIST_LENGTH),
                 EVIDENCE_ITEM, RANGE_LOW, RANGE_HIGH, LEVELS_SHOWN,
             ),
+            "ai_list": exporter.export(
+                {"list": exporter.basket_list()}, CsvFormat()),
+            "ai_table": exporter.export(
+                {"table": exporter.basket_table()}, CsvFormat()),
             "rows_received": cleaner.rows_received,
         }
         DatabaseManager._instance = None
@@ -317,7 +333,7 @@ def contents():
 
 
 def main():
-    """Make the five files and say what was saved."""
+    """Make the seven files and say what was saved."""
     made = contents()
     statements = made["statements"]
     baskets = made["baskets"]
@@ -332,6 +348,10 @@ def main():
         file.write(made["report"])
     with open(EVIDENCE_FILE, "w", encoding="utf-8") as file:
         file.write(made["evidence"])
+    with open(AI_LIST_FILE, "wb") as file:
+        file.write(made["ai_list"])
+    with open(AI_TABLE_FILE, "wb") as file:
+        file.write(made["ai_table"])
 
     quantities = 0
     for line in lines:
@@ -347,6 +367,8 @@ def main():
           + str(len(SqlPage.EXAMPLE_QUERIES)) + " queries)")
     print("Full report saved: " + REPORT_FILE)
     print("Structure evidence saved: " + EVIDENCE_FILE)
+    print("Files for AI tools saved: " + AI_LIST_FILE + ", "
+          + AI_TABLE_FILE)
 
 
 if __name__ == "__main__":
