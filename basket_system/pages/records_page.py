@@ -226,6 +226,7 @@ class RecordsPage(Page):
             except ActivityLoggerError as error:
                 # The basket is deleted; only the log line is missing.
                 notice = notice + " " + str(error) + "."
+                self._log_failed(error)
             self._basket_was_changed(notice)
         if cancel_column.button("Cancel", width="stretch"):
             st.rerun()

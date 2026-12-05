@@ -45,13 +45,20 @@ class ScreenPart:
         try:
             self._activity_logger.log(action, detail)
         except ActivityLoggerError as error:
-            # Kept apart from the dataset's problems, so it is not shown
-            # as one; the first failure is kept until a write works.
-            if st.session_state["log_problem"] is None:
-                st.session_state["log_problem"] = str(error)
-            return
-        # The log can be written again.
-        st.session_state["log_problem"] = None
+            self._log_failed(error)
+
+    def _log_failed(self, error):
+        """Remember that a line could not be written to the activity
+        log, so the Overview and Activity log pages say so.
+
+        Kept apart from the dataset's problems, so it is not shown as
+        one. The first failure is kept for the rest of the visit, even
+        if later lines are written: the line it lost is still missing.
+        Used by _log and by the basket changes, which the repository
+        logs itself (Observer pattern).
+        """
+        if st.session_state["log_problem"] is None:
+            st.session_state["log_problem"] = str(error)
 
     def _sentence(self, message):
         """Return message ending in a full stop, so another sentence can

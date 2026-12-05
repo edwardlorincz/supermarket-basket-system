@@ -106,12 +106,20 @@ class BasketForm(ScreenPart):
             )
 
         st.caption("Items and quantities")
+        line_numbers = st.session_state["form_lines"]
         try:
             item_names = self._basket_repository.item_names()
+            st.session_state["form_item_names"] = item_names
         except (BasketRepositoryError, DatabaseManagerError) as error:
             st.error(self._plain(str(error)))
-            return
-        line_numbers = st.session_state["form_lines"]
+            # The form is still drawn, with the choices it last had:
+            # Streamlit forgets the value of a field that is not drawn,
+            # or whose choices change, so either would empty the lines.
+            item_names = st.session_state.get("form_item_names", [])
+            for number in line_numbers:
+                chosen = st.session_state.get(key + "item_" + str(number))
+                if chosen is not None and chosen not in item_names:
+                    item_names = item_names + [chosen]
         entered = []
         for number in line_numbers:
             item_key = key + "item_" + str(number)
@@ -234,4 +242,5 @@ class BasketForm(ScreenPart):
         except ActivityLoggerError as error:
             # The basket is saved; only the log line is missing.
             notice = notice + " " + str(error) + "."
+            self._log_failed(error)
         self._basket_was_changed(notice)

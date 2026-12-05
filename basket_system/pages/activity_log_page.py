@@ -30,8 +30,8 @@ class ActivityLogPage(Page):
         # A line the log could not take earlier in this visit.
         if st.session_state["log_problem"] is not None:
             st.warning(self._plain(self._sentence(
-                st.session_state["log_problem"])) + " The action itself "
-                "was done; only its line is missing from the log.")
+                st.session_state["log_problem"])) + " Something done or "
+                "tried in this visit has no line in the log below.")
         kinds = list(ActivityLogger.KINDS)
         try:
             everything = self._activity_logger.entries()

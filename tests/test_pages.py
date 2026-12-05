@@ -746,6 +746,35 @@ class TestRecordsActions(PageTestCase):
         self.assertTrue(app.error[0].value.startswith(
             "The items could not be read"))
 
+    def test_the_form_keeps_its_lines_after_a_read_error(self):
+        app = self.open("Update form")
+        item = self.widget(app.selectbox, "form_", "_item_0").value
+        path = os.path.join(self.folder.name, "test.db")
+        con = sqlite3.connect(path)
+        con.execute('ALTER TABLE "items" RENAME COLUMN "name" TO "gone"')
+        con.commit()
+        app = app.run()
+        self.assertTrue(app.error[0].value.startswith(
+            "The items could not be read"))
+        self.button(app, "Save")
+        con.execute('ALTER TABLE "items" RENAME COLUMN "gone" TO "name"')
+        con.commit()
+        con.close()
+        app = app.run()
+        self.no_errors(app)
+        self.assertEqual(
+            self.widget(app.selectbox, "form_", "_item_0").value, item)
+
+    def test_a_basket_change_the_log_cannot_take_is_remembered(self):
+        app = self.open("Delete pop-up")
+        path = os.path.join(self.folder.name, "activity.log")
+        os.remove(path)
+        os.mkdir(path)
+        app = self.button(app, "Confirm").click().run()
+        self.assertEqual(self.repository().count_baskets(), 14962)
+        self.assertTrue(app.session_state["log_problem"].startswith(
+            "The activity log could not be written"))
+
     def test_updating_a_basket(self):
         app = self.open("Update form")
         member = self.widget(app.text_input, "form_", "_member").value
@@ -847,12 +876,26 @@ class TestOtherPageActions(PageTestCase):
         self.assertTrue(app.session_state["log_problem"].startswith(
             "The activity log could not be written"))
 
+    def test_the_log_warning_stays_after_a_later_line_is_written(self):
+        # The first line is still missing, so the warning is kept.
+        app = self.open("SQL queries")
+        path = os.path.join(self.folder.name, "activity.log")
+        os.remove(path)
+        os.mkdir(path)
+        app.text_area(key="sql_text").input("SELECT 1").run()
+        app = self.button(app, "Run query").click().run()
+        os.rmdir(path)
+        app.text_area(key="sql_text").input("SELECT 2").run()
+        app = self.button(app, "Run query").click().run()
+        self.assertTrue(app.session_state["log_problem"].startswith(
+            "The activity log could not be written"))
+
     def test_the_overview_and_activity_log_say_the_log_failed(self):
         message = "The activity log could not be written: x.log"
         for title, ending in [
                 ("Overview", " The Activity log page has the details."),
-                ("Activity log", " The action itself was done; only its "
-                                 "line is missing from the log.")]:
+                ("Activity log", " Something done or tried in this "
+                                 "visit has no line in the log below.")]:
             app = self.open(title)
             app.session_state["log_problem"] = message
             app = app.run()
