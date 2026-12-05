@@ -1,4 +1,4 @@
-"""Makes two of the files the brief asks to be submitted.
+"""Makes five of the files the brief asks to be submitted.
 
 Run from the Project folder with:  python export_deliverables.py
 
@@ -11,10 +11,20 @@ Run from the Project folder with:  python export_deliverables.py
    and date order. It is made by the program's own classes: DataLoader
    reads the file, DataCleaner cleans it and BasketRepository stores it
    and reads it back.
+3. deliverables/sql-examples.md: the example queries on the SQL queries
+   page, each with the result the program gives for it.
+4. deliverables/full-report.xlsx: the full report the Export page
+   gives, one sheet for each section.
+5. deliverables/structure-evidence.md: what the search tree and the
+   item graph give for the whole dataset: the tree's shape, its
+   rankings and a range search; the graph's size and the breadth-first
+   search from one item.
 
-Everything is done in a temporary database, so the program's own
-database is never touched. Like timing.py, this script is for the
-submission only; the program does not use it (build log entry 177).
+Each file is made by the same calls the pages make, so it shows what
+the program really does. Everything is done in a temporary database, so
+the program's own database is never touched. Like timing.py, this
+script is for the submission only; the program does not use it (build
+log entries 177 and 197).
 """
 
 import os
@@ -22,24 +32,42 @@ import tempfile
 
 import pandas as pd
 
+from basket_system.algorithm_service import AlgorithmService
+from basket_system.basket_analytics import BasketAnalytics
 from basket_system.basket_repository import BasketRepository
 from basket_system.data_cleaner import DataCleaner
 from basket_system.data_loader import DataLoader
 from basket_system.database_manager import DatabaseManager
 from basket_system.filter import Filter
 from basket_system.input_validator import InputValidator
+from basket_system.pages.sql_page import SqlPage
+from basket_system.report_exporter import ExcelFormat, ReportExporter
 from basket_system.settings import Settings
+from basket_system.statistics_queries import StatisticsQueries
 
 
 FOLDER = "deliverables"
 SCHEMA_FILE = os.path.join(FOLDER, "schema.sql")
 BASKETS_FILE = os.path.join(FOLDER, "cleaned-baskets.csv")
+SQL_FILE = os.path.join(FOLDER, "sql-examples.md")
+REPORT_FILE = os.path.join(FOLDER, "full-report.xlsx")
+EVIDENCE_FILE = os.path.join(FOLDER, "structure-evidence.md")
 SCHEMA_HEADING = (
     "-- The database schema of the Supermarket Basket Data Management and\n"
     "-- AI-Ready Analytics System (SQLite): four tables and two indexes.\n"
     "-- Made by export_deliverables.py from a database the program had\n"
     "-- just created, so it matches the program exactly.\n"
 )
+# A query's result is cut to this many rows in sql-examples.md.
+ROWS_SHOWN = 10
+# What structure-evidence.md shows: the item the searches start from,
+# the range of the range search, and how long each list is.
+EVIDENCE_ITEM = "whole milk"
+RANGE_LOW = 500
+RANGE_HIGH = 1000
+LIST_LENGTH = 5
+# How many levels of the tree are written out.
+LEVELS_SHOWN = 3
 
 
 def basket_lines(baskets):
@@ -75,11 +103,184 @@ def schema_text(statements):
     return text
 
 
-def main():
-    """Load, clean and store the dataset, then write both files."""
+def markdown_table(headings, rows):
+    """Return a table written in Markdown, as text ending in a new line.
+
+    headings is a list of column names and rows a list of rows, each a
+    list of values in the same order. A "|" inside a value would end
+    its cell early, so it is written with a backslash in front.
+    """
+    lines = ["| " + " | ".join(headings) + " |"]
+    dashes = []
+    for _ in headings:
+        dashes.append("---")
+    lines.append("| " + " | ".join(dashes) + " |")
+    for row in rows:
+        cells = []
+        for value in row:
+            cells.append(str(value).replace("|", "\\|"))
+        lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines) + "\n"
+
+
+def sql_examples_text(examples, run_query, rows_shown):
+    """Return the text of sql-examples.md.
+
+    examples is {name: query}, as on the SQL queries page. run_query is
+    a function that takes a query and returns {"columns", "rows"}, as
+    BasketRepository.run_select does. Each result is cut to rows_shown
+    rows, with a line saying how many rows there were.
+    """
+    text = (
+        "# Example SQL queries and their outputs\n\n"
+        "These are the example queries on the program's SQL queries "
+        "page, run on the whole cleaned dataset. Made by "
+        "`export_deliverables.py` through the same call the page "
+        "makes, so each output is what the program shows.\n"
+    )
+    number = 0
+    for name in examples:
+        number = number + 1
+        result = run_query(examples[name])
+        total = len(result["rows"])
+        text = text + "\n## " + str(number) + ". " + name + "\n\n"
+        text = text + "```sql\n" + examples[name] + "\n```\n\n"
+        text = text + markdown_table(result["columns"],
+                                     result["rows"][:rows_shown])
+        if total == 1:
+            text = text + "\n1 row.\n"
+        elif total > rows_shown:
+            text = (text + "\nThe first " + str(rows_shown) + " of "
+                    + format(total, ",") + " rows.\n")
+        else:
+            text = text + "\n" + str(total) + " rows.\n"
+    return text
+
+
+def item_rows(items):
+    """Return the rows for a table of ranked items.
+
+    A share that rounds to nothing is written "under 0.1%", as the
+    Statistics page writes it.
+    """
+    rows = []
+    for item in items:
+        share = str(item["share"]) + "%"
+        if item["share"] < 0.1:
+            share = "under 0.1%"
+        rows.append([item["item"], format(item["baskets"], ","), share])
+    return rows
+
+
+def evidence_text(everything, in_range, links, item, low, high,
+                  levels_shown):
+    """Return the text of structure-evidence.md.
+
+    everything and in_range are what AlgorithmService.item_statistics
+    gives for every item and for the items in low to high baskets;
+    links is what item_links gives for item.
+    """
+    item_headings = ["Item", "Baskets", "Share of baskets"]
+    text = (
+        "# Evidence of the data structures and the algorithm\n\n"
+        "What the program's search tree and item graph give for the "
+        "whole cleaned dataset. Made by `export_deliverables.py` "
+        "through the same calls the Statistics and Item links pages "
+        "make (`AlgorithmService.item_statistics` and `item_links`).\n"
+        "\n## 1. The search tree (`SearchTree`)\n\n"
+        "A binary search tree of the items, ordered by how many "
+        "baskets each is in. Items in the same number of baskets "
+        "share a node.\n\n"
+    )
+    text = text + markdown_table(["Fact", "Value"], [
+        ["Items", everything["items"]],
+        ["Nodes (different counts)", everything["worst_height"]],
+        ["Levels in this tree", everything["height"]],
+        ["Fewest levels possible", everything["best_height"]],
+        ["Levels if the counts were added in sorted order",
+         everything["worst_height"]],
+    ])
+    text = text + "\nThe top of the tree, level by level:\n\n"
+    level_rows = []
+    for number in range(len(everything["levels"])):
+        if number == levels_shown:
+            break
+        counts = []
+        for count in everything["levels"][number]:
+            counts.append(format(count, ","))
+        level_rows.append([number + 1, ", ".join(counts)])
+    text = text + markdown_table(["Level", "Counts"], level_rows)
+    text = (text + "\nMost purchased (the in-order walk, read from its "
+            "end):\n\n")
+    text = text + markdown_table(item_headings,
+                                 item_rows(everything["most_purchased"]))
+    text = (text + "\nLeast purchased (the in-order walk, read from "
+            "its start):\n\n")
+    text = text + markdown_table(item_headings,
+                                 item_rows(everything["least_purchased"]))
+    text = (
+        text + "\nRange search: items in " + format(low, ",") + " to "
+        + format(high, ",") + " baskets. The search opens only the "
+        "branches that can hold such a count. It finds "
+        + str(in_range["items_in_range"]) + " of the "
+        + str(in_range["items"]) + " items; the most purchased of "
+        "them:\n\n"
+    )
+    text = text + markdown_table(item_headings,
+                                 item_rows(in_range["most_purchased"]))
+
+    facts = links["facts"]
+    text = (
+        text + "\n## 2. The item graph (`ItemGraph`) and the "
+        "breadth-first search\n\n"
+        "Each item is a node. Two items are joined when a basket "
+        "holds both, and the weight of the link is how many baskets "
+        "do.\n\n"
+    )
+    text = text + markdown_table(["Fact", "Value"], [
+        ["Items (nodes)", facts["items"]],
+        ["Pairs bought together at least once (links)",
+         format(facts["pairs"], ",")],
+        ["Strong links (the ones the search follows)",
+         facts["strong_links"]],
+        ["Items bought with " + item + " at least once",
+         facts["degree"]],
+    ])
+    text = (text + "\nBought with " + item + " more often than chance "
+            "(highest lift first):\n\n")
+    bought_rows = []
+    for row in links["also_bought"]:
+        bought_rows.append([row["item"], row["together"], row["lift"]])
+    text = text + markdown_table(["Item", "Baskets together", "Lift"],
+                                 bought_rows)
+    text = (
+        text + "\nBreadth-first search from " + item + " over the "
+        "strong links. Step 1 items are linked to " + item
+        + " itself; step 2 items are linked to a step 1 item.\n\n"
+    )
+    related_rows = []
+    for row in links["related"]:
+        related_rows.append([row["item"], row["step"], row["through"],
+                             row["lift"]])
+    text = text + markdown_table(
+        ["Item", "Step", "Reached through", "Lift of that link"],
+        related_rows)
+    return text
+
+
+def contents():
+    """Load, clean and store the dataset in a temporary database and
+    return what goes into the five files, as a dictionary.
+
+    "statements" and "baskets" are for the schema and the cleaned
+    dataset; "sql" and "evidence" are the text of the two Markdown
+    files; "report" is the Excel file's bytes; "rows_received" is how
+    many rows the dataset file had.
+    """
     settings = Settings("settings.ini")
     rows = DataLoader(settings.dataset_path).load()
-    cleaner = DataCleaner(InputValidator(), settings.date_format)
+    validator = InputValidator()
+    cleaner = DataCleaner(validator, settings.date_format)
     records = cleaner.clean(rows)
 
     with tempfile.TemporaryDirectory() as folder:
@@ -89,15 +290,48 @@ def main():
         )
         repository = BasketRepository(manager)
         repository.replace_all_baskets(records)
-        statements = manager.schema()
-        baskets = repository.find_baskets(Filter())
+        queries = StatisticsQueries(manager)
+        algorithms = AlgorithmService(repository, queries, validator,
+                                      settings)
+        exporter = ReportExporter(BasketAnalytics(queries, validator),
+                                  algorithms)
+        made = {
+            "statements": manager.schema(),
+            "baskets": repository.find_baskets(Filter()),
+            "sql": sql_examples_text(SqlPage.EXAMPLE_QUERIES,
+                                     repository.run_select, ROWS_SHOWN),
+            "report": exporter.export(exporter.report_sections(),
+                                      ExcelFormat()),
+            "evidence": evidence_text(
+                algorithms.item_statistics(Filter(), None, None,
+                                           LIST_LENGTH),
+                algorithms.item_statistics(Filter(), RANGE_LOW,
+                                           RANGE_HIGH, LIST_LENGTH),
+                algorithms.item_links(EVIDENCE_ITEM, LIST_LENGTH),
+                EVIDENCE_ITEM, RANGE_LOW, RANGE_HIGH, LEVELS_SHOWN,
+            ),
+            "rows_received": cleaner.rows_received,
+        }
         DatabaseManager._instance = None
+    return made
 
+
+def main():
+    """Make the five files and say what was saved."""
+    made = contents()
+    statements = made["statements"]
+    baskets = made["baskets"]
     lines = basket_lines(baskets)
     os.makedirs(FOLDER, exist_ok=True)
     with open(SCHEMA_FILE, "w", encoding="utf-8") as file:
         file.write(schema_text(statements))
     pd.DataFrame(lines).to_csv(BASKETS_FILE, index=False)
+    with open(SQL_FILE, "w", encoding="utf-8") as file:
+        file.write(made["sql"])
+    with open(REPORT_FILE, "wb") as file:
+        file.write(made["report"])
+    with open(EVIDENCE_FILE, "w", encoding="utf-8") as file:
+        file.write(made["evidence"])
 
     quantities = 0
     for line in lines:
@@ -107,8 +341,12 @@ def main():
     print("Cleaned dataset saved: " + BASKETS_FILE)
     print("  " + str(len(lines)) + " basket lines in " + str(len(baskets))
           + " baskets; quantities add up to " + str(quantities)
-          + ", the rows in the dataset file (" + str(cleaner.rows_received)
-          + ")")
+          + ", the rows in the dataset file ("
+          + str(made["rows_received"]) + ")")
+    print("SQL examples saved: " + SQL_FILE + " ("
+          + str(len(SqlPage.EXAMPLE_QUERIES)) + " queries)")
+    print("Full report saved: " + REPORT_FILE)
+    print("Structure evidence saved: " + EVIDENCE_FILE)
 
 
 if __name__ == "__main__":

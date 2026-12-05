@@ -127,7 +127,7 @@ by suggestions based on what is in the basket (confidence 23.3%, lift
 
 ## Deliverable files
 
-`export_deliverables.py` makes two of the files the brief asks for, in
+`export_deliverables.py` makes five of the files the brief asks for, in
 the `deliverables` folder, without touching the program's own database:
 
 ```bash
@@ -138,6 +138,12 @@ python export_deliverables.py
 |---|---|
 | `deliverables/schema.sql` | The four tables and two indexes, read back from a database the program has just made |
 | `deliverables/cleaned-baskets.csv` | The cleaned dataset: one row per basket line (basket code, member, date, item, quantity), 38,006 lines |
+| `deliverables/sql-examples.md` | The six example queries from the SQL queries page, each with its output |
+| `deliverables/full-report.xlsx` | The full report the Export page gives: ten sheets of statistics and item links |
+| `deliverables/structure-evidence.md` | What the search tree and the item graph give: the tree's shape, its rankings and a range search; the graph's size and the breadth-first search from whole milk |
+
+Each file is made through the same calls the pages make, and a test
+checks that the saved files match what the script makes now.
 
 ## Folder layout
 
@@ -145,7 +151,7 @@ python export_deliverables.py
 |---|---|
 | `main.py` | Starts the program: makes the objects and starts the interface |
 | `basket_system/` | One file per class or small family of classes: eighteen files for the data, database, analysis and router (the two that write SQL about baskets, `BasketRepository` and `StatisticsQueries`, share the `BasketStore` base class), and `pages/` with the eight page classes, their `Page` and `ScreenPart` bases, `FiltersBar` and `BasketForm` |
-| `tests/` | One test file for each data, database and analysis class (`BasketStore` is tested with `StatisticsQueries`, and `Observer` through the classes that use it), `test_pages.py` for the router and every page, and one for `recommender_test.py` |
+| `tests/` | One test file for each data, database and analysis class (`BasketStore` is tested with `StatisticsQueries`, and `Observer` through the classes that use it), `test_pages.py` for the router and every page, and one each for `recommender_test.py` and `export_deliverables.py` |
 | `data/` | The dataset CSV, and the database the program makes |
 | `logs/` | The activity log, made the first time the program runs |
 | `static/` | The two fonts (Fraunces, Space Grotesk, with their licences) and the logo, so the program needs no internet |
@@ -153,4 +159,4 @@ python export_deliverables.py
 | `requirements.txt` | The packages to install, with their versions |
 | `timing.py` | The timing script |
 | `recommender_test.py` | The recommender test script |
-| `export_deliverables.py`, `deliverables/` | The script that makes the schema and cleaned dataset files, and those files |
+| `export_deliverables.py`, `deliverables/` | The script that makes the five deliverable files, and those files |
