@@ -106,7 +106,11 @@ class BasketForm(ScreenPart):
             )
 
         st.caption("Items and quantities")
-        item_names = self._basket_repository.item_names()
+        try:
+            item_names = self._basket_repository.item_names()
+        except (BasketRepositoryError, DatabaseManagerError) as error:
+            st.error(self._plain(str(error)))
+            return
         line_numbers = st.session_state["form_lines"]
         entered = []
         for number in line_numbers:
@@ -156,8 +160,12 @@ class BasketForm(ScreenPart):
         counted as new.
         """
         problems = []
-        known_names = self._basket_repository.item_names(
-            include_unused=True)
+        try:
+            known_names = self._basket_repository.item_names(
+                include_unused=True)
+        except (BasketRepositoryError, DatabaseManagerError) as error:
+            st.error(self._plain(str(error)))
+            return
 
         reason = self._input_validator.check_member_number(member_text)
         if reason is not None:

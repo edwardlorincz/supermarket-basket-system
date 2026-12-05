@@ -38,14 +38,27 @@ class ScreenPart:
     def _log(self, action, detail):
         """Write one line to the activity log.
 
-        If the log cannot be written, say so on the page; the action
-        itself has already happened and is not undone.
+        If the log cannot be written, the Overview and Activity log
+        pages say so; the action itself has already happened and is not
+        undone.
         """
         try:
             self._activity_logger.log(action, detail)
         except ActivityLoggerError as error:
-            if st.session_state["problem"] is None:
-                st.session_state["problem"] = str(error)
+            # Kept apart from the dataset's problems, so it is not shown
+            # as one; the first failure is kept until a write works.
+            if st.session_state["log_problem"] is None:
+                st.session_state["log_problem"] = str(error)
+            return
+        # The log can be written again.
+        st.session_state["log_problem"] = None
+
+    def _sentence(self, message):
+        """Return message ending in a full stop, so another sentence can
+        follow it. Most error messages are written without one."""
+        if message.endswith("."):
+            return message
+        return message + "."
 
     def _stored_date(self, chosen_date):
         """Return a date from a date picker as YYYY-MM-DD text, or None."""
@@ -111,7 +124,8 @@ class ScreenPart:
             return self.TABLE_HEIGHT
         return height
 
-    def _plain(self, text):
+    @staticmethod
+    def _plain(text):
         """Return text with a backslash before each mark Streamlit would
         read as formatting, so a name such as my*file.csv is shown as it
         is written. $ (a formula) is such a mark, and so are . ) + -
@@ -119,9 +133,14 @@ class ScreenPart:
         backslash does not stop an emoji code such as :smile: or a link
         made from an e-mail address or a www name, so a zero-width space
         (which is not seen) goes after each colon and @, and before each
-        full stop. DataCleaner.tidy_item_name removes it again from a
-        name copied from the page. Used wherever a typed value, a file
-        name or a message holding one is shown."""
+        full stop. A name copied from the page and typed back in has it
+        removed again: by DataCleaner.tidy_item_name in the basket form,
+        and by SqlPage in a query. Used wherever a typed value, a file
+        name or a message holding one is shown.
+
+        A static method (the OOP lab), as it needs nothing from the
+        object, so the start-up error, shown before any page is made,
+        can use it too."""
         shown = ""
         for character in text:
             if character == ".":

@@ -27,6 +27,11 @@ class ActivityLogPage(Page):
             "Every change, download, query, load and reset, newest first, "
             "from " + os.path.basename(self._settings.log_path) + "."
         )
+        # A line the log could not take earlier in this visit.
+        if st.session_state["log_problem"] is not None:
+            st.warning(self._plain(self._sentence(
+                st.session_state["log_problem"])) + " The action itself "
+                "was done; only its line is missing from the log.")
         kinds = list(ActivityLogger.KINDS)
         try:
             everything = self._activity_logger.entries()

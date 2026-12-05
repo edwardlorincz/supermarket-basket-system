@@ -66,8 +66,8 @@ the files for AI tools always use every basket.
 
 The tables of baskets, statistics, item links, query results, key
 findings and log entries each have a **Download CSV** button. Changes to
-baskets, downloads and SQL queries are written to `logs/activity.log`,
-shown on the Activity log page.
+baskets, downloads, SQL queries, dataset loads and resets are written to
+`logs/activity.log`, shown on the Activity log page.
 
 ## The two settings files
 

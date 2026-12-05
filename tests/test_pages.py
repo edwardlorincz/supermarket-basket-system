@@ -11,6 +11,7 @@ through the screen (build log entry 182).
 """
 
 import os
+import sqlite3
 import tempfile
 import unittest
 from datetime import date
@@ -734,6 +735,17 @@ class TestRecordsActions(PageTestCase):
         self.assertTrue("member number" in messages.lower())
         self.assertEqual(self.repository().count_baskets(), 14963)
 
+    def test_a_database_that_cannot_be_read_is_said_in_the_form(self):
+        app = self.open("Add form")
+        con = sqlite3.connect(os.path.join(self.folder.name, "test.db"))
+        con.execute('ALTER TABLE "items" RENAME COLUMN "name" TO "gone"')
+        con.commit()
+        con.close()
+        app = app.run()
+        self.assertEqual([item.value for item in app.exception], [])
+        self.assertTrue(app.error[0].value.startswith(
+            "The items could not be read"))
+
     def test_updating_a_basket(self):
         app = self.open("Update form")
         member = self.widget(app.text_input, "form_", "_member").value
@@ -812,6 +824,40 @@ class TestOtherPageActions(PageTestCase):
         self.assertTrue(app.error[0].value.startswith(
             "Only SELECT queries can be run here; this one starts with "
             "\\*\\*DROP\\*\\*"))
+
+    def test_a_name_copied_from_the_page_still_matches(self):
+        # The page shows "artif. sweetener" with a zero-width space
+        # before the full stop; a copied name carries it.
+        app = self.open("SQL queries")
+        app.text_area(key="sql_text").input(
+            "SELECT COUNT(*) AS n FROM items "
+            "WHERE name = 'artif\u200b. sweetener'").run()
+        app = self.button(app, "Run query").click().run()
+        self.no_errors(app)
+        self.assertEqual(list(app.dataframe[0].value["n"]), [1])
+
+    def test_a_log_that_cannot_be_written_is_not_a_dataset_problem(self):
+        app = self.open("SQL queries")
+        path = os.path.join(self.folder.name, "activity.log")
+        os.remove(path)
+        os.mkdir(path)
+        app.text_area(key="sql_text").input("SELECT 1").run()
+        app = self.button(app, "Run query").click().run()
+        self.assertEqual(app.session_state["problem"], None)
+        self.assertTrue(app.session_state["log_problem"].startswith(
+            "The activity log could not be written"))
+
+    def test_the_overview_and_activity_log_say_the_log_failed(self):
+        message = "The activity log could not be written: x.log"
+        for title, ending in [
+                ("Overview", " The Activity log page has the details."),
+                ("Activity log", " The action itself was done; only its "
+                                 "line is missing from the log.")]:
+            app = self.open(title)
+            app.session_state["log_problem"] = message
+            app = app.run()
+            said = [shown(item.value) for item in app.warning]
+            self.assertTrue(message + "." + ending in said, title)
 
     def test_no_old_result_under_an_empty_box(self):
         app = self.open("SQL queries")
@@ -1027,6 +1073,42 @@ class TestPlain(unittest.TestCase):
         for text in ["a*b*", "size:large", "2015. baskets.csv",
                      "orders@shop.com.csv", "$x$ tea"]:
             self.assertEqual(shown(self.part._plain(text)), text)
+
+
+class TestSentence(unittest.TestCase):
+    """ScreenPart._sentence ends a message with one full stop (build log
+    entry 222)."""
+
+    def setUp(self):
+        self.part = ScreenPart(None, None)
+
+    def test_a_full_stop_is_added(self):
+        self.assertEqual(self.part._sentence("File not found: a.csv"),
+                         "File not found: a.csv.")
+
+    def test_a_message_with_one_keeps_it(self):
+        self.assertEqual(self.part._sentence("No rows."), "No rows.")
+
+
+def start_up_error_script():
+    """Show the start-up error, as main.py does when the system cannot
+    start."""
+    from basket_system.user_interface import UserInterface
+
+    UserInterface.show_start_up_error(
+        "The database could not be opened: /Users/a_b/x@y.com/*db*")
+
+
+class TestStartUpError(unittest.TestCase):
+    """The start-up error is shown as written (build log entry 222)."""
+
+    def test_it_is_shown_as_written(self):
+        app = AppTest.from_function(start_up_error_script,
+                                    default_timeout=60).run()
+        self.assertEqual(
+            shown(app.error[0].value),
+            "The database could not be opened: /Users/a_b/x@y.com/*db*")
+        self.assertTrue("\\*db\\*" in app.error[0].value)
 
 
 class TestColumnNames(unittest.TestCase):

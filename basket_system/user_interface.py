@@ -117,7 +117,7 @@ class UserInterface:
         """Show why the system could not start, and nothing else."""
         st.set_page_config(page_title=Page.SYSTEM_NAME)
         st.title("The system could not start")
-        st.error(message)
+        st.error(Page._plain(message))
 
     def run(self):
         """Draw the top bar and the page the user is on."""
@@ -135,6 +135,9 @@ class UserInterface:
         DatasetPage.start_up) and set up what the pages remember
         between clicks. Later reruns change nothing here."""
         if "cleaning_report" not in st.session_state:
+            # Why the activity log could not be written, if it could
+            # not; set first, as loading the dataset writes to the log.
+            st.session_state["log_problem"] = None
             self._dataset_page.start_up()
             # What the Filters bar (shared by Records, Statistics and
             # Item links), the basket form and the Records table

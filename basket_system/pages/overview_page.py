@@ -40,10 +40,13 @@ class OverviewPage(Page):
         the whole dataset."""
         st.title(self._page_title("Overview"))
         if st.session_state["problem"] is not None:
-            st.warning(
-                self._plain(st.session_state["problem"]) + " The Dataset "
-                "page has the details."
-            )
+            st.warning(self._plain(self._sentence(
+                st.session_state["problem"])) + " The Dataset page has "
+                "the details.")
+        if st.session_state["log_problem"] is not None:
+            st.warning(self._plain(self._sentence(
+                st.session_state["log_problem"])) + " The Activity log "
+                "page has the details.")
         everything = Filter()
         try:
             totals = self._basket_analytics.filter_totals(everything)
