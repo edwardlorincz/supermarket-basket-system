@@ -33,8 +33,10 @@ def page_script(folder, title, date_format):
     date_format is None to use the one in settings.ini, or another
     format to see what a wrong setting does.
 
-    Three titles are not pages but the pop-ups on the Records page:
-    "Add form", "Update form" and "Delete pop-up". In the program a
+    Four titles are not pages but pop-ups: "Add form", "Update form"
+    and "Delete pop-up" on the Records page, and "Upload pop-up" on the
+    Dataset page, which is given the file upload.csv in folder as if it
+    had been uploaded (AppTest cannot upload a file). In the program a
     pop-up redraws on its own when a button in it is pressed; AppTest
     always reruns the whole script, so here the pop-up's contents are
     drawn on every run instead, for the first basket in the table.
@@ -93,6 +95,10 @@ def page_script(folder, title, date_format):
         records._form._basket_form(st.session_state["test_code"])
     elif title == "Delete pop-up":
         records._delete_pop_up(basket)
+    elif title == "Upload pop-up":
+        with open(os.path.join(folder, "upload.csv"), "rb") as file:
+            content = file.read()
+        interface._dataset_page._upload_pop_up("my-baskets.csv", content)
     else:
         interface._pages[title].draw()
 
@@ -339,6 +345,101 @@ class TestItemLinksFilters(PageTestCase):
             if item.key is not None and "_chip_" in item.key:
                 chips.append(item.label)
         self.assertEqual(chips, ["Year: 2014"])
+
+
+class TestLoadADifferentFile(PageTestCase):
+    """Loading a different CSV file once from the Dataset page (build
+    log entry 210)."""
+
+    GOOD_FILE = (
+        "Member_number,Date,itemDescription\n"
+        "1000,01-03-2015,whole milk\n"
+        "1000,01-03-2015,bread\n"
+        "1000,01-03-2015,bread\n"
+        "2000,02-03-2015,soda\n"
+        "3000,99-03-2015,eggs\n"
+    )
+
+    def write_upload(self, text):
+        """Put text where the Upload pop-up reads its file."""
+        with open(os.path.join(self.folder.name, "upload.csv"), "w",
+                  encoding="utf-8") as file:
+            file.write(text)
+
+    def log_text(self):
+        """Return the test's activity log as one piece of text."""
+        path = os.path.join(self.folder.name, "activity.log")
+        with open(path, encoding="utf-8") as file:
+            return file.read()
+
+    def test_the_section_is_on_the_dataset_page(self):
+        app = self.open("Dataset")
+        self.no_errors(app)
+        headings = [item.value for item in app.subheader]
+        self.assertTrue("Load a different file" in headings)
+        self.assertEqual(len(app.get("file_uploader")), 1)
+
+    def test_the_pop_up_says_what_the_file_holds(self):
+        self.write_upload(self.GOOD_FILE)
+        app = self.open("Upload pop-up")
+        self.no_errors(app)
+        said = " ".join(item.value for item in app.markdown)
+        # 5 rows: the bad date is left out, the second bread merged.
+        self.assertTrue("my-baskets.csv: 5 rows read, 1 left out, 1 "
+                        "repeats merged, 3 basket lines kept." in said)
+        self.button(app, "Confirm")
+        # Nothing changes until Confirm.
+        self.assertEqual(self.repository().count_baskets(), 14963)
+
+    def test_confirm_replaces_the_baskets_with_the_file(self):
+        self.write_upload(self.GOOD_FILE)
+        app = self.button(self.open("Upload pop-up"), "Confirm").click()
+        app.run()
+        baskets = self.repository().find_baskets(Filter())
+        codes = []
+        for basket in baskets:
+            codes.append(basket["basket_code"])
+        self.assertEqual(sorted(codes),
+                         ["1000_2015-03-01", "2000_2015-03-02"])
+        self.assertTrue("Dataset loaded | 3 basket lines from "
+                        "my-baskets.csv (uploaded)" in self.log_text())
+
+    def test_a_file_without_the_columns_is_refused(self):
+        self.write_upload("Member,When,What\n1000,01-03-2015,milk\n")
+        app = self.open("Upload pop-up")
+        errors = [item.value for item in app.error]
+        self.assertEqual(errors,
+                         ["Dataset file has no column called Member_number"])
+        labels = [item.label for item in app.button]
+        self.assertFalse("Confirm" in labels)
+        self.assertEqual(self.repository().count_baskets(), 14963)
+
+    def test_a_file_with_no_usable_row_is_refused(self):
+        self.write_upload("Member_number,Date,itemDescription\n"
+                          "1000,99-99-2015,milk\n")
+        app = self.open("Upload pop-up")
+        errors = [item.value for item in app.error]
+        self.assertEqual(errors,
+                         ["No row of my-baskets.csv could be used (1 row "
+                          "read)."])
+        labels = [item.label for item in app.button]
+        self.assertFalse("Confirm" in labels)
+        self.assertEqual(self.repository().count_baskets(), 14963)
+
+    def test_a_reset_afterwards_offers_the_dataset_file_back(self):
+        # AppTest cannot press a button inside the reset pop-up (see
+        # test_the_reset_warning_appears), so the warning is checked:
+        # after the upload it offers every basket of the dataset file.
+        self.write_upload(self.GOOD_FILE)
+        self.button(self.open("Upload pop-up"), "Confirm").click().run()
+        self.assertEqual(self.repository().count_baskets(), 2)
+        app = self.open("Dataset")
+        app = self.button(app, "Reset to dataset file").click().run()
+        self.no_errors(app)
+        said = " ".join(item.value for item in app.markdown)
+        self.assertTrue("are in the file but not in the database. They "
+                        "will be added." in said)
+        self.button(app, "Confirm")
 
 
 class TestBasketLines(PageTestCase):

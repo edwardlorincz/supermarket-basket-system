@@ -2,16 +2,20 @@
 
 DatasetPage shows what cleaning the file found and offers to reset the
 database to the file. It also does the loading itself, which UserInterface
-asks for once when the program opens (start_up).
+asks for once when the program opens (start_up). A different file can be
+loaded once from the page; it replaces the baskets, but the dataset file
+in settings.ini stays the program's dataset, and a reset goes back to it
+(build log entry 210).
 """
 
 import os
+import tempfile
 
 import streamlit as st
 
 from basket_system.activity_logger import ActivityLogger, ActivityLoggerError
 from basket_system.basket_repository import BasketRepositoryError
-from basket_system.data_loader import DataLoadError
+from basket_system.data_loader import DataLoader, DataLoadError
 from basket_system.database_manager import DatabaseManagerError
 from basket_system.pages.page import Page
 
@@ -117,13 +121,27 @@ class DatasetPage(Page):
 
         Returns the cleaned records. The database is not touched.
         """
-        rows = self._data_loader.load()
+        file_name = os.path.basename(self._settings.dataset_path)
+        records, report = self._clean_file(self._data_loader, file_name)
+        st.session_state["cleaning_report"] = report
+        return records
+
+    def _clean_file(self, data_loader, file_name):
+        """Read and clean a file through data_loader.
+
+        Returns (records, report): the cleaned records, and the cleaning
+        report the page shows, with the file's name. The dataset file
+        and a file loaded from the page both go through here, so both
+        are checked in exactly the same way. The database is not
+        touched.
+        """
+        rows = data_loader.load()
         records = self._data_cleaner.clean(rows)
 
         # One list of every row that was not used: those the loader
         # could not read and those the cleaner rejected, in file order.
         lines_and_reasons = []
-        for line, reason in self._data_loader.skipped:
+        for line, reason in data_loader.skipped:
             lines_and_reasons.append((line, reason))
         for line, reasons in self._data_cleaner.rejected:
             lines_and_reasons.append((line, "; ".join(reasons)))
@@ -141,18 +159,39 @@ class DatasetPage(Page):
                 "Rows": count,
             })
 
-        st.session_state["cleaning_report"] = {
-            "rows_in_file": self._data_loader.rows_read,
+        report = {
+            "file": file_name,
+            "rows_in_file": data_loader.rows_read,
             "rows_left_out": rows_left_out,
             "repeats_merged": self._data_cleaner.repeats_merged,
             "records_kept": self._data_cleaner.records_produced,
             "names_tidied": names_tidied,
         }
-        return records
+        return records, report
+
+    def _check_upload(self, file_name, content):
+        """Read and clean a file loaded from the page.
+
+        content is the file's bytes. They are written to a temporary
+        file for DataLoader, which reads files by name, and the
+        temporary file is removed straight away. Returns (records,
+        report), as _clean_file does. Raises DataLoadError if the file
+        cannot be used at all.
+        """
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "upload.csv")
+            with open(path, "wb") as file:
+                file.write(content)
+            return self._clean_file(DataLoader(path), file_name)
 
     def draw(self):
-        """Show what cleaning the dataset file found, and the Reset button."""
+        """Show what cleaning the dataset file found, the Reset button,
+        and the way to load a different file."""
         file_name = os.path.basename(self._settings.dataset_path)
+        report = st.session_state["cleaning_report"]
+        # After a file is loaded from the page, the report is that file's.
+        if report is not None:
+            file_name = report["file"]
 
         # The title on the left and the button on the right, in one row.
         with st.container(
@@ -173,13 +212,13 @@ class DatasetPage(Page):
         if st.session_state["problem"] is not None:
             st.error(st.session_state["problem"])
 
-        report = st.session_state["cleaning_report"]
         if report is None:
             st.info(
                 "The cleaning report cannot be shown because the dataset "
                 "file could not be read. Baskets already in the database "
                 "are not affected."
             )
+            self._load_a_different_file()
             return
 
         self._show_verdict(report)
@@ -197,6 +236,96 @@ class DatasetPage(Page):
             )
             for rule in self.CLEANING_RULES:
                 st.markdown("- " + rule)
+        self._load_a_different_file()
+
+    def _load_a_different_file(self):
+        """Offer to load a different CSV file once, in place of the
+        baskets in the database."""
+        with st.container(border=True):
+            st.subheader("Load a different file")
+            st.write(
+                "A CSV file with the same three columns (Member_number, "
+                "Date, itemDescription) is cleaned in the same way and, "
+                "if you confirm, replaces every basket in the database. "
+                "The file is not kept: Reset to dataset file goes back "
+                "to " + os.path.basename(self._settings.dataset_path)
+                + "."
+            )
+            upload = st.file_uploader("CSV file", type=["csv"],
+                                      key="dataset_upload")
+            if upload is not None and st.button(
+                "Load this file", icon=":material/upload:"
+            ):
+                ask = st.dialog("Load a different file")(
+                    self._upload_pop_up)
+                ask(upload.name, upload.getvalue())
+
+    def _upload_pop_up(self, file_name, content):
+        """Say what loading the file will do; load it only on Confirm."""
+        try:
+            records, report = self._check_upload(file_name, content)
+            differences = self._basket_repository.differences_from(records)
+        except (DataLoadError, BasketRepositoryError,
+                DatabaseManagerError) as error:
+            st.error(str(error))
+            st.write("The file cannot be loaded, so nothing will change.")
+            if st.button("Close", width="stretch"):
+                st.rerun()
+            return
+        if len(records) == 0:
+            st.error(
+                "No row of " + file_name + " could be used ("
+                + self._count(report["rows_in_file"], "row") + " read)."
+            )
+            st.write("The file cannot be loaded, so nothing will change.")
+            if st.button("Close", width="stretch"):
+                st.rerun()
+            return
+
+        st.write(
+            file_name + ": " + self._count(report["rows_in_file"], "row")
+            + " read, " + self._number(len(report["rows_left_out"]))
+            + " left out, " + self._number(report["repeats_merged"])
+            + " repeats merged, "
+            + self._count(report["records_kept"], "basket line") + " kept."
+        )
+        st.write("Loading it replaces every basket in the database.")
+        self._show_codes(
+            differences["to_remove"], "in the database but not in the file",
+            "will be removed",
+        )
+        self._show_codes(
+            differences["to_replace"], "different from the file",
+            "will be replaced with the file's version",
+        )
+        self._show_codes(
+            differences["to_add"], "in the file but not in the database",
+            "will be added",
+        )
+        confirm_column, cancel_column = st.columns(2)
+        if confirm_column.button("Confirm", type="primary", width="stretch"):
+            self._load_upload(records, report)
+            st.session_state["table_version"] += 1
+            st.rerun()
+        if cancel_column.button("Cancel", width="stretch"):
+            st.rerun()
+
+    def _load_upload(self, records, report):
+        """Replace the baskets with a checked file's records and log it.
+
+        The page's cleaning report then describes that file.
+        """
+        st.session_state["problem"] = None
+        try:
+            self._basket_repository.replace_all_baskets(records)
+        except (BasketRepositoryError, DatabaseManagerError) as error:
+            st.session_state["problem"] = str(error)
+            self._log(ActivityLogger.LOAD_FAILED, str(error))
+            return
+        st.session_state["cleaning_report"] = report
+        self._log(ActivityLogger.DATASET_LOADED,
+                  self._number(len(records)) + " basket lines from "
+                  + report["file"] + " (uploaded)")
 
     def _last_loaded(self):
         """Return the "Last loaded" line, read from the activity log."""

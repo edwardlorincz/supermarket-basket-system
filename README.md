@@ -33,7 +33,10 @@ streamlit run main.py
 
 The browser opens on the **Overview** page. The first time the program
 runs, it cleans `data/Supermarket_dataset_PAI.csv` and stores it in
-`data/baskets.db`; later runs use the database as it is.
+`data/baskets.db`; later runs use the database as it is. A different
+CSV file with the same three columns can be loaded once from the
+Dataset page; it is cleaned in the same way, and "Reset to dataset
+file" goes back to the file named in `settings.ini`.
 
 ## The pages
 
@@ -49,7 +52,7 @@ the system gives back.
 | **Item links** | Analyse | What is bought together: also bought, related items, common pairs and the most connected items, from the baskets that pass the filters |
 | **SQL queries** | Analyse | Run your own SELECT queries (read only), or pick an example. A query must start with SELECT, so one starting with WITH is refused |
 | **Records** | Manage data | Every basket: filter, add, update and delete. A switch shows the same records one line per item (read only), as they are stored |
-| **Dataset** | Manage data | What cleaning the file found; reset the database to the file |
+| **Dataset** | Manage data | What cleaning the file found; reset the database to the file; or load a different CSV file once in its place |
 | **Export** | Output | The full report as Excel, one section as CSV, or every basket in the two shapes AI tools read |
 | **Activity log** | Output | Every change, download, query, load and reset, newest first |
 
