@@ -184,6 +184,28 @@ class TestSettingUp(DatabaseTestCase):
             count = con.execute("SELECT COUNT(*) FROM members").fetchone()[0]
         self.assertEqual(count, 1)
 
+    def test_tables_that_cannot_be_made_again_are_reported(self):
+        # The database file is gone, so connect() makes it again with
+        # its tables; here making the tables fails, as a full disk
+        # would make it. The connection is closed and the error is the
+        # program's own.
+        manager = DatabaseManager.get_instance(self.path)
+        os.remove(self.path)
+        opened = []
+
+        def failing_create(con):
+            opened.append(con)
+            raise sqlite3.Error("disk full")
+
+        manager._create_on = failing_create
+        with self.assertRaises(DatabaseManagerError) as caught:
+            manager.connect()
+        self.assertTrue(str(caught.exception).startswith(
+            "The database could not be opened"))
+        # A closed connection refuses any further statement.
+        with self.assertRaises(sqlite3.ProgrammingError):
+            opened[0].execute("SELECT 1")
+
     def test_data_is_still_there_for_a_new_manager(self):
         manager = DatabaseManager.get_instance(self.path)
         with closing(manager.connect()) as con:

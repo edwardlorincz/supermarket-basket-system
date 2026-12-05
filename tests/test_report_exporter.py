@@ -171,6 +171,21 @@ class TestKeyFindings(ReportTestCase):
         self.assertEqual(findings["Most active member"],
                          "1000, 2 baskets (one of 2 with 2)")
 
+    def test_a_full_list_of_ties_may_have_more_beyond_it(self):
+        # 25 members with one basket each: the list of 20 is all ties,
+        # so there may be more members with one basket than it shows.
+        records = []
+        for number in range(25):
+            records.append({"member_number": 1000 + number,
+                            "date": "2015-01-01", "item": "soda",
+                            "quantity": 1})
+        self.repository.replace_all_baskets(records)
+        findings = {}
+        for row in self.exporter.key_findings():
+            findings[row["Finding"]] = row["Result"]
+        self.assertEqual(findings["Most active member"],
+                         "1000, 1 basket (one of 20 or more with 1)")
+
     def test_one_basket_is_not_called_baskets(self):
         records = []
         for item in ["bread", "soda"]:
