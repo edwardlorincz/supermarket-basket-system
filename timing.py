@@ -4,8 +4,8 @@ Run from the Project folder with:  python timing.py
 
 Four experiments, each at growing sizes, timed with time.time() as the
 algorithms lecture shows, repeated and averaged. The times are printed
-as a table and drawn as a chart, saved in the Report folder beside
-Project, which is made if it is not there (plt.savefig is beyond the
+as a table and drawn as a chart; both are saved in the deliverables
+folder, which is made if it is not there (plt.savefig is beyond the
 lecture materials; agreed as an exception for this script, build log
 entry 132).
 
@@ -76,7 +76,9 @@ MEMBERS_PER_COPY = 10000
 SEARCH_MEMBER = 1808
 SEARCH_DATE = "2015-07-21"
 SEARCH_ITEM = "whole milk"
-CHART = os.path.join("..", "Report", "timing-chart.png")
+CHART = os.path.join("deliverables", "timing-chart.png")
+# Everything printed is also saved here, so the results are kept.
+RESULTS = os.path.join("deliverables", "timing-results.txt")
 # The chart is drawn in the program's own colours (build log entries 148
 # and 178): the program's way in blue, the slower way in amber.
 PROGRAM_COLOUR = "#4D8DFF"
@@ -237,7 +239,7 @@ def index_experiment(records):
     plans = []
     for copies in COPIES:
         with tempfile.TemporaryDirectory() as folder:
-            DatabaseManager._instance = None
+            DatabaseManager.forget_instance()
             manager = DatabaseManager.get_instance(
                 os.path.join(folder, "timing.db"))
             BasketRepository(manager).replace_all_baskets(
@@ -277,8 +279,18 @@ def index_experiment(records):
                 plain.append(search_times(con, searches))
                 if copies == 1:
                     plans.append(query_plans(con, searches))
-            DatabaseManager._instance = None
+            DatabaseManager.forget_instance()
     return indexed, plain, plans
+
+
+# What main has printed, line by line, for the results file.
+said = []
+
+
+def say(line=""):
+    """Print line and keep it for the results file."""
+    print(line)
+    said.append(line)
 
 
 def main():
@@ -287,8 +299,8 @@ def main():
     rows = DataLoader(settings.dataset_path).load()
     cleaner = DataCleaner(InputValidator(), settings.date_format)
 
-    print("1. Merging repeated rows (seconds)")
-    print("rows      dictionary   comparing")
+    say("1. Merging repeated rows (seconds)")
+    say("rows      dictionary   comparing")
     dictionary_times = []
     comparing_times = []
     for size in ROW_SIZES:
@@ -299,12 +311,12 @@ def main():
                          cleaner.tidy_item_name(row["item"])))
         dictionary_times.append(average_time(cleaner.clean, part))
         comparing_times.append(average_time(merge_by_comparing, keys))
-        print(str(size).ljust(10) + ("%.4f" % dictionary_times[-1]).ljust(13)
+        say(str(size).ljust(10) + ("%.4f" % dictionary_times[-1]).ljust(13)
               + "%.4f" % comparing_times[-1])
 
-    print()
-    print("2. Building the search tree (seconds)")
-    print("counts    balanced     name order   sorted       levels")
+    say()
+    say("2. Building the search tree (seconds)")
+    say("counts    balanced     name order   sorted       levels")
     fill_times = []
     name_times = []
     sorted_times = []
@@ -315,14 +327,14 @@ def main():
         levels = (str(len(fill_tree(name_order(size)).levels())) + " / "
                   + str(len(build_tree(name_order(size)).levels())) + " / "
                   + str(size))
-        print(str(size).ljust(10) + ("%.4f" % fill_times[-1]).ljust(13)
+        say(str(size).ljust(10) + ("%.4f" % fill_times[-1]).ljust(13)
               + ("%.4f" % name_times[-1]).ljust(13)
               + ("%.4f" % sorted_times[-1]).ljust(13) + levels)
 
-    print()
-    print("3. Finding " + str(RANGE_WIDTH) + " counts in a range ("
+    say()
+    say("3. Finding " + str(RANGE_WIDTH) + " counts in a range ("
           + str(SEARCHES) + " searches, seconds)")
-    print("counts    range search walk then filter")
+    say("counts    range search walk then filter")
     search_times = []
     walk_times = []
     for size in RANGE_SIZES:
@@ -333,25 +345,25 @@ def main():
             search_many_times, lambda: tree.in_range(low, high)))
         walk_times.append(average_time(
             search_many_times, lambda: walk_then_filter(tree, low, high)))
-        print(str(size).ljust(10) + ("%.4f" % search_times[-1]).ljust(13)
+        say(str(size).ljust(10) + ("%.4f" % search_times[-1]).ljust(13)
               + "%.4f" % walk_times[-1])
 
-    print()
-    print("4. Searching with and without indexes ("
+    say()
+    say("4. Searching with and without indexes ("
           + str(DATABASE_SEARCHES) + " searches each, seconds)")
     indexed, plain, plans = index_experiment(cleaner.clean(rows))
-    print("copies    member       date         item         "
+    say("copies    member       date         item         "
           "(with index / without)")
     for place in range(len(COPIES)):
         line = str(COPIES[place]).ljust(10)
         for search in range(3):
             line = line + ("%.3f/%.3f" % (indexed[place][search],
                                           plain[place][search])).ljust(13)
-        print(line)
+        say(line)
     names = ["member", "date", "item"]
     for search in range(3):
-        print("  " + names[search] + " with index:    " + plans[0][search])
-        print("  " + names[search] + " without index: " + plans[1][search])
+        say("  " + names[search] + " with index:    " + plans[0][search])
+        say("  " + names[search] + " without index: " + plans[1][search])
 
     plt.rcParams.update(DARK_STYLE)
     figure, panels = plt.subplots(2, 2, figsize=(14, 9))
@@ -414,11 +426,14 @@ def main():
                       + " searches")
     bottom.legend()
     plt.tight_layout()
-    # On a fresh copy of the project there is no Report folder yet.
+    # On a fresh copy of the project there is no deliverables folder.
     os.makedirs(os.path.dirname(CHART), exist_ok=True)
     plt.savefig(CHART, dpi=150)
-    print()
-    print("Chart saved: " + CHART)
+    say()
+    say("Chart saved: " + CHART)
+    with open(RESULTS, "w", encoding="utf-8") as file:
+        file.write("\n".join(said) + "\n")
+    print("Results saved: " + RESULTS)
 
 
 if __name__ == "__main__":

@@ -255,6 +255,37 @@ class TestFrequencyRange(unittest.TestCase):
                          "A number of baskets must be 1 or more, not 0")
 
 
+class TestQuantity(unittest.TestCase):
+    """A basket line holds 1 to 99 of its item (build log entry 228).
+    Boundary values: 0 | 1 | 99 | 100."""
+
+    def setUp(self):
+        self.validator = InputValidator()
+
+    def test_one_and_ninety_nine_are_valid(self):
+        self.assertTrue(self.validator.check_quantity(1) is None)
+        self.assertTrue(self.validator.check_quantity(99) is None)
+
+    def test_nought_and_a_hundred_are_refused(self):
+        self.assertEqual(
+            self.validator.check_quantity(0),
+            "Quantity must be a whole number from 1 to 99, not 0")
+        self.assertEqual(
+            self.validator.check_quantity(100),
+            "Quantity must be a whole number from 1 to 99, not 100")
+
+    def test_a_huge_quantity_is_shown_with_commas(self):
+        self.assertEqual(
+            self.validator.check_quantity(1000000000000),
+            "Quantity must be a whole number from 1 to 99, "
+            "not 1,000,000,000,000")
+
+    def test_a_part_quantity_is_refused(self):
+        self.assertEqual(
+            self.validator.check_quantity(1.5),
+            "Quantity must be a whole number from 1 to 99, not 1.5")
+
+
 class TestListLength(unittest.TestCase):
 
     def setUp(self):

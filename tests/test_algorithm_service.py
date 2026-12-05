@@ -52,7 +52,7 @@ class AlgorithmTestCase(unittest.TestCase):
 
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
-        DatabaseManager._instance = None
+        DatabaseManager.forget_instance()
         manager = DatabaseManager.get_instance(
             os.path.join(self.folder.name, "test.db")
         )
@@ -63,7 +63,7 @@ class AlgorithmTestCase(unittest.TestCase):
                                         InputValidator(), LinkSettings())
 
     def tearDown(self):
-        DatabaseManager._instance = None
+        DatabaseManager.forget_instance()
         self.folder.cleanup()
 
     def statistics(self, fewest=None, most=None, how_many=20, **choices):

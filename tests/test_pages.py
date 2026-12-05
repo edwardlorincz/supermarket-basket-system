@@ -66,7 +66,7 @@ def page_script(folder, title, date_format):
     settings = Settings("settings.ini")
     if date_format is None:
         date_format = settings.date_format
-    DatabaseManager._instance = None
+    DatabaseManager.forget_instance()
     manager = DatabaseManager.get_instance(os.path.join(folder, "test.db"))
     validator = InputValidator()
     repository = BasketRepository(manager)
@@ -127,10 +127,10 @@ class PageTestCase(unittest.TestCase):
 
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
-        DatabaseManager._instance = None
+        DatabaseManager.forget_instance()
 
     def tearDown(self):
-        DatabaseManager._instance = None
+        DatabaseManager.forget_instance()
         self.folder.cleanup()
 
     def open(self, title, date_format=None):
@@ -224,27 +224,27 @@ class TestEmptiedDatabase(PageTestCase):
         # twice: the second time into a new database file.
         self.open("Overview")
         os.remove(os.path.join(self.folder.name, "test.db"))
-        DatabaseManager._instance = None
+        DatabaseManager.forget_instance()
         self.open("Overview")
         path = os.path.join(self.folder.name, "activity.log")
         with open(path, encoding="utf-8") as file:
             self.assertEqual(file.read().count("Dataset loaded"), 2)
 
     def test_a_database_folder_deleted_while_running_is_made_again(self):
-        DatabaseManager._instance = None
+        DatabaseManager.forget_instance()
         folder = os.path.join(self.folder.name, "gone")
         manager = DatabaseManager.get_instance(
             os.path.join(folder, "test.db"))
         os.remove(os.path.join(folder, "test.db"))
         os.rmdir(folder)
         self.assertEqual(BasketRepository(manager).count_baskets(), 0)
-        DatabaseManager._instance = None
+        DatabaseManager.forget_instance()
 
     def test_an_empty_dataset_file_is_logged_once(self):
         # A wrong date format leaves the database empty, so every new
         # session is a first start; the failed load is logged once.
         for _ in range(3):
-            DatabaseManager._instance = None
+            DatabaseManager.forget_instance()
             self.open("Overview", "%Y/%m/%d")
         path = os.path.join(self.folder.name, "activity.log")
         with open(path, encoding="utf-8") as file:
@@ -255,7 +255,7 @@ class TestEmptiedDatabase(PageTestCase):
         # file is new (no baskets and no members): load it again.
         self.open("Overview")
         os.remove(os.path.join(self.folder.name, "test.db"))
-        DatabaseManager._instance = None
+        DatabaseManager.forget_instance()
         app = self.open("Overview")
         self.no_errors(app)
         self.assertEqual(self.repository().count_baskets(), 14963)
@@ -803,6 +803,32 @@ class TestRecordsActions(PageTestCase):
                    date_to="2016-01-05"))
         self.assertEqual(found[0]["items"],
                          [{"item": "star fruit", "quantity": 2}])
+
+    def test_the_quantity_box_stops_at_ninety_nine(self):
+        app = self.open("Add form")
+        box = self.widget(app.number_input, "form_", "_quantity_0")
+        self.assertEqual(box.proto.max, 99)
+
+    def test_the_same_item_twice_must_keep_to_the_limit(self):
+        app = self.open("Add form")
+        self.widget(app.text_input, "form_", "_member").input("1000")
+        self.widget(app.date_input, "form_", "_date").set_value(
+            date(2016, 1, 5))
+        self.widget(app.selectbox, "form_", "_item_0").select("whole milk")
+        self.widget(app.number_input, "form_", "_quantity_0").set_value(60)
+        # In the program "Add another item" redraws the pop-up; here the
+        # second line is added where the form keeps its lines.
+        lines = app.session_state["form_lines"]
+        app.session_state["form_lines"] = lines + [1]
+        app = app.run()
+        self.widget(app.selectbox, "form_", "_item_1").select("whole milk")
+        self.widget(app.number_input, "form_", "_quantity_1").set_value(60)
+        app = self.button(app, "Save").click().run()
+        said = [shown(item.value) for item in app.error]
+        self.assertEqual(said, [
+            "Quantity must be a whole number from 1 to 99, not 120 "
+            "(whole milk)"])
+        self.assertEqual(self.repository().count_baskets(), 14963)
 
     def test_a_date_the_field_refuses_is_not_called_empty(self):
         app = self.open("Add form")

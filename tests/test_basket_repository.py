@@ -87,14 +87,14 @@ class RepositoryTestCase(unittest.TestCase):
 
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
-        DatabaseManager._instance = None
+        DatabaseManager.forget_instance()
         self.manager = DatabaseManager.get_instance(
             os.path.join(self.folder.name, "test.db")
         )
         self.repository = BasketRepository(self.manager)
 
     def tearDown(self):
-        DatabaseManager._instance = None
+        DatabaseManager.forget_instance()
         self.folder.cleanup()
 
     def fetch(self, sql):
@@ -317,6 +317,26 @@ class TestFindBaskets(RepositoryTestCase):
 
     def test_by_item_nobody_bought(self):
         self.assertEqual(self.find(item="caviar"), [])
+
+    def test_item_with_member_date_and_size_together(self):
+        self.assertEqual(self.find(item="whole milk", member_number=1808,
+                                   date_from="2015-07-01"),
+                         ["1808_2015-07-21"])
+        self.assertEqual(self.find(item="whole milk", smallest_basket=2),
+                         ["1808_2015-07-21"])
+        self.assertEqual(self.find(item="whole milk", largest_basket=1),
+                         ["1808_2015-01-05"])
+
+    def test_the_item_search_uses_the_item_index(self):
+        # The search the program runs, read back as SQLite's plan.
+        join, values = Filter(item="whole milk").item_join()
+        query = ("EXPLAIN QUERY PLAN SELECT transactions.id "
+                 + self.repository.BASKET_LINES + " " + join
+                 + " GROUP BY transactions.id")
+        with closing(self.manager.connect()) as con:
+            plan = " ".join(row[-1] for row in con.execute(query, values))
+        self.assertTrue("USING INDEX idx_basket_items_item_id" in plan)
+        self.assertFalse("SCAN basket_items" in plan)
 
     # Boundary values for the date range: the day before | the day | after
 

@@ -82,7 +82,7 @@ class ReportTestCase(unittest.TestCase):
 
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
-        DatabaseManager._instance = None
+        DatabaseManager.forget_instance()
         manager = DatabaseManager.get_instance(
             os.path.join(self.folder.name, "test.db")
         )
@@ -99,7 +99,7 @@ class ReportTestCase(unittest.TestCase):
         self.repository = repository
 
     def tearDown(self):
-        DatabaseManager._instance = None
+        DatabaseManager.forget_instance()
         self.folder.cleanup()
 
 

@@ -34,10 +34,10 @@ class DatabaseTestCase(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
         self.path = os.path.join(self.folder.name, "test.db")
-        DatabaseManager._instance = None
+        DatabaseManager.forget_instance()
 
     def tearDown(self):
-        DatabaseManager._instance = None
+        DatabaseManager.forget_instance()
         self.folder.cleanup()
 
     def names_of(self, kind):
@@ -82,6 +82,35 @@ class TestSingleton(DatabaseTestCase):
         other_path = os.path.join(self.folder.name, "other.db")
         with self.assertRaises(DatabaseManagerError):
             DatabaseManager.get_instance(other_path)
+
+    def test_creating_one_directly_is_refused(self):
+        with self.assertRaises(DatabaseManagerError) as caught:
+            DatabaseManager(self.path)
+        self.assertTrue("get_instance()" in str(caught.exception))
+        self.assertFalse(os.path.exists(self.path))
+
+    def test_creating_one_directly_after_get_instance_is_refused(self):
+        first = DatabaseManager.get_instance(self.path)
+        with self.assertRaises(DatabaseManagerError):
+            DatabaseManager(os.path.join(self.folder.name, "other.db"))
+        self.assertTrue(DatabaseManager.get_instance() is first)
+
+    def test_a_failed_creation_does_not_leave_the_door_open(self):
+        # A folder that cannot be made: get_instance fails, and the
+        # constructor still refuses a direct call afterwards.
+        blocker = os.path.join(self.folder.name, "file")
+        with open(blocker, "w") as file:
+            file.write("x")
+        with self.assertRaises(DatabaseManagerError):
+            DatabaseManager.get_instance(os.path.join(blocker, "a.db"))
+        with self.assertRaises(DatabaseManagerError):
+            DatabaseManager(self.path)
+
+    def test_forget_instance_lets_a_new_one_be_made(self):
+        first = DatabaseManager.get_instance(self.path)
+        DatabaseManager.forget_instance()
+        second = DatabaseManager.get_instance(self.path)
+        self.assertFalse(first is second)
 
     def test_database_path_is_remembered_in_full(self):
         manager = DatabaseManager.get_instance(self.path)
@@ -161,7 +190,7 @@ class TestSettingUp(DatabaseTestCase):
             with con:
                 con.execute(ADD_MEMBER, (1808,))
         # As if the program were closed and started again.
-        DatabaseManager._instance = None
+        DatabaseManager.forget_instance()
         manager = DatabaseManager.get_instance(self.path)
         with closing(manager.connect()) as con:
             rows = con.execute("SELECT member_number FROM members").fetchall()

@@ -74,6 +74,22 @@ class TestClean(unittest.TestCase):
             "quantity": 1,
         }])
 
+    def test_rows_past_the_ninety_ninth_repeat_are_left_out(self):
+        rows = []
+        for number in range(101):
+            rows.append(make_row(number + 2, "1808", "21-07-2015", "soda"))
+        records = self.cleaner.clean(rows)
+        self.assertEqual(records[0]["quantity"], 99)
+        self.assertEqual(self.cleaner.repeats_merged, 98)
+        self.assertEqual(len(self.cleaner.rejected), 2)
+        line, reasons = self.cleaner.rejected[0]
+        self.assertEqual(line, 101)
+        self.assertEqual(reasons, [
+            "Quantity must be a whole number from 1 to 99, not 100 (the "
+            "same member, date and item is already on 99 rows)"])
+        # Every row is still accounted for: kept + merged + left out.
+        self.assertEqual(1 + 98 + 2, len(rows))
+
     def test_member_number_becomes_a_whole_number(self):
         records = self.cleaner.clean([
             make_row(2, " 1808 ", "21-07-2015", "tropical fruit"),

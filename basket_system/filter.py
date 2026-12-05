@@ -50,6 +50,31 @@ class Filter:
                 return False
         return True
 
+    def item_join(self):
+        """Return the SQL that keeps only baskets holding the item.
+
+        It is a sub query in the FROM part, joined like a table and
+        named with AS (SQL Intermediate lab): the item's basket ids,
+        found through the items name and the basket_items item_id
+        indexes. Joining it to transactions keeps every line of those
+        baskets, not only the item's own line. Testing the item after
+        GROUP BY instead (a HAVING condition) would make SQLite read
+        every basket line, since it cannot know which baskets hold the
+        item before reading them.
+
+        Goes straight after the tables in a query. Returns the text
+        (empty if no item is set) and the list of values for its "?".
+        """
+        if self._item is None:
+            return "", []
+        text = (
+            "INNER JOIN (SELECT basket_items.transaction_id "
+            "FROM basket_items INNER JOIN items "
+            "ON items.id = basket_items.item_id WHERE items.name = ?) "
+            "AS with_item ON with_item.transaction_id = transactions.id"
+        )
+        return text, [self._item]
+
     def where_clause(self):
         """Return the SQL that picks baskets by member and date.
 
@@ -80,7 +105,7 @@ class Filter:
         return self._join("WHERE", conditions), values
 
     def having_clause(self):
-        """Return the SQL that picks baskets by what is in them.
+        """Return the SQL that picks baskets by their size.
 
         It is used after GROUP BY, when each group is one basket.
         Returns the text (it starts with HAVING, or is empty) and the
@@ -89,12 +114,6 @@ class Filter:
         conditions = []
         values = []
 
-        if self._item is not None:
-            # Counts the lines of the basket that are this item.
-            conditions.append(
-                "SUM(CASE WHEN items.name = ? THEN 1 ELSE 0 END) > 0"
-            )
-            values.append(self._item)
         if self._smallest_basket is not None:
             conditions.append("COUNT(*) >= ?")
             values.append(self._smallest_basket)

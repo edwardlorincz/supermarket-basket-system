@@ -39,7 +39,7 @@ Three things to know when reading the figures:
   is true of the supplied data.
 
 The results are printed as a table and drawn as a bar chart, saved in
-the Report folder beside Project, which is made if it is not there.
+the deliverables folder, which is made if it is not there.
 Horizontal bars (barh) are used in
 the CUDA and GPU programming tutorial notebook; plt.savefig is beyond
 the lecture materials, the same agreed exception as timing.py (build
@@ -63,7 +63,7 @@ from basket_system.settings import Settings
 # Dates are written year first, so text compares in date order.
 SPLIT_DATE = "2015-07-01"
 SUGGESTIONS = 5
-CHART = os.path.join("..", "Report", "recommender-chart.png")
+CHART = os.path.join("deliverables", "recommender-chart.png")
 # The same three colours as timing.py. Here: confidence and lift, the
 # two measures on the Item links page, in blue; the result that
 # wrongly counted the test baskets in amber; the two baselines in grey.

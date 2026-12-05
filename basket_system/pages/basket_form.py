@@ -155,7 +155,9 @@ class BasketForm(ScreenPart):
                 label_visibility="collapsed",
             )
             quantity = columns[1].number_input(
-                "Quantity", min_value=1, step=1, key=quantity_key,
+                "Quantity", min_value=InputValidator.QUANTITY_MIN,
+                max_value=InputValidator.QUANTITY_MAX, step=1,
+                key=quantity_key,
                 label_visibility="collapsed",
             )
             if columns[2].button(
@@ -227,6 +229,16 @@ class BasketForm(ScreenPart):
             items.append((name, int(quantity)))
             if name not in known_names and name not in new_names:
                 new_names.append(name)
+
+        # The same item on two lines is saved as one line, so the
+        # quantities added together must keep to the limit too.
+        totals = {}
+        for name, quantity in items:
+            totals[name] = totals.get(name, 0) + quantity
+        for name in totals:
+            reason = self._input_validator.check_quantity(totals[name])
+            if reason is not None:
+                problems.append(reason + " (" + name + ")")
 
         if len(problems) > 0:
             for problem in problems:

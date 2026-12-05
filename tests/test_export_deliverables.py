@@ -8,12 +8,14 @@ folder are what the script makes today, so a file cannot be left behind
 when the program changes.
 """
 
+import os
 import unittest
 from io import BytesIO
 
 import pandas as pd
 
 from export_deliverables import (
+    CHART_FOLDER,
     AI_LIST_FILE,
     AI_TABLE_FILE,
     BASKETS_FILE,
@@ -222,6 +224,24 @@ class TestSavedFiles(unittest.TestCase):
         self.assertEqual(len(lists), 14963)
         self.assertEqual(list(lists["basket_code"]),
                          list(table["basket_code"]))
+
+    def test_the_four_chart_files_are_there(self):
+        for name in self.made["charts"]:
+            path = os.path.join(CHART_FOLDER, name)
+            self.assertTrue(os.path.getsize(path) > 0, name)
+
+    def test_the_charts_show_the_whole_dataset(self):
+        charts = self.made["charts"]
+        items = charts["most-purchased-items.png"]
+        # Most purchased last, so it is drawn at the top.
+        self.assertEqual(items[3][-1], "whole milk")
+        self.assertEqual(items[4][-1], 2363)
+        months = charts["baskets-per-month.png"]
+        self.assertEqual(len(months[3]), 24)
+        self.assertEqual(sum(months[4]), 14963)
+        sizes = charts["basket-sizes.png"]
+        self.assertEqual(sum(sizes[4]), 14963)
+        self.assertEqual(len(charts["most-active-members.png"][3]), 10)
 
     def test_the_full_report_file_has_the_same_sheets(self):
         # An Excel file holds the time it was made, so the two are

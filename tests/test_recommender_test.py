@@ -304,8 +304,8 @@ class TestMeasure(RecommenderTestCase):
 class TestDrawChart(RecommenderTestCase):
 
     def test_the_chart_is_saved_in_a_folder_that_was_not_there(self):
-        # On a fresh copy of the project there is no Report folder; the
-        # script used to stop with an error at this point.
+        # On a fresh copy of the project there may be no deliverables
+        # folder; the script used to stop with an error at this point.
         result = measure(self.baskets, SPLIT, 1, 1)
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "Report", "chart.png")

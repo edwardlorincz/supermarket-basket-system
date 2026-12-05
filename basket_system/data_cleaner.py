@@ -62,8 +62,9 @@ class DataCleaner:
         rows is the list from DataLoader.load(). Each record returned is
         a dictionary with "member_number" (a whole number), "date" (text
         written YYYY-MM-DD), "item" (the tidied name) and "quantity"
-        (how many times that row appeared). Records are in the order
-        they first appeared in the file.
+        (how many times that row appeared, at most
+        InputValidator.QUANTITY_MAX; any row past that is left out).
+        Records are in the order they first appeared in the file.
         """
         self._rows_received = len(rows)
         self._rejected = []
@@ -91,6 +92,16 @@ class DataCleaner:
 
             key = (member_number, date, item)
             if key in records:
+                # A row past the 99th of one basket line is left out,
+                # like any other bad row, with the reason.
+                reason = self._validator.check_quantity(
+                    records[key]["quantity"] + 1)
+                if reason is not None:
+                    self._rejected.append((row["line"], [
+                        reason + " (the same member, date and item is "
+                        "already on " + str(records[key]["quantity"])
+                        + " rows)"]))
+                    continue
                 records[key]["quantity"] += 1
                 self._repeats_merged += 1
             else:

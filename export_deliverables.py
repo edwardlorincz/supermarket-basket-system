@@ -1,4 +1,4 @@
-"""Makes seven of the files the brief asks to be submitted.
+"""Makes the files the brief asks to be submitted.
 
 Run from the Project folder with:  python export_deliverables.py
 
@@ -24,6 +24,12 @@ Run from the Project folder with:  python export_deliverables.py
    shapes AI tools read, the same files the Export page gives (one row
    per basket with its items, and one row per basket with a 0 or 1 for
    each item).
+8. deliverables/charts/: four example charts of the whole dataset, the
+   ones the brief names: the most purchased items, baskets per month,
+   basket sizes and the most active members. The pages draw the same
+   figures with Altair; these are drawn with matplotlib (the CUDA and
+   GPU tutorial notebook) so they can be saved as images (plt.savefig,
+   agreed as an exception for timing.py, build log entry 132).
 
 Each file is made by the same calls the pages make, so it shows what
 the program really does. Everything is done in a temporary database, so
@@ -35,6 +41,7 @@ log entries 177, 197 and 204).
 import os
 import tempfile
 
+import matplotlib.pyplot as plt
 import pandas as pd
 
 from basket_system.algorithm_service import AlgorithmService
@@ -56,6 +63,23 @@ from basket_system.statistics_queries import StatisticsQueries
 
 
 FOLDER = "deliverables"
+CHART_FOLDER = os.path.join(FOLDER, "charts")
+# How many bars the item and member charts show.
+CHART_BARS = 10
+# The program's own colours (build log entries 148 and 178).
+CHART_COLOUR = "#4D8DFF"
+DARK_STYLE = {
+    "figure.facecolor": "#101216",
+    "axes.facecolor": "#101216",
+    "savefig.facecolor": "#101216",
+    "axes.edgecolor": "#262A33",
+    "axes.labelcolor": "#ECEDEF",
+    "axes.titlecolor": "#ECEDEF",
+    "xtick.color": "#ECEDEF",
+    "ytick.color": "#ECEDEF",
+    "text.color": "#ECEDEF",
+    "grid.color": "#262A33",
+}
 SCHEMA_FILE = os.path.join(FOLDER, "schema.sql")
 BASKETS_FILE = os.path.join(FOLDER, "cleaned-baskets.csv")
 SQL_FILE = os.path.join(FOLDER, "sql-examples.md")
@@ -324,15 +348,90 @@ def evidence_text(everything, in_range, links, item, low, high,
     return text + WHY_AND_COST
 
 
+def chart_data(analytics, algorithms):
+    """Return what the four charts show, from the whole dataset.
+
+    A dictionary of chart file name: (title, x label, y label, labels,
+    values, kind), where kind is "bar", "barh" or "line".
+    """
+    everything = Filter()
+    items = algorithms.item_statistics(everything, None, None, CHART_BARS)
+    item_names = []
+    item_counts = []
+    # Most purchased first at the top of a sideways bar chart.
+    for row in reversed(items["most_purchased"]):
+        item_names.append(row["item"])
+        item_counts.append(row["baskets"])
+
+    months = []
+    month_counts = []
+    for row in analytics.activity(everything, BasketAnalytics.MONTH):
+        months.append(row["month"])
+        month_counts.append(row["baskets"])
+
+    sizes = []
+    size_counts = []
+    for row in analytics.basket_size_summary(everything)["per_size"]:
+        sizes.append(str(row["size"]))
+        size_counts.append(row["baskets"])
+
+    members = []
+    member_counts = []
+    for row in reversed(analytics.most_active_members(everything,
+                                                      CHART_BARS)):
+        members.append(str(row["member_number"]))
+        member_counts.append(row["baskets"])
+
+    return {
+        "most-purchased-items.png": (
+            "The " + str(CHART_BARS) + " most purchased items", "Baskets",
+            "", item_names, item_counts, "barh"),
+        "baskets-per-month.png": (
+            "Baskets per month", "", "Baskets", months, month_counts,
+            "line"),
+        "basket-sizes.png": (
+            "Basket sizes", "Different items in the basket", "Baskets",
+            sizes, size_counts, "bar"),
+        "most-active-members.png": (
+            "The " + str(CHART_BARS) + " most active members", "Baskets",
+            "Member", members, member_counts, "barh"),
+    }
+
+
+def save_chart(path, chart):
+    """Draw one chart from chart_data and save it at path."""
+    title, x_label, y_label, labels, values, kind = chart
+    with plt.style.context(DARK_STYLE):
+        figure, axes = plt.subplots(figsize=(9, 5))
+        if kind == "barh":
+            axes.barh(labels, values, color=CHART_COLOUR)
+        elif kind == "bar":
+            axes.bar(labels, values, color=CHART_COLOUR)
+        else:
+            axes.plot(labels, values, color=CHART_COLOUR, marker="o")
+            # Every third month named, so the labels do not overlap.
+            axes.set_xticks(range(0, len(labels), 3))
+            axes.set_xticklabels(labels[::3])
+        axes.set_title(title)
+        axes.set_xlabel(x_label)
+        axes.set_ylabel(y_label)
+        axes.grid(True, axis="x" if kind == "barh" else "y")
+        axes.set_axisbelow(True)
+        figure.tight_layout()
+        figure.savefig(path, dpi=150)
+        plt.close(figure)
+
+
 def contents():
     """Load, clean and store the dataset in a temporary database and
-    return what goes into the seven files, as a dictionary.
+    return what goes into the files, as a dictionary.
 
     "statements" and "baskets" are for the schema and the cleaned
     dataset; "sql" and "evidence" are the text of the two Markdown
     files; "report", "ai_list" and "ai_table" are the bytes of the
-    Excel file and the two files for AI tools; "rows_received" is how
-    many rows the dataset file had.
+    Excel file and the two files for AI tools; "charts" is what the
+    four charts show (chart_data); "rows_received" is how many rows
+    the dataset file had.
     """
     settings = Settings("settings.ini")
     rows = DataLoader(settings.dataset_path).load()
@@ -341,7 +440,7 @@ def contents():
     records = cleaner.clean(rows)
 
     with tempfile.TemporaryDirectory() as folder:
-        DatabaseManager._instance = None
+        DatabaseManager.forget_instance()
         manager = DatabaseManager.get_instance(
             os.path.join(folder, "deliverables.db")
         )
@@ -350,8 +449,8 @@ def contents():
         queries = StatisticsQueries(manager)
         algorithms = AlgorithmService(repository, queries, validator,
                                       settings)
-        exporter = ReportExporter(BasketAnalytics(queries, validator),
-                                  algorithms, repository)
+        analytics = BasketAnalytics(queries, validator)
+        exporter = ReportExporter(analytics, algorithms, repository)
         made = {
             "statements": manager.schema(),
             "baskets": repository.find_baskets(Filter()),
@@ -371,14 +470,15 @@ def contents():
                 {"list": exporter.basket_list()}, CsvFormat()),
             "ai_table": exporter.export(
                 {"table": exporter.basket_table()}, CsvFormat()),
+            "charts": chart_data(analytics, algorithms),
             "rows_received": cleaner.rows_received,
         }
-        DatabaseManager._instance = None
+        DatabaseManager.forget_instance()
     return made
 
 
 def main():
-    """Make the seven files and say what was saved."""
+    """Make the files and say what was saved."""
     made = contents()
     statements = made["statements"]
     baskets = made["baskets"]
@@ -397,6 +497,9 @@ def main():
         file.write(made["ai_list"])
     with open(AI_TABLE_FILE, "wb") as file:
         file.write(made["ai_table"])
+    os.makedirs(CHART_FOLDER, exist_ok=True)
+    for name in made["charts"]:
+        save_chart(os.path.join(CHART_FOLDER, name), made["charts"][name])
 
     quantities = 0
     for line in lines:
@@ -414,6 +517,8 @@ def main():
     print("Structure evidence saved: " + EVIDENCE_FILE)
     print("Files for AI tools saved: " + AI_LIST_FILE + ", "
           + AI_TABLE_FILE)
+    print("Charts saved in " + CHART_FOLDER + ": "
+          + ", ".join(made["charts"]))
 
 
 if __name__ == "__main__":

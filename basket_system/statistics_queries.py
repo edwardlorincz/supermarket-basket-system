@@ -204,13 +204,14 @@ class StatisticsQueries(BasketStore):
         added up). Other queries read it as a table named "chosen".
         Returns the SQL text and the list of values for its "?"s.
         """
+        join, join_values = basket_filter.item_join()
         where, where_values = basket_filter.where_clause()
         having, having_values = basket_filter.having_clause()
         chosen = (
             "SELECT transactions.id, transactions.member_number, "
             "transactions.date, COUNT(*) AS size, "
             "SUM(basket_items.quantity) AS units "
-            + self.BASKET_LINES + " " + where
+            + self.BASKET_LINES + " " + join + " " + where
             + " GROUP BY transactions.id " + having
         )
-        return chosen, where_values + having_values
+        return chosen, join_values + where_values + having_values

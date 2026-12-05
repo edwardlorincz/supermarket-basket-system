@@ -93,13 +93,9 @@ class TestHavingClause(unittest.TestCase):
     def test_nothing_set_gives_no_sql(self):
         self.assertEqual(Filter().having_clause(), ("", []))
 
-    def test_item(self):
-        sql, values = Filter(item="whole milk").having_clause()
-        self.assertEqual(
-            sql,
-            "HAVING SUM(CASE WHEN items.name = ? THEN 1 ELSE 0 END) > 0",
-        )
-        self.assertEqual(values, ["whole milk"])
+    def test_the_item_is_not_in_the_having_clause(self):
+        self.assertEqual(Filter(item="whole milk").having_clause(),
+                         ("", []))
 
     def test_smallest_and_largest_basket(self):
         one_filter = Filter(smallest_basket=3, largest_basket=5)
@@ -118,9 +114,25 @@ class TestHavingClause(unittest.TestCase):
 
     def test_item_name_is_passed_as_a_value_never_as_sql(self):
         attack = "milk' OR '1'='1"
-        sql, values = Filter(item=attack).having_clause()
+        sql, values = Filter(item=attack).item_join()
         self.assertFalse(attack in sql)
         self.assertEqual(values, [attack])
+
+
+class TestItemJoin(unittest.TestCase):
+    """The item filter is a sub query joined in the FROM part, so the
+    item index can be used (build log entry 228)."""
+
+    def test_no_item_gives_nothing(self):
+        self.assertEqual(Filter(member_number=2552).item_join(), ("", []))
+
+    def test_an_item_gives_the_sub_query_and_its_value(self):
+        sql, values = Filter(item="whole milk").item_join()
+        self.assertTrue(sql.startswith("INNER JOIN (SELECT "))
+        self.assertTrue("WHERE items.name = ?" in sql)
+        self.assertTrue(sql.endswith(
+            "AS with_item ON with_item.transaction_id = transactions.id"))
+        self.assertEqual(values, ["whole milk"])
 
 
 class TestDescribe(unittest.TestCase):

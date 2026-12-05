@@ -176,27 +176,30 @@ class BasketRepository(BasketStore):
 
         Raises BasketRepositoryError if the database cannot be read.
         """
+        join, join_values = basket_filter.item_join()
         where, where_values = basket_filter.where_clause()
         having, having_values = basket_filter.having_clause()
 
         find_baskets = (
             "SELECT transactions.id, transactions.basket_code, "
             "transactions.member_number, transactions.date "
-            + self.BASKET_LINES + " " + where
+            + self.BASKET_LINES + " " + join + " " + where
             + " GROUP BY transactions.id " + having
             + " ORDER BY transactions.date DESC, transactions.member_number"
         )
         find_lines = (
             "SELECT transactions.id, items.name, basket_items.quantity "
-            + self.BASKET_LINES + " " + where + " ORDER BY items.name"
+            + self.BASKET_LINES + " " + join + " " + where
+            + " ORDER BY items.name"
         )
 
         try:
             with closing(self._database_manager.connect()) as con:
                 basket_rows = con.execute(
-                    find_baskets, where_values + having_values
+                    find_baskets, join_values + where_values + having_values
                 ).fetchall()
-                line_rows = con.execute(find_lines, where_values).fetchall()
+                line_rows = con.execute(
+                    find_lines, join_values + where_values).fetchall()
         except sqlite3.Error as error:
             raise BasketRepositoryError(
                 "The baskets could not be read: " + str(error)

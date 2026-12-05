@@ -24,12 +24,16 @@ class DatabaseManagerError(Exception):
 class DatabaseManager:
     """Knows where the database is, creates its tables and opens connections.
 
-    Do not create one directly. Ask for it with
-    DatabaseManager.get_instance(), which always gives the same manager.
+    It cannot be created directly: DatabaseManager(path) raises
+    DatabaseManagerError. Ask for it with DatabaseManager.get_instance(),
+    which always gives the same manager.
     """
 
     # The one manager, once it has been created.
     _instance = None
+    # True only while get_instance() is creating the manager, so the
+    # constructor can refuse to be called from anywhere else.
+    _creating = False
 
     # One customer.
     CREATE_MEMBERS = """
@@ -111,7 +115,11 @@ class DatabaseManager:
                     "The database location must be given the first time "
                     "the database manager is asked for"
                 )
-            DatabaseManager._instance = DatabaseManager(database_path)
+            DatabaseManager._creating = True
+            try:
+                DatabaseManager._instance = DatabaseManager(database_path)
+            finally:
+                DatabaseManager._creating = False
         elif database_path is not None:
             current_path = DatabaseManager._instance.database_path
             if os.path.abspath(database_path) != current_path:
@@ -121,11 +129,28 @@ class DatabaseManager:
                 )
         return DatabaseManager._instance
 
+    @staticmethod
+    def forget_instance():
+        """Let go of the one manager, so the next get_instance() makes a
+        new one, perhaps for another database.
+
+        The program never does this. The tests do, so each gets its own
+        temporary database, and so do the scripts that work in one.
+        """
+        DatabaseManager._instance = None
+
     def __init__(self, database_path):
         """Remember where the database is and make sure its tables exist.
 
-        Called by get_instance() only.
+        Only get_instance() may call this; called from anywhere else it
+        raises DatabaseManagerError, so the program can never hold a
+        second manager (the Singleton pattern).
         """
+        if not DatabaseManager._creating:
+            raise DatabaseManagerError(
+                "The database manager cannot be created directly; ask "
+                "for it with DatabaseManager.get_instance()"
+            )
         self._database_path = os.path.abspath(database_path)
         self._make_folder()
         self.create_tables()

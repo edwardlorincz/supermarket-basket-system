@@ -1,0 +1,35 @@
+1. Merging repeated rows (seconds)
+rows      dictionary   comparing
+2000      0.0289       0.0630
+4000      0.0602       0.2488
+8000      0.1163       0.9959
+16000     0.2267       3.9288
+
+2. Building the search tree (seconds)
+counts    balanced     name order   sorted       levels
+100       0.0002       0.0002       0.0007       7 / 13 / 100
+200       0.0004       0.0003       0.0027       8 / 15 / 200
+400       0.0008       0.0008       0.0105       9 / 25 / 400
+800       0.0017       0.0019       0.0419       10 / 27 / 800
+
+3. Finding 20 counts in a range (200 searches, seconds)
+counts    range search walk then filter
+1000      0.0023       0.0711
+2000      0.0023       0.1430
+4000      0.0023       0.3160
+8000      0.0024       0.6470
+
+4. Searching with and without indexes (1000 searches each, seconds)
+copies    member       date         item         (with index / without)
+1         0.005/0.255  0.006/0.389  0.042/0.902  
+2         0.005/0.504  0.006/0.733  0.042/1.856  
+4         0.006/1.074  0.006/1.430  0.042/3.477  
+8         0.006/2.098  0.007/2.927  0.043/6.687  
+  member with index:    SEARCH transactions USING COVERING INDEX sqlite_autoindex_transactions_2 (member_number=?)
+  member without index: SCAN plain_members
+  date with index:    SEARCH transactions USING COVERING INDEX idx_transactions_date (date=?)
+  date without index: SCAN transactions USING COVERING INDEX sqlite_autoindex_transactions_2
+  item with index:    SEARCH basket_items USING COVERING INDEX idx_basket_items_item_id (item_id=?)
+  item without index: SCAN basket_items USING COVERING INDEX sqlite_autoindex_basket_items_1
+
+Chart saved: deliverables/timing-chart.png

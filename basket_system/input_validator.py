@@ -25,6 +25,11 @@ class InputValidator:
     # The longest item name in the dataset is 25 characters.
     ITEM_NAME_MAX_LENGTH = 50
 
+    # How many of one item one basket line may hold. The most in the
+    # dataset is 4; a quantity in the millions would swamp every total.
+    QUANTITY_MIN = 1
+    QUANTITY_MAX = 99
+
     # How many rows a "most" or "least" list on the Statistics page
     # may show. More than 20 bars make a chart hard to read.
     LIST_LENGTH_MIN = 1
@@ -62,6 +67,22 @@ class InputValidator:
                 "Member number must be from " + str(self.MEMBER_NUMBER_MIN)
                 + " to " + str(self.MEMBER_NUMBER_MAX) + ", not " + text
             )
+        return None
+
+    def check_quantity(self, quantity):
+        """Check that quantity is a whole number from 1 to 99.
+
+        quantity is a number, as the form's quantity box gives it.
+        Returns None if it is valid, or the reason it is not.
+        """
+        if quantity != int(quantity) or quantity < self.QUANTITY_MIN \
+                or quantity > self.QUANTITY_MAX:
+            shown = str(quantity)
+            if quantity == int(quantity):
+                shown = format(int(quantity), ",")
+            return ("Quantity must be a whole number from "
+                    + str(self.QUANTITY_MIN) + " to "
+                    + str(self.QUANTITY_MAX) + ", not " + shown)
         return None
 
     def check_date(self, text, date_format, today=None):

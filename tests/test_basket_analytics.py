@@ -32,7 +32,7 @@ class AnalyticsTestCase(unittest.TestCase):
 
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
-        DatabaseManager._instance = None
+        DatabaseManager.forget_instance()
         manager = DatabaseManager.get_instance(
             os.path.join(self.folder.name, "test.db")
         )
@@ -42,7 +42,7 @@ class AnalyticsTestCase(unittest.TestCase):
                                          InputValidator())
 
     def tearDown(self):
-        DatabaseManager._instance = None
+        DatabaseManager.forget_instance()
         self.folder.cleanup()
 
 

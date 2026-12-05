@@ -160,9 +160,9 @@ the report stops at a temporary file the page tests make.
 
 `timing.py` measures four pieces of the program at growing sizes
 (merging repeated rows, building the search tree, the tree's range
-search, and database searches with and without their indexes) and saves
-a chart in a `Report` folder beside the project folder (the folder is
-made if it is not there). It takes about a minute and a half:
+search, and database searches with and without their indexes). It saves
+its chart as `deliverables/timing-chart.png` and everything it prints as
+`deliverables/timing-results.txt`. It takes about a minute and a half:
 
 ```bash
 python timing.py
@@ -175,7 +175,7 @@ customer buys, before any recommender is built. It learns from the
 baskets before 1 July 2015, hides one item at a time in the later
 baskets, and counts how often each way of suggesting puts the hidden
 item among up to five suggestions. It prints a table and saves a chart
-in the same `Report` folder:
+as `deliverables/recommender-chart.png`:
 
 ```bash
 python recommender_test.py
@@ -187,8 +187,8 @@ by suggestions based on what is in the basket (confidence 23.3%, lift
 
 ## Deliverable files
 
-`export_deliverables.py` makes seven of the files the brief asks for, in
-the `deliverables` folder, without touching the program's own database:
+`export_deliverables.py` makes the files the brief asks for, in the
+`deliverables` folder, without touching the program's own database:
 
 ```bash
 python export_deliverables.py
@@ -202,7 +202,8 @@ python export_deliverables.py
 | `deliverables/full-report.xlsx` | The full report the Export page gives: eleven sheets of statistics and item links |
 | `deliverables/baskets-for-ai-list.csv` | Every basket as one row with its items joined by `;`, the shape association rule mining reads (also on the Export page) |
 | `deliverables/baskets-for-ai-table.csv` | Every basket as one row with a 0 or 1 for each of the 167 items, the shape machine-learning libraries read (also on the Export page) |
-| `deliverables/structure-evidence.md` | What the search tree and the item graph give: the tree's shape, its rankings and a range search; the graph's size and the breadth-first search from whole milk |
+| `deliverables/structure-evidence.md` | What the search tree and the item graph give: the tree's shape, its rankings and a range search; the graph's size and the breadth-first search from whole milk; why each structure suits the baskets, and what each operation costs |
+| `deliverables/charts/` | Four example charts of the whole dataset: the 10 most purchased items, baskets per month, basket sizes and the 10 most active members |
 
 Each file is made through the same calls the pages make, and a test
 checks that the saved files match what the script makes now.
@@ -221,4 +222,4 @@ checks that the saved files match what the script makes now.
 | `requirements.txt` | The packages to install, with their versions |
 | `timing.py` | The timing script |
 | `recommender_test.py` | The recommender test script |
-| `export_deliverables.py`, `deliverables/` | The script that makes the seven deliverable files, and those files |
+| `export_deliverables.py`, `deliverables/` | The script that makes the deliverable files, and those files (with the timing and recommender charts) |
