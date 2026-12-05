@@ -52,10 +52,10 @@ class DatasetPage(Page):
         """Work out the cleaning report when the program opens.
 
         On the first start, the cleaned records are stored as well. The
-        first start is when the database is empty and the activity log
-        has never recorded a load or a reset; a database the user has
-        emptied by deleting baskets is left empty. A database that holds
-        baskets is never changed here.
+        first start is a database with no baskets and no members: a new
+        database file. A database the user has emptied by deleting
+        baskets keeps its members (delete_basket leaves them), so it is
+        left empty. A database that holds baskets is never changed here.
 
         On a first start, a file that has rows, none of which could be
         used, is reported as a problem and logged as a failed load. The
@@ -69,7 +69,7 @@ class DatasetPage(Page):
         first_start = False
         try:
             first_start = (self._basket_repository.count_baskets() == 0
-                           and not self._loaded_before())
+                           and self._basket_repository.count_members() == 0)
             records = self._clean_dataset_file()
             if first_start:
                 if len(records) == 0 and self._data_loader.rows_read > 0:
@@ -87,18 +87,6 @@ class DatasetPage(Page):
             st.session_state["problem"] = str(error)
             if first_start:
                 self._log(ActivityLogger.LOAD_FAILED, str(error))
-
-    def _loaded_before(self):
-        """Return True if the activity log has recorded a load or a
-        reset, so an empty database was emptied by the user. If the log
-        cannot be read, False: the dataset is loaded rather than the
-        program opening empty without a reason."""
-        try:
-            when = self._activity_logger.last_time(
-                [ActivityLogger.DATASET_LOADED, ActivityLogger.DATABASE_RESET])
-        except ActivityLoggerError:
-            return False
-        return when is not None
 
     def _reset_to_dataset_file(self):
         """Replace everything in the database with the dataset file."""
@@ -291,7 +279,7 @@ class DatasetPage(Page):
             differences = self._basket_repository.differences_from(records)
         except (DataLoadError, BasketRepositoryError,
                 DatabaseManagerError) as error:
-            st.error(str(error))
+            st.error(self._plain(str(error)))
             st.write("The file cannot be loaded, so nothing will change.")
             if st.button("Close", width="stretch"):
                 st.rerun()
@@ -372,7 +360,9 @@ class DatasetPage(Page):
             return
         # The detail is "N basket lines from name.csv (uploaded)".
         name = detail[:-len(self.UPLOADED_MARK)].split(" from ", 1)[-1]
-        if report is not None and report["file"] == name:
+        # The log keeps one space where the name had several.
+        if (report is not None
+                and " ".join(report["file"].split()) == name):
             return
         st.info(
             "The baskets in the database came from an uploaded file, "

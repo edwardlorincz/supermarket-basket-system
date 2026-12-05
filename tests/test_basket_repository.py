@@ -806,6 +806,15 @@ class TestRunSelect(RepositoryTestCase):
         self.assertEqual(len(result["rows"]), 4)
         self.assertFalse(result["more"])
 
+    def test_count_members_keeps_members_with_no_basket(self):
+        self.repository.delete_basket("2552_2015-01-05")
+        self.assertEqual(self.repository.count_members(), 2)
+
+    def test_item_names_can_include_unused_items(self):
+        self.repository.delete_basket("2552_2015-01-05")
+        self.assertEqual(self.repository.item_names(include_unused=True),
+                         ["beef", "soda", "whole milk"])
+
     def test_item_names_leave_out_items_in_no_basket(self):
         # Deleting the only basket with soda keeps soda in the items
         # table, but not in the item lists.

@@ -105,9 +105,10 @@ class StatisticsPage(Page):
             + ". An item's count is the number of baskets it is in."
         )
         if basket_filter.item is not None:
+            name = self._plain(basket_filter.item)
             st.caption(
-                "Only baskets containing " + basket_filter.item + " are "
-                "counted, so " + basket_filter.item + " is in 100% of them."
+                "Only baskets containing " + name + " are counted, so "
+                + name + " is in 100% of them."
             )
         if in_range == 0:
             st.info("No items are in this range.")

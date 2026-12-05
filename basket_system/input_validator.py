@@ -220,7 +220,9 @@ class InputValidator:
         one letter, and must not contain a semicolon: the basket list
         for AI tools joins a basket's items with one (ReportExporter).
         Nor may it be "basket_code", the name of the first column of
-        the basket table for AI tools, which it would overwrite.
+        the basket table for AI tools, which it would overwrite, or
+        start with =, +, - or @, which Excel would run as a formula when
+        the name is exported. No item in the dataset does either.
         Returns None if it is valid, or the reason it is not.
         """
         if name.strip() == "":
@@ -244,6 +246,9 @@ class InputValidator:
             )
         if ";" in name:
             return "Item name must not contain a semicolon (;)"
+        if name[0] in "=+-@":
+            return ("Item name must not start with " + name[0] + ": a "
+                    "spreadsheet would read it as a formula")
         if name == "basket_code":
             return ("Item name must not be basket_code, the name of a "
                     "column in the files for AI tools")

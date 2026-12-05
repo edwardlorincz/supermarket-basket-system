@@ -154,6 +154,23 @@ class TestKeyFindings(ReportTestCase):
         self.assertFalse("Most common pair" in findings)
         self.assertFalse("Strongest link" in findings)
 
+    def test_a_tie_for_most_active_member_is_noted(self):
+        # Members 1000 and 2000 both have 2 baskets; 1000 bought more.
+        records = []
+        for member, date, item in [(1000, "2015-01-01", "soda"),
+                                   (1000, "2015-01-02", "soda"),
+                                   (1000, "2015-01-02", "bread"),
+                                   (2000, "2015-01-01", "soda"),
+                                   (2000, "2015-01-03", "soda")]:
+            records.append({"member_number": member, "date": date,
+                            "item": item, "quantity": 1})
+        self.repository.replace_all_baskets(records)
+        findings = {}
+        for row in self.exporter.key_findings():
+            findings[row["Finding"]] = row["Result"]
+        self.assertEqual(findings["Most active member"],
+                         "1000, 2 baskets (one of 2 with 2)")
+
     def test_one_basket_is_not_called_baskets(self):
         records = []
         for item in ["bread", "soda"]:

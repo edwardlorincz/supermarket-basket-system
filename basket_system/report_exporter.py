@@ -106,6 +106,9 @@ class ReportExporter:
     # exports.
     WHOLE_DATASET = Filter()
 
+    # The longest list a statistic gives (InputValidator's limit).
+    MOST_LISTED = 20
+
     # The mark between the items of one basket in basket_list.
     # InputValidator refuses an item name holding it.
     ITEM_SEPARATOR = ";"
@@ -152,8 +155,9 @@ class ReportExporter:
         """Return every basket as one row of 0s and 1s, for
         machine-learning libraries.
 
-        Each row has "basket_code", then one value for every item in
-        the database, in name order: 1 if the basket holds the item and
+        Each row has "basket_code", then one value for every item in at
+        least one basket (BasketRepository.item_names), in name order:
+        1 if the basket holds the item and
         0 if it does not. How many of an item were bought is left out;
         these tools ask only whether an item is in a basket. Baskets
         are in the same order as basket_list.
@@ -187,7 +191,9 @@ class ReportExporter:
         items = self._algorithms.all_items(self.WHOLE_DATASET)
         if len(items) == 0:
             return []
-        member = self._analytics.most_active_members(self.WHOLE_DATASET, 1)
+        # The most a list can hold, to see how many tie with the first.
+        member = self._analytics.most_active_members(self.WHOLE_DATASET,
+                                                     self.MOST_LISTED)
         sizes = self._analytics.basket_size_summary(self.WHOLE_DATASET)
         pairs = self._algorithms.item_associations()
 
@@ -197,8 +203,8 @@ class ReportExporter:
                           + "% of baskets", "Statistics"),
             self._finding("Most active member",
                           str(member[0]["member_number"]) + ", "
-                          + self._baskets(member[0]["baskets"]),
-                          "Statistics"),
+                          + self._baskets(member[0]["baskets"])
+                          + self._tie_note(member), "Statistics"),
             self._finding("Average basket",
                           str(sizes["average"]) + " items", "Statistics"),
         ]
@@ -233,6 +239,24 @@ class ReportExporter:
                 pairs[0]["first"] + " with " + pairs[0]["second"] + ", "
                 + self._baskets(pairs[0]["together"]), "Item links"))
         return findings
+
+    def _tie_note(self, members):
+        """Return a note on how many members share the first member's
+        number of baskets, such as " (one of 4 with 11)", or "" when no
+        other does. members are most active first; the first is chosen
+        by most items bought, then member number."""
+        tied = 0
+        for row in members:
+            if row["baskets"] == members[0]["baskets"]:
+                tied = tied + 1
+        if tied == 1:
+            return ""
+        count = str(tied)
+        # A full list that is all ties may have more beyond it.
+        if tied == self.MOST_LISTED:
+            count = str(tied) + " or more"
+        return (" (one of " + count + " with "
+                + str(members[0]["baskets"]) + ")")
 
     def _baskets(self, count):
         """Return count as words: "1 basket" or "222 baskets"."""

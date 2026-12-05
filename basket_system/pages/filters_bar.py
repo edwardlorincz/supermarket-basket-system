@@ -193,7 +193,7 @@ class FiltersBar(ScreenPart):
         is nothing to say.
         """
         for problem in st.session_state["filter_problems"]:
-            st.error(problem)
+            st.error(self._plain(problem))
         st.session_state["filter_problems"] = []
 
         current = st.session_state["filter"]
@@ -203,7 +203,7 @@ class FiltersBar(ScreenPart):
         key = "filters_" + str(st.session_state["filters_version"]) + "_"
         with st.container(horizontal=True):
             for name, label in parts:
-                if st.button(label, icon=":material/close:",
+                if st.button(self._plain(label), icon=":material/close:",
                              key=key + "chip_" + name,
                              help="Take this filter away"):
                     self._use(current.without(name))

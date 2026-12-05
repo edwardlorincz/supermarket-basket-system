@@ -109,9 +109,9 @@ class SqlPage(Page):
                     st.markdown("- **" + table + "**: " + columns)
 
         result = st.session_state.get("sql_result")
-        # A result is shown with the query that made it: coming back to
-        # the page with the box empty does not show an old result alone.
-        if result is None or query.strip() == "":
+        # A result is shown only under the query that made it: once the
+        # box is changed or emptied, the old result is not shown.
+        if result is None or st.session_state.get("sql_query") != query:
             return
         names = self._column_names(result["columns"])
         # One list per column, so a result with no rows still has its
@@ -166,14 +166,15 @@ class SqlPage(Page):
         st.session_state["sql_result"] = None
         reason = self._input_validator.check_select_query(query)
         if reason is not None:
-            st.error(reason)
+            st.error(self._plain(reason))
             return
         try:
             result = self._basket_repository.run_select(query)
         except (BasketRepositoryError, DatabaseManagerError) as error:
-            st.error(str(error))
+            st.error(self._plain(str(error)))
             return
         st.session_state["sql_result"] = result
+        st.session_state["sql_query"] = query
         # The query on one line, cut short, and how many rows it gave.
         short = " ".join(query.split())
         if len(short) > 60:

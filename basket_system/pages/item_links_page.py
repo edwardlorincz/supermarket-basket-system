@@ -164,8 +164,10 @@ class ItemLinksPage(Page):
             )
             return
         st.caption(
-            "Found by breadth-first search over strong links: step 1 is "
-            "strongly linked to " + name + ", step 2 to a step-1 item."
+            "Found by breadth-first search over strong links, up to "
+            + self._count(self._settings.related_steps, "step") + ": step "
+            "1 is strongly linked to " + name + ", and each later step to "
+            "an item of the step before."
         )
         table_column, chart_column = st.columns(self.TABLE_AND_CHART)
         with table_column:
@@ -289,9 +291,11 @@ class ItemLinksPage(Page):
         st.write(
             "Related items are found by breadth-first search: start at "
             "the chosen item, visit every strong link (step 1), then the "
-            "strong links of those items (step 2), using a queue so items "
-            "are visited one step at a time and a record so none is "
-            "visited twice. The strongest links are visited first."
+            "strong links of those items (step 2), and so on up to "
+            + self._count(self._settings.related_steps, "step") + ", "
+            "using a queue so items are visited one step at a time and a "
+            "record so none is visited twice. The strongest links are "
+            "visited first."
         )
         st.write(
             "Building the graph takes about k x k steps for a basket of "

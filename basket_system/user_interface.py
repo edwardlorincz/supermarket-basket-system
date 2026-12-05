@@ -130,8 +130,9 @@ class UserInterface:
         current_page.run()
 
     def _start_session(self):
-        """The first time a user opens the program, load the dataset if
-        the database is empty and set up what the pages remember
+        """The first time a user opens the program, load the dataset on
+        a first start (a new database: no baskets and no members; see
+        DatasetPage.start_up) and set up what the pages remember
         between clicks. Later reruns change nothing here."""
         if "cleaning_report" not in st.session_state:
             self._dataset_page.start_up()

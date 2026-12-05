@@ -103,6 +103,20 @@ def page_script(folder, title, date_format):
         interface._pages[title].draw()
 
 
+def shown(text):
+    """Return text as the browser shows it: a backslash before a mark
+    (ScreenPart._plain) is not drawn."""
+    result = ""
+    escaped = False
+    for character in text:
+        if character == "\\" and not escaped:
+            escaped = True
+            continue
+        escaped = False
+        result = result + character
+    return result
+
+
 class PageTestCase(unittest.TestCase):
     """Gives each test a temporary folder and a way to open a page."""
 
@@ -192,6 +206,16 @@ class TestEmptiedDatabase(PageTestCase):
         self.assertEqual(self.repository().count_baskets(), 0)
         self.assertEqual([item.value for item in app.info],
                          ["There are no baskets in the database."])
+
+    def test_a_new_database_file_is_loaded_even_with_an_old_log(self):
+        # The log says the dataset was loaded once, but the database
+        # file is new (no baskets and no members): load it again.
+        self.open("Overview")
+        os.remove(os.path.join(self.folder.name, "test.db"))
+        DatabaseManager._instance = None
+        app = self.open("Overview")
+        self.no_errors(app)
+        self.assertEqual(self.repository().count_baskets(), 14963)
 
     def test_a_filtered_item_that_is_gone_stays_applied(self):
         app = self.open("Records")
@@ -393,7 +417,7 @@ class TestItemLinksFilters(PageTestCase):
         chips = []
         for item in app.button:
             if item.key is not None and "_chip_" in item.key:
-                chips.append(item.label)
+                chips.append(shown(item.label))
         self.assertEqual(chips, ["Year: 2014"])
 
 
@@ -457,7 +481,7 @@ class TestLoadADifferentFile(PageTestCase):
     def test_errors_name_the_users_file_not_a_temporary_copy(self):
         self.write_upload("")
         app = self.open("Upload pop-up")
-        self.assertEqual([item.value for item in app.error],
+        self.assertEqual([shown(item.value) for item in app.error],
                          ["Dataset file is empty: my-baskets.csv"])
 
     def test_the_same_file_again_changes_nothing(self):
@@ -508,7 +532,7 @@ class TestLoadADifferentFile(PageTestCase):
     def test_a_file_without_the_columns_is_refused(self):
         self.write_upload("Member,When,What\n1000,01-03-2015,milk\n")
         app = self.open("Upload pop-up")
-        errors = [item.value for item in app.error]
+        errors = [shown(item.value) for item in app.error]
         self.assertEqual(errors,
                          ["Dataset file has no column called Member_number"])
         labels = [item.label for item in app.button]
@@ -704,6 +728,22 @@ class TestOtherPageActions(PageTestCase):
         self.assertTrue("The first 10,000 rows; the query gives more."
                         in captions)
 
+    def test_no_old_result_under_a_changed_query(self):
+        app = self.open("SQL queries")
+        app.selectbox(key="sql_example").select("Most active members").run()
+        app = self.button(app, "Run query").click().run()
+        self.assertEqual(len(app.dataframe), 1)
+        app.text_area(key="sql_text").input("SELECT 1").run()
+        self.assertEqual(len(app.dataframe), 0)
+
+    def test_typed_text_in_an_error_is_shown_as_written(self):
+        app = self.open("SQL queries")
+        app.text_area(key="sql_text").input("**DROP** TABLE items").run()
+        app = self.button(app, "Run query").click().run()
+        self.assertTrue(app.error[0].value.startswith(
+            "Only SELECT queries can be run here; this one starts with "
+            "\\*\\*DROP\\*\\*"))
+
     def test_no_old_result_under_an_empty_box(self):
         app = self.open("SQL queries")
         app.selectbox(key="sql_example").select("Most active members").run()
@@ -833,7 +873,7 @@ class TestFilterChips(PageTestCase):
         labels = []
         for item in app.button:
             if item.key is not None and "_chip_" in item.key:
-                labels.append(item.label)
+                labels.append(shown(item.label))
         return labels
 
     def test_no_chips_before_filtering(self):

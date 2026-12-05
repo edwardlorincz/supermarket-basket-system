@@ -114,10 +114,12 @@ class ScreenPart:
     def _plain(self, text):
         """Return text with a backslash before each mark Streamlit would
         read as formatting, so a name such as my*file.csv is shown as it
-        is written."""
+        is written. $ (a formula) and : (an emoji such as :smile:) are
+        marks too. Used wherever a typed value, a file name or a message
+        holding one is shown."""
         shown = ""
         for character in text:
-            if character in "\\*_`#[]<>~|":
+            if character in "\\*_`#[]<>~|$:":
                 shown = shown + "\\"
             shown = shown + character
         return shown

@@ -143,6 +143,17 @@ class BasketRepository(BasketStore):
                 "left as it was: " + str(error)
             )
 
+    def count_members(self):
+        """Return how many members the members table holds, including
+        members whose baskets have all been deleted (delete_basket keeps
+        them).
+
+        Raises BasketRepositoryError if the database cannot be read.
+        """
+        rows = self._read("SELECT COUNT(*) FROM members", [],
+                          "The members could not be counted")
+        return rows[0][0]
+
     def count_baskets(self):
         """Return how many baskets the database holds.
 
@@ -209,20 +220,23 @@ class BasketRepository(BasketStore):
                 )
         return baskets
 
-    def item_names(self):
+    def item_names(self, include_unused=False):
         """Return the name of every item in at least one basket, in
         order.
 
         An item whose last basket was deleted or changed stays in the
         items table (see delete_basket), but is left out here, so the
         item lists and the files for AI tools hold only items that are
-        bought.
+        bought. With include_unused True, every item in the items table
+        is returned, as the basket form needs to tell a new item from
+        one the database already holds.
         Raises BasketRepositoryError if the database cannot be read.
         """
-        rows = self._read(
-            "SELECT name FROM items WHERE id IN "
-            "(SELECT item_id FROM basket_items) ORDER BY name", [],
-            "The items could not be read")
+        sql = ("SELECT name FROM items WHERE id IN "
+               "(SELECT item_id FROM basket_items) ORDER BY name")
+        if include_unused:
+            sql = "SELECT name FROM items ORDER BY name"
+        rows = self._read(sql, [], "The items could not be read")
         names = []
         for row in rows:
             names.append(row[0])

@@ -76,7 +76,7 @@ class BasketForm(ScreenPart):
         # A basket with a new item waits here for the user to confirm.
         waiting = st.session_state["form_waiting"]
         if waiting is not None:
-            new_names = '", "'.join(waiting["new_names"])
+            new_names = self._plain('", "'.join(waiting["new_names"]))
             if len(waiting["new_names"]) == 1:
                 st.warning('This adds a new item: "' + new_names + '"')
             else:
@@ -141,19 +141,23 @@ class BasketForm(ScreenPart):
         save_column, cancel_column = st.columns(2)
         if save_column.button("Save", type="primary", width="stretch"):
             self._check_and_save(
-                basket_code, member_text, chosen_date, entered, item_names
+                basket_code, member_text, chosen_date, entered
             )
         if cancel_column.button("Cancel", width="stretch"):
             st.rerun()
 
     def _check_and_save(self, basket_code, member_text, chosen_date,
-                        entered, item_names):
+                        entered):
         """Check what was typed in the form; save it if every value is valid.
 
         A problem is shown in the form and nothing is saved. A basket
         with an item the system has not seen waits for confirmation.
+        An item the database still holds but no basket uses is not
+        counted as new.
         """
         problems = []
+        known_names = self._basket_repository.item_names(
+            include_unused=True)
 
         reason = self._input_validator.check_member_number(member_text)
         if reason is not None:
@@ -181,12 +185,12 @@ class BasketForm(ScreenPart):
                 problems.append(reason)
                 continue
             items.append((name, int(quantity)))
-            if name not in item_names and name not in new_names:
+            if name not in known_names and name not in new_names:
                 new_names.append(name)
 
         if len(problems) > 0:
             for problem in problems:
-                st.error(problem)
+                st.error(self._plain(problem))
             return
 
         basket = {
