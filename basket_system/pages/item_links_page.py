@@ -1,6 +1,6 @@
 """The Item links page: what customers who bought an item also bought,
-the related items found by the breadth-first search, and the most
-common item combinations.
+the related items found by the breadth-first search, the most common
+item combinations, and the items with the most strong links.
 """
 
 import streamlit as st
@@ -45,8 +45,8 @@ class ItemLinksPage(Page):
             st.info("There are no items in the database.")
             return
 
-        # A row clicked in the Related items table moves the page to
-        # that item.
+        # A row clicked in the Related items or Most connected items
+        # table moves the page to that item.
         # The picker cannot be changed once drawn, so the clicked item is
         # kept until the page is drawn again, then set here.
         if st.session_state["links_next_item"] is not None:
@@ -78,6 +78,8 @@ class ItemLinksPage(Page):
             self._related_items(item, links["related"])
         with st.container(border=True):
             self._combinations(links["combinations"])
+        with st.container(border=True):
+            self._most_connected(links["most_connected"])
         with st.expander("How the item graph works"):
             self._how_the_graph_works(item, links["facts"])
 
@@ -180,6 +182,46 @@ class ItemLinksPage(Page):
             "together by chance: a lift below 1 means less often than "
             "chance."
         )
+
+    def _most_connected(self, most_connected):
+        """Show the items with the most strong links, the hubs of the
+        graph. Clicking a row moves the page to that item."""
+        st.subheader("Most connected items")
+        if len(most_connected) == 0:
+            st.write("No item has a strong link.")
+            return
+        table = []
+        for row in most_connected:
+            table.append({
+                "Item": row["item"],
+                "Strong links": row["strong_links"],
+                "Linked to at all": row["links"],
+                "Baskets": row["baskets"],
+            })
+        # Across the page: four columns do not fit in half of it.
+        key = "connected_" + str(st.session_state["related_version"])
+        event = st.dataframe(table, hide_index=True, width="stretch",
+                             on_select="rerun", selection_mode="single-row",
+                             key=key)
+        st.caption("Click an item in the table to move to it.")
+        self._download_button(table, "most connected items", False)
+        st.caption(
+            "Counted over strong links only (a lift of at least "
+            + str(self._settings.strong_lift) + " from "
+            + str(self._settings.link_minimum) + " or more baskets). "
+            "Counted over every link, the best-sellers would simply come "
+            "first, because they share a basket with almost everything."
+        )
+        chosen = event["selection"]["rows"]
+        if len(chosen) == 0:
+            return
+        # The same way as the Related items table: applied once, then
+        # both tables get a new key.
+        st.session_state["links_next_item"] = (
+            most_connected[chosen[0]]["item"]
+        )
+        st.session_state["related_version"] += 1
+        st.rerun()
 
     def _how_the_graph_works(self, item, facts):
         """Explain the item graph and the search, with live figures."""

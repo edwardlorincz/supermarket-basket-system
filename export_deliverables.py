@@ -276,6 +276,18 @@ def evidence_text(everything, in_range, links, item, low, high,
     text = text + markdown_table(
         ["Item", "Step", "Reached through", "Lift of that link"],
         related_rows)
+    text = (
+        text + "\nThe most connected items: those with the most strong "
+        "links. Counted over every link instead, the best-sellers would "
+        "simply come first.\n\n"
+    )
+    connected_rows = []
+    for row in links["most_connected"]:
+        connected_rows.append([row["item"], row["strong_links"],
+                               row["links"], format(row["baskets"], ",")])
+    text = text + markdown_table(
+        ["Item", "Strong links", "Linked to at all", "Baskets"],
+        connected_rows)
     return text
 
 

@@ -326,6 +326,14 @@ class ReportExporter:
                 "Trusted": pair["trusted"],
             })
         sections["Item associations"] = rows
+
+        rows = []
+        for item in self._algorithms.most_connected_items(20):
+            rows.append({"Item": item["item"],
+                         "Strong links": item["strong_links"],
+                         "Linked to at all": item["links"],
+                         "Baskets": item["baskets"]})
+        sections["Most connected items"] = rows
         return sections
 
     def _finding(self, finding, result, where):

@@ -251,7 +251,19 @@ class TestReportSections(ReportTestCase):
             "Totals", "Key findings", "Items", "Most active members",
             "Baskets per member", "Basket sizes", "Baskets per month",
             "Years compared", "Repeat purchases", "Item associations",
+            "Most connected items",
         ])
+
+    def test_most_connected_items(self):
+        # Only bread + soda is strong (3 baskets, lift 1.6), so each
+        # has one strong link; bread is bought with 4 items at all.
+        self.assertEqual(
+            self.exporter.report_sections()["Most connected items"], [
+                {"Item": "bread", "Strong links": 1,
+                 "Linked to at all": 4, "Baskets": 5},
+                {"Item": "soda", "Strong links": 1,
+                 "Linked to at all": 2, "Baskets": 3},
+            ])
 
     def test_totals_and_items(self):
         sections = self.exporter.report_sections()

@@ -86,3 +86,13 @@ Breadth-first search from whole milk over the strong links. Step 1 items are lin
 | light bulbs | 1 | whole milk | 1.53 |
 | soda | 2 | softener | 1.51 |
 | sausage | 2 | house keeping products | 1.84 |
+
+The most connected items: those with the most strong links. Counted over every link instead, the best-sellers would simply come first.
+
+| Item | Strong links | Linked to at all | Baskets |
+| --- | --- | --- | --- |
+| sausage | 9 | 145 | 903 |
+| frankfurter | 8 | 132 | 565 |
+| canned beer | 7 | 142 | 702 |
+| whole milk | 7 | 155 | 2,363 |
+| condensed milk | 6 | 80 | 98 |

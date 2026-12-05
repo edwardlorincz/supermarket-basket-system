@@ -126,6 +126,8 @@ class TestEvidenceText(unittest.TestCase):
             ],
             "facts": {"items": 5, "pairs": 1234, "strong_links": 2,
                       "degree": 4},
+            "most_connected": [{"item": "soda", "strong_links": 2,
+                                "links": 4, "baskets": 1500}],
         }
         self.text = evidence_text(everything, in_range, links, "bread",
                                   1000, 2000, 2)
@@ -152,6 +154,11 @@ class TestEvidenceText(unittest.TestCase):
                         in self.text)
         self.assertTrue("| soda | 1 | bread | 1.6 |\n"
                         "| eggs | 2 | soda | 2.0 |\n" in self.text)
+
+    def test_the_most_connected_items(self):
+        self.assertTrue("| Item | Strong links | Linked to at all | "
+                        "Baskets |" in self.text)
+        self.assertTrue("| soda | 2 | 4 | 1,500 |" in self.text)
 
     def test_item_rows_write_a_tiny_share_in_words(self):
         self.assertEqual(
@@ -222,6 +229,6 @@ class TestSavedFiles(unittest.TestCase):
         saved = pd.read_excel(REPORT_FILE, sheet_name=None)
         made = pd.read_excel(BytesIO(self.made["report"]), sheet_name=None)
         self.assertEqual(list(saved), list(made))
-        self.assertEqual(len(saved), 10)
+        self.assertEqual(len(saved), 11)
         for name in made:
             self.assertTrue(saved[name].equals(made[name]), name)

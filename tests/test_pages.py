@@ -215,6 +215,20 @@ class TestEveryPageDraws(PageTestCase):
         self.assertTrue("Customers who bought whole milk also bought"
                         in headings)
 
+    def test_item_links_shows_the_most_connected_items(self):
+        app = self.open("Item links")
+        self.no_errors(app)
+        headings = [item.value for item in app.subheader]
+        self.assertTrue("Most connected items" in headings)
+        found = False
+        for table in app.dataframe:
+            if "Strong links" in list(table.value.columns):
+                found = True
+                self.assertEqual(table.value.iloc[0]["Item"], "sausage")
+                self.assertEqual(int(table.value.iloc[0]["Strong links"]),
+                                 9)
+        self.assertTrue(found)
+
     def test_sql_queries(self):
         app = self.open("SQL queries")
         self.no_errors(app)

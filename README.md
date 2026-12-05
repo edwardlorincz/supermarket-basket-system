@@ -139,7 +139,7 @@ python export_deliverables.py
 | `deliverables/schema.sql` | The four tables and two indexes, read back from a database the program has just made |
 | `deliverables/cleaned-baskets.csv` | The cleaned dataset: one row per basket line (basket code, member, date, item, quantity), 38,006 lines |
 | `deliverables/sql-examples.md` | The six example queries from the SQL queries page, each with its output |
-| `deliverables/full-report.xlsx` | The full report the Export page gives: ten sheets of statistics and item links |
+| `deliverables/full-report.xlsx` | The full report the Export page gives: eleven sheets of statistics and item links |
 | `deliverables/baskets-for-ai-list.csv` | Every basket as one row with its items joined by `;`, the shape association rule mining reads (also on the Export page) |
 | `deliverables/baskets-for-ai-table.csv` | Every basket as one row with a 0 or 1 for each of the 167 items, the shape machine-learning libraries read (also on the Export page) |
 | `deliverables/structure-evidence.md` | What the search tree and the item graph give: the tree's shape, its rankings and a range search; the graph's size and the breadth-first search from whole milk |

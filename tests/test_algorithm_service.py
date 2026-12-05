@@ -374,6 +374,40 @@ class TestItemLinks(AlgorithmTestCase):
 
     # Facts for "How it works"
 
+    # Most connected items: by strong links
+
+    def test_most_connected_by_strong_links(self):
+        # Strong links (at least 2 baskets, lift at least 1.2): apple +
+        # yogurt, apple + kiwi, yogurt + dates, kiwi + dates, dates +
+        # eggs, cheese + melon. dates has 3; apple, kiwi and yogurt 2,
+        # in name order; cheese, eggs and melon 1. grapes and fig have
+        # none, so they are left out, though apple is linked to them.
+        self.assertEqual(self.links()["most_connected"], [
+            {"item": "dates", "strong_links": 3, "links": 3, "baskets": 6},
+            {"item": "apple", "strong_links": 2, "links": 5, "baskets": 9},
+            {"item": "kiwi", "strong_links": 2, "links": 2, "baskets": 5},
+            {"item": "yogurt", "strong_links": 2, "links": 2,
+             "baskets": 6},
+            {"item": "cheese", "strong_links": 1, "links": 2,
+             "baskets": 4},
+            {"item": "eggs", "strong_links": 1, "links": 1, "baskets": 3},
+            {"item": "melon", "strong_links": 1, "links": 1, "baskets": 5},
+        ])
+
+    def test_most_connected_does_not_depend_on_the_item(self):
+        self.assertEqual(self.links("melon")["most_connected"],
+                         self.links("apple")["most_connected"])
+
+    def test_most_connected_keeps_to_the_rows_asked_for(self):
+        self.assertEqual(names(self.links(how_many=2)["most_connected"]),
+                         ["dates", "apple"])
+
+    def test_most_connected_items_on_its_own(self):
+        self.assertEqual(self.service.most_connected_items(20),
+                         self.links()["most_connected"])
+        with self.assertRaises(AlgorithmServiceError):
+            self.service.most_connected_items(0)
+
     def test_facts(self):
         self.assertEqual(self.links()["facts"], {
             "items": 9, "pairs": 9, "strong_links": 6, "degree": 5,
@@ -408,6 +442,13 @@ class TestRealDataset(AlgorithmTestCase):
         service = AlgorithmService(self.repository, self.queries,
                                    InputValidator(), settings)
         result = service.item_links("frankfurter", 5)
+        # The hubs are not the best-sellers: whole milk, in the most
+        # baskets, has 7 strong links.
+        top = []
+        for row in result["most_connected"][:3]:
+            top.append((row["item"], row["strong_links"]))
+        self.assertEqual(top, [("sausage", 9), ("frankfurter", 8),
+                               ("canned beer", 7)])
         self.assertEqual(result["also_bought"][0]["item"], "mustard")
         self.assertEqual(result["also_bought"][0]["lift"], 2.3)
         steps = {1: 0, 2: 0}

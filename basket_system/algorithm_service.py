@@ -120,6 +120,8 @@ class AlgorithmService:
         {"first", "second", "together", "share", "lift"}.
         "facts": the number of "items", "pairs" and "strong_links", and
         item's "degree" (how many different items it is bought with).
+        "most_connected": up to how_many items with the most strong
+        links; see most_connected_items.
         Raises AlgorithmServiceError if how_many is not from 1 to 20 or
         item is not in any basket.
         """
@@ -164,6 +166,8 @@ class AlgorithmService:
             "related": self._related(graph, counts, total, item),
             "combinations": self._ranked(combinations, "together",
                                          how_many),
+            "most_connected": self._most_connected(graph, counts, total,
+                                                   how_many),
             "facts": {
                 "items": len(graph.nodes()),
                 "pairs": len(combinations),
@@ -190,6 +194,31 @@ class AlgorithmService:
         nodes = self._build_tree(counts).in_order()
         nodes.reverse()
         return self._rows(nodes, len(counts), quantities, chosen_baskets)
+
+    def most_connected_items(self, how_many):
+        """Return up to how_many items with the most strong links, from
+        every basket.
+
+        A strong link is one the breadth-first search follows (a lift of
+        at least strong_lift, from at least link_minimum baskets). Each
+        item is {"item", "strong_links", "links" (how many different
+        items it is bought with at all), "baskets"}. Most strong links
+        first, ties in name order; an item with no strong link is left
+        out. Counted over every link instead, the best-sellers would
+        simply come first, because they share a basket with almost
+        everything (build log entry 205).
+        Raises AlgorithmServiceError if how_many is not from 1 to 20.
+        """
+        reason = self._validator.check_list_length(how_many)
+        if reason is not None:
+            raise AlgorithmServiceError(reason)
+        everything = Filter()
+        baskets = self._repository.find_baskets(everything)
+        counts = {}
+        for row in self._statistics_queries.item_counts(everything):
+            counts[row["item"]] = row["baskets"]
+        graph = self._build_graph(baskets)
+        return self._most_connected(graph, counts, len(baskets), how_many)
 
     def item_associations(self):
         """Return every pair of items bought together, from every basket.
@@ -268,6 +297,21 @@ class AlgorithmService:
             if self._is_strong(graph.weight(item, other), lift):
                 links[other] = {"item": other, "lift": lift}
         return self._ranked(links, "lift", len(links))
+
+    def _most_connected(self, graph, counts, total, how_many):
+        """Return up to how_many items with the most strong links in
+        graph; see most_connected_items."""
+        connected = {}
+        for item in graph.nodes():
+            strong = len(self._strong_neighbours(graph, counts, total, item))
+            if strong > 0:
+                connected[item] = {
+                    "item": item,
+                    "strong_links": strong,
+                    "links": graph.degree(item),
+                    "baskets": counts[item],
+                }
+        return self._ranked(connected, "strong_links", how_many)
 
     def _related(self, graph, counts, total, start):
         """Return the items reached from start over strong links.
