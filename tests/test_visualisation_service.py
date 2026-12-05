@@ -279,6 +279,30 @@ class TestCompareYearsChart(ChartTestCase):
         )
 
 
+class TestRelatedItemsChartSteps(ChartTestCase):
+    """Every step of the search gets its own ring (build log entry
+    218)."""
+
+    def test_a_third_step_is_drawn_on_a_third_ring(self):
+        related = [
+            {"item": "b", "step": 1, "through": "a", "lift": 2.0},
+            {"item": "c", "step": 2, "through": "b", "lift": 2.0},
+            {"item": "d", "step": 3, "through": "c", "lift": 2.0},
+        ]
+        spec = self.spec(self.charts.related_items_chart("a", related))
+        dots = spec["layer"][1]["data"]["values"]
+        places = {}
+        for dot in dots:
+            places[dot["Item"]] = (dot["x"], dot["y"])
+        self.assertEqual(places["b"], (1.0, 0.0))
+        self.assertEqual(places["c"], (2.0, 0.0))
+        self.assertEqual(places["d"], (3.0, 0.0))
+        lines = spec["layer"][0]["data"]["values"]
+        self.assertEqual(len(lines), 3)
+        domain = spec["layer"][1]["encoding"]["x"]["scale"]["domain"]
+        self.assertEqual(domain, [-3.5, 3.5])
+
+
 class TestRelatedItemsChart(ChartTestCase):
 
     # From apple: yogurt and kiwi at step 1, dates at step 2 through

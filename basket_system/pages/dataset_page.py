@@ -75,10 +75,10 @@ class DatasetPage(Page):
                 if len(records) == 0 and self._data_loader.rows_read > 0:
                     problem = self._nothing_usable()
                     st.session_state["problem"] = problem
-                    self._log(ActivityLogger.LOAD_FAILED, problem)
+                    self._log_once(ActivityLogger.LOAD_FAILED, problem)
                 else:
                     self._basket_repository.replace_all_baskets(records)
-                    self._log(
+                    self._log_once(
                         ActivityLogger.DATASET_LOADED,
                         self._load_detail(records),
                     )
@@ -86,7 +86,25 @@ class DatasetPage(Page):
                 DatabaseManagerError) as error:
             st.session_state["problem"] = str(error)
             if first_start:
-                self._log(ActivityLogger.LOAD_FAILED, str(error))
+                self._log_once(ActivityLogger.LOAD_FAILED, str(error))
+
+    def _log_once(self, action, detail):
+        """Log a load on a first start, unless the newest load in the
+        log is already the same one.
+
+        A database left empty (a dataset file with no usable row, or a
+        reset to one) looks like a first start in every new session;
+        without this each would add the same line again.
+        """
+        try:
+            loads = self._activity_logger.entries(
+                ActivityLogger.KINDS["Loads and resets"])
+        except ActivityLoggerError:
+            loads = []
+        if (len(loads) > 0 and loads[0]["action"] == action
+                and loads[0]["detail"] == " ".join(detail.split())):
+            return
+        self._log(action, detail)
 
     def _reset_to_dataset_file(self):
         """Replace everything in the database with the dataset file."""
@@ -221,7 +239,7 @@ class DatasetPage(Page):
         st.caption(self._plain(file_name) + " · " + self._last_loaded())
 
         if st.session_state["problem"] is not None:
-            st.error(st.session_state["problem"])
+            st.error(self._plain(st.session_state["problem"]))
         self._say_if_an_upload_is_loaded(report)
 
         if report is None:
@@ -339,6 +357,9 @@ class DatasetPage(Page):
             st.session_state["problem"] = str(error)
             self._log(ActivityLogger.LOAD_FAILED, str(error))
             return
+        # Marked, so a file with the same name as the dataset file can
+        # still be told apart from it.
+        report["uploaded"] = True
         st.session_state["cleaning_report"] = report
         self._log(ActivityLogger.DATASET_LOADED,
                   self._number(len(records)) + " basket lines from "
@@ -360,8 +381,10 @@ class DatasetPage(Page):
             return
         # The detail is "N basket lines from name.csv (uploaded)".
         name = detail[:-len(self.UPLOADED_MARK)].split(" from ", 1)[-1]
-        # The log keeps one space where the name had several.
-        if (report is not None
+        # The log keeps one space where the name had several. The report
+        # shown must be the uploaded one, not a dataset file with the
+        # same name.
+        if (report is not None and report.get("uploaded")
                 and " ".join(report["file"].split()) == name):
             return
         st.info(
@@ -461,7 +484,7 @@ class DatasetPage(Page):
             differences = self._basket_repository.differences_from(records)
         except (DataLoadError, BasketRepositoryError,
                 DatabaseManagerError) as error:
-            st.error(str(error))
+            st.error(self._plain(str(error)))
             st.write("The database cannot be reset, so nothing will change.")
             if st.button("Close", width="stretch"):
                 st.rerun()

@@ -200,27 +200,38 @@ class VisualisationService:
         """Return the breadth-first search drawn as rings round item.
 
         related is AlgorithmService.item_links' "related" list. item sits
-        in the middle, the items found at step 1 on an inner ring and
-        those at step 2 on an outer ring, each joined to the item it
-        was reached through; a thicker line means a higher lift. Step-2
-        items are placed in the order of the step-1 items they came
+        in the middle and the items found at each step on a ring of
+        their own, step 1 nearest (as many rings as the search's steps,
+        related_steps in settings.ini), each joined to the item it was
+        reached through; a thicker line means a higher lift. Each
+        ring's items are placed in the order of the items they came
         through, so they sit outside them. Hovering over a dot shows
         the item. (The dots cannot report a click: Streamlit does not
         yet support clicks on a chart made of several layers.)
         """
-        inner = []
-        outer = []
+        # One ring per step: step 1 first, then each step's items in
+        # the order of the items of the step before that they came
+        # through.
+        rings = []
+        ring = []
         for row in related:
             if row["step"] == 1:
-                inner.append(row)
-        for first_step in inner:
-            for row in related:
-                if row["step"] == 2 and row["through"] == first_step["item"]:
-                    outer.append(row)
+                ring.append(row)
+        while len(ring) > 0:
+            rings.append(ring)
+            next_ring = []
+            for parent in ring:
+                for row in related:
+                    if (row["step"] == parent["step"] + 1
+                            and row["through"] == parent["item"]):
+                        next_ring.append(row)
+            ring = next_ring
 
         places = {item: (0.0, 0.0)}
         dots = [self._dot(item, "Chosen item", "", "", 0.0, 0.0)]
-        for ring, radius in [(inner, 1.0), (outer, 2.0)]:
+        for place in range(len(rings)):
+            ring = rings[place]
+            radius = float(place + 1)
             for number in range(len(ring)):
                 # Spread evenly round the circle, starting on the right.
                 angle = 2 * math.pi * number / len(ring)
@@ -232,16 +243,18 @@ class VisualisationService:
                                       row["through"], row["lift"], x, y))
 
         lines = []
-        for row in inner + outer:
+        for row in related:
             start = places[row["through"]]
             end = places[row["item"]]
             lines.append({"x": start[0], "y": start[1], "x2": end[0],
                           "y2": end[1], "Lift": row["lift"]})
 
-        # Both axes run from -2.5 to 2.5 and are hidden: only the
-        # positions matter.
-        x = alt.X("x:Q", axis=None, scale=alt.Scale(domain=[-2.5, 2.5]))
-        y = alt.Y("y:Q", axis=None, scale=alt.Scale(domain=[-2.5, 2.5]))
+        # Both axes reach half a ring past the outermost ring (at least
+        # two rings, so a short search is not drawn larger) and are
+        # hidden: only the positions matter.
+        reach = max(2, len(rings)) + 0.5
+        x = alt.X("x:Q", axis=None, scale=alt.Scale(domain=[-reach, reach]))
+        y = alt.Y("y:Q", axis=None, scale=alt.Scale(domain=[-reach, reach]))
         link = alt.Chart(alt.Data(values=lines)).mark_rule(
             color=self.COLOURS["bars"], opacity=0.6
         ).encode(
@@ -272,7 +285,8 @@ class VisualisationService:
         colour = self.COLOURS["bars"]
         if step == "Chosen item":
             size = 400
-        elif step == "2":
+        elif step != "1":
+            # Every step after the first is drawn smaller and paler.
             size = 60
             colour = self.COLOURS["outer_ring"]
         label = item

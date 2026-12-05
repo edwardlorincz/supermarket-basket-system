@@ -104,8 +104,9 @@ def page_script(folder, title, date_format):
 
 
 def shown(text):
-    """Return text as the browser shows it: a backslash before a mark
-    (ScreenPart._plain) is not drawn."""
+    """Return text as the browser shows it: a backslash before a mark,
+    and the zero-width space after a colon (ScreenPart._plain), are not
+    seen."""
     result = ""
     escaped = False
     for character in text:
@@ -113,7 +114,8 @@ def shown(text):
             escaped = True
             continue
         escaped = False
-        result = result + character
+        if character != "\u200b":
+            result = result + character
     return result
 
 
@@ -173,10 +175,10 @@ class PageTestCase(unittest.TestCase):
 
     def metrics(self, app):
         """Return the page's tiles as {label: value}."""
-        shown = {}
+        tiles = {}
         for item in app.metric:
-            shown[item.label] = item.value
-        return shown
+            tiles[item.label] = item.value
+        return tiles
 
     def select_first_basket(self, app):
         """Click the first cell of the Records table.
@@ -206,6 +208,23 @@ class TestEmptiedDatabase(PageTestCase):
         self.assertEqual(self.repository().count_baskets(), 0)
         self.assertEqual([item.value for item in app.info],
                          ["There are no baskets in the database."])
+
+    def test_a_database_file_deleted_while_running_is_made_again(self):
+        self.open("Overview")
+        os.remove(os.path.join(self.folder.name, "test.db"))
+        # The same running program: the manager is not made again.
+        repository = BasketRepository(DatabaseManager.get_instance())
+        self.assertEqual(repository.count_baskets(), 0)
+
+    def test_an_empty_dataset_file_is_logged_once(self):
+        # A wrong date format leaves the database empty, so every new
+        # session is a first start; the failed load is logged once.
+        for _ in range(3):
+            DatabaseManager._instance = None
+            self.open("Overview", "%Y/%m/%d")
+        path = os.path.join(self.folder.name, "activity.log")
+        with open(path, encoding="utf-8") as file:
+            self.assertEqual(file.read().count("Dataset load failed"), 1)
 
     def test_a_new_database_file_is_loaded_even_with_an_old_log(self):
         # The log says the dataset was loaded once, but the database
@@ -308,9 +327,9 @@ class TestEveryPageDraws(PageTestCase):
         app = self.open("Dataset")
         self.no_errors(app)
         self.assertTrue("Dataset" in app.title[0].value)
-        shown = self.metrics(app)
-        self.assertEqual(shown["Rows in the file"], "38,765")
-        self.assertEqual(shown["Basket lines kept"], "38,006")
+        tiles = self.metrics(app)
+        self.assertEqual(tiles["Rows in the file"], "38,765")
+        self.assertEqual(tiles["Basket lines kept"], "38,006")
 
     def test_export(self):
         app = self.open("Export")
@@ -457,7 +476,7 @@ class TestLoadADifferentFile(PageTestCase):
         self.write_upload(self.GOOD_FILE)
         app = self.open("Upload pop-up")
         self.no_errors(app)
-        said = " ".join(item.value for item in app.markdown)
+        said = " ".join(shown(item.value) for item in app.markdown)
         # 5 rows: the bad date is left out, the second bread merged.
         self.assertTrue("my-baskets.csv: 5 rows read, 1 left out, 1 "
                         "repeats merged, 3 basket lines kept." in said)
@@ -496,7 +515,7 @@ class TestLoadADifferentFile(PageTestCase):
         self.button(self.open("Upload pop-up"), "Confirm").click().run()
         app = self.open("Dataset")
         self.no_errors(app)
-        said = [item.value for item in app.info]
+        said = [shown(item.value) for item in app.info]
         self.assertEqual(len(said), 1)
         self.assertTrue(said[0].startswith(
             "The baskets in the database came from an uploaded file, "
@@ -525,6 +544,23 @@ class TestLoadADifferentFile(PageTestCase):
         self.assertEqual(app.session_state["cleaning_report"]["file"],
                          "my-baskets.csv")
 
+    def test_an_upload_named_like_the_dataset_file_is_noted(self):
+        # The pop-up names every upload my-baskets.csv, so the log line
+        # is changed to the dataset file's own name, as if the upload
+        # had carried it. The note must still appear in a new session.
+        self.write_upload(self.GOOD_FILE)
+        self.button(self.open("Upload pop-up"), "Confirm").click().run()
+        log = os.path.join(self.folder.name, "activity.log")
+        with open(log, encoding="utf-8") as file:
+            text = file.read()
+        with open(log, "w", encoding="utf-8") as file:
+            file.write(text.replace("my-baskets.csv",
+                                    "Supermarket_dataset_PAI.csv"))
+        app = self.open("Dataset")
+        said = [shown(item.value) for item in app.info]
+        self.assertEqual(len(said), 1)
+        self.assertTrue("Supermarket_dataset_PAI.csv" in said[0])
+
     def test_no_upload_note_without_an_upload(self):
         app = self.open("Dataset")
         self.assertEqual([item.value for item in app.info], [])
@@ -543,7 +579,7 @@ class TestLoadADifferentFile(PageTestCase):
         self.write_upload("Member_number,Date,itemDescription\n"
                           "1000,99-99-2015,milk\n")
         app = self.open("Upload pop-up")
-        errors = [item.value for item in app.error]
+        errors = [shown(item.value) for item in app.error]
         self.assertEqual(errors,
                          ["No row of my-baskets.csv could be used (1 row "
                           "read)."])
@@ -822,7 +858,7 @@ class TestNothingUsable(PageTestCase):
     def test_the_overview_gives_the_warning(self):
         app = self.open("Overview", self.WRONG_FORMAT)
         self.assertEqual([item.value for item in app.exception], [])
-        warnings = [item.value for item in app.warning]
+        warnings = [shown(item.value) for item in app.warning]
         self.assertEqual(
             warnings, [self.SAID + " The Dataset page has the details."]
         )
@@ -838,11 +874,12 @@ class TestNothingUsable(PageTestCase):
     def test_the_dataset_page_shows_every_row_left_out(self):
         app = self.open("Dataset", self.WRONG_FORMAT)
         self.assertEqual([item.value for item in app.exception], [])
-        self.assertEqual([item.value for item in app.error], [self.SAID])
-        shown = self.metrics(app)
-        self.assertEqual(shown["Rows in the file"], "38,765")
-        self.assertEqual(shown["Rows left out"], "38,765")
-        self.assertEqual(shown["Basket lines kept"], "0")
+        self.assertEqual([shown(item.value) for item in app.error],
+                         [self.SAID])
+        tiles = self.metrics(app)
+        self.assertEqual(tiles["Rows in the file"], "38,765")
+        self.assertEqual(tiles["Rows left out"], "38,765")
+        self.assertEqual(tiles["Basket lines kept"], "0")
 
     def test_the_right_format_still_loads_everything(self):
         app = self.open("Overview")

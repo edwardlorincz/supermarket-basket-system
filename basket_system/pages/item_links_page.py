@@ -129,7 +129,8 @@ class ItemLinksPage(Page):
         minimum = str(self._settings.link_minimum)
         if len(also_bought) == 0:
             st.write(
-                name[0].upper() + name[1:] + " is not bought with any item "
+                self._plain(item[0].upper() + item[1:])
+                + " is not bought with any item "
                 "in " + minimum + " or more baskets, so there is nothing "
                 "reliable to rank."
             )
@@ -285,7 +286,8 @@ class ItemLinksPage(Page):
             + self._count(facts["strong_links"], "link") + are
             + "(a lift of at least " + str(self._settings.strong_lift)
             + " from " + str(self._settings.link_minimum) + " or more "
-            "baskets). " + name[0].upper() + name[1:] + " is bought with "
+            "baskets). " + self._plain(item[0].upper() + item[1:])
+            + " is bought with "
             + self._count(facts["degree"], "different item") + "."
         )
         st.write(

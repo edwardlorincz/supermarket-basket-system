@@ -41,8 +41,8 @@ class OverviewPage(Page):
         st.title(self._page_title("Overview"))
         if st.session_state["problem"] is not None:
             st.warning(
-                st.session_state["problem"] + " The Dataset page has the "
-                "details."
+                self._plain(st.session_state["problem"]) + " The Dataset "
+                "page has the details."
             )
         everything = Filter()
         try:

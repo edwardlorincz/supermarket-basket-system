@@ -114,14 +114,19 @@ class ScreenPart:
     def _plain(self, text):
         """Return text with a backslash before each mark Streamlit would
         read as formatting, so a name such as my*file.csv is shown as it
-        is written. $ (a formula) and : (an emoji such as :smile:) are
-        marks too. Used wherever a typed value, a file name or a message
+        is written. $ (a formula) is such a mark, and so are . ) + -
+        and &, which make a list or a symbol at the start of a line. A
+        backslash does not stop an emoji code such as :smile:, so a
+        zero-width space (which is not seen) goes after each colon
+        instead. Used wherever a typed value, a file name or a message
         holding one is shown."""
         shown = ""
         for character in text:
-            if character in "\\*_`#[]<>~|$:":
+            if character in "\\*_`#[]<>~|$.)+-&":
                 shown = shown + "\\"
             shown = shown + character
+            if character == ":":
+                shown = shown + "\u200b"
         return shown
 
     def _count(self, count, word):

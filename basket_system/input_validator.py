@@ -222,7 +222,9 @@ class InputValidator:
         Nor may it be "basket_code", the name of the first column of
         the basket table for AI tools, which it would overwrite, or
         start with =, +, - or @, which Excel would run as a formula when
-        the name is exported. No item in the dataset does either.
+        the name is exported, or hold a character that cannot be shown
+        (a control code), which an Excel sheet refuses. No item in the
+        dataset does any of these.
         Returns None if it is valid, or the reason it is not.
         """
         if name.strip() == "":
@@ -246,6 +248,12 @@ class InputValidator:
             )
         if ";" in name:
             return "Item name must not contain a semicolon (;)"
+        # A character that cannot be printed, such as a control code from
+        # an uploaded file, cannot be written to an Excel sheet.
+        for character in name:
+            if not character.isprintable():
+                return ("Item name must not contain characters that "
+                        "cannot be shown")
         if name[0] in "=+-@":
             return ("Item name must not start with " + name[0] + ": a "
                     "spreadsheet would read it as a formula")

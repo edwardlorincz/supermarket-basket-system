@@ -403,10 +403,14 @@ class StatisticsPage(Page):
             else:
                 how_many = (str(months_down) + " of the "
                             + self._count(months_compared, "month"))
-            st.caption(
-                summary + ", and fewer in " + how_many + " with a figure "
-                "for both years."
-            )
+            if months_compared == 0:
+                # No month has a figure for both years: nothing to add.
+                st.caption(summary + ".")
+            else:
+                st.caption(
+                    summary + ", and fewer in " + how_many + " with a "
+                    "figure for both years."
+                )
 
         with st.container(border=True):
             table_column, chart_column = st.columns(self.TABLE_AND_CHART)

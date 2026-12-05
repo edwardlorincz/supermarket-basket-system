@@ -354,6 +354,10 @@ class TestItemName(unittest.TestCase):
         for name in names:
             self.assertTrue(self.check(name) is None, name)
 
+    def test_a_control_character_is_refused(self):
+        self.assertFalse(self.check("milk\x01x") is None)
+        self.assertFalse(self.check("milk\tx") is None)
+
     def test_a_name_a_spreadsheet_would_run_is_refused(self):
         for name in ['=hyperlink("x")', "+milk", "-milk", "@milk"]:
             self.assertFalse(self.check(name) is None, name)

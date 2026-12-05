@@ -151,9 +151,15 @@ class DatabaseManager:
 
             with closing(manager.connect()) as con:
         """
+        # If the file has gone since the program started (deleted while
+        # it runs), it is made again with its tables, so the pages show
+        # an empty database rather than an error until a restart.
+        new_file = not os.path.exists(self._database_path)
         try:
             con = sqlite3.connect(self._database_path)
             con.execute("PRAGMA foreign_keys = ON")
+            if new_file:
+                self._create_on(con)
         except sqlite3.Error:
             raise DatabaseManagerError(
                 "The database could not be opened: " + self._database_path
@@ -167,23 +173,28 @@ class DatabaseManager:
         ever stopped part of the way through, running it again creates
         whatever is still missing.
         """
+        try:
+            with closing(self.connect()) as con:
+                self._create_on(con)
+        except sqlite3.Error:
+            raise DatabaseManagerError(
+                "The database tables could not be created in "
+                + self._database_path
+            )
+
+    def _create_on(self, con):
+        """Run the four CREATE TABLE and two CREATE INDEX statements on
+        con. Each is IF NOT EXISTS, so running them again changes
+        nothing."""
         statements = [
             self.CREATE_MEMBERS,
             self.CREATE_ITEMS,
             self.CREATE_TRANSACTIONS,
             self.CREATE_BASKET_ITEMS,
         ] + self.CREATE_INDEXES
-
-        try:
-            with closing(self.connect()) as con:
-                # SQLite saves each CREATE statement as soon as it runs.
-                for statement in statements:
-                    con.execute(statement)
-        except sqlite3.Error:
-            raise DatabaseManagerError(
-                "The database tables could not be created in "
-                + self._database_path
-            )
+        # SQLite saves each CREATE statement as soon as it runs.
+        for statement in statements:
+            con.execute(statement)
 
     def schema(self):
         """Return the statements that made the tables and indexes.

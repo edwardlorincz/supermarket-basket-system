@@ -333,9 +333,11 @@ class AlgorithmService:
         a queue of items to visit, and a record of those already seen,
         here with the step each was reached at and the item it was
         reached from. It stops after related_steps steps, as in the
-        tutorial's find_destinations_within_hops. Each item's links are
-        followed highest lift first, so an item reachable from two
-        first-step items is shown as reached from the stronger one.
+        tutorial's find_destinations_within_hops. The queue takes items
+        in the order they were found, and each item's links are followed
+        highest lift first; so an item reachable from two first-step
+        items is shown as reached from the one found first, which is the
+        one with the higher lift to the start.
         """
         steps = {start: 0}
         queue = deque([start])
