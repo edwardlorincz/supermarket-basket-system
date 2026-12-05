@@ -2,7 +2,7 @@
 
 Run from the Project folder with:  python timing.py
 
-Three experiments, each at growing sizes, timed with time.time() as the
+Four experiments, each at growing sizes, timed with time.time() as the
 algorithms lecture shows, repeated and averaged. The times are printed
 as a table and drawn as a chart, saved in the Report folder beside
 Project, which is made if it is not there (plt.savefig is beyond the
@@ -27,17 +27,33 @@ entry 132).
    then kept those in the range: O(n). Both search a tree built with
    fill for the same 20 counts in the middle, so k stays the same as n
    grows.
+4. Searching with and without indexes. The database has indexes on
+   date and item, and SQLite makes one for the UNIQUE rule on member
+   and date, which member searches use. With an index a search is
+   O(log n); without one SQLite reads every row, O(n). The data is
+   copied 1, 2, 4 and 8 times (see copied_records), so each search
+   finds the same baskets at every size and only the work of finding
+   them grows. Each size is searched as the program builds it, then
+   with the two indexes dropped and member searches pointed at a plain
+   table without the UNIQUE rule. SQLite's own account of each search
+   (EXPLAIN QUERY PLAN) is printed, naming the index it used. (DROP
+   INDEX and EXPLAIN QUERY PLAN are beyond the lecture materials and
+   used only here; build log entry 208.)
 
 This script is for the report only; the program does not use it.
 """
 
 import os
+import tempfile
 import time
+from contextlib import closing
 
 import matplotlib.pyplot as plt
 
+from basket_system.basket_repository import BasketRepository
 from basket_system.data_cleaner import DataCleaner
 from basket_system.data_loader import DataLoader
+from basket_system.database_manager import DatabaseManager
 from basket_system.input_validator import InputValidator
 from basket_system.search_tree import SearchTree
 from basket_system.settings import Settings
@@ -50,6 +66,16 @@ RANGE_WIDTH = 20
 REPEATS = 3
 # A range search takes microseconds, so each time is for this many.
 SEARCHES = 200
+# Experiment 4: how many copies of the data, the searches made at each
+# size, and what is searched for. Each copy moves the dates on by four
+# years, so 29 February stays a real date.
+COPIES = [1, 2, 4, 8]
+DATABASE_SEARCHES = 1000
+YEARS_PER_COPY = 4
+MEMBERS_PER_COPY = 10000
+SEARCH_MEMBER = 1808
+SEARCH_DATE = "2015-07-21"
+SEARCH_ITEM = "whole milk"
 CHART = os.path.join("..", "Report", "timing-chart.png")
 # The chart is drawn in the program's own colours (build log entries 148
 # and 178): the program's way in blue, the slower way in amber.
@@ -143,8 +169,120 @@ def search_many_times(job):
         job()
 
 
+def copied_records(records, copies):
+    """Return records copied copies times, each copy a separate store.
+
+    The first copy is the records as they are. Each later copy has its
+    own member numbers (MEMBERS_PER_COPY more each time), dates moved on
+    by YEARS_PER_COPY years each time, and its own item names ("whole
+    milk 2"). So a search for one member, one date or one item finds the
+    same baskets however many copies there are. The records given are
+    not changed.
+    """
+    copied = []
+    for number in range(copies):
+        for record in records:
+            year = int(record["date"][:4]) + number * YEARS_PER_COPY
+            item = record["item"]
+            if number > 0:
+                item = item + " " + str(number + 1)
+            copied.append({
+                "member_number": (record["member_number"]
+                                  + number * MEMBERS_PER_COPY),
+                "date": str(year) + record["date"][4:],
+                "item": item,
+                "quantity": record["quantity"],
+            })
+    return copied
+
+
+def search_times(con, searches):
+    """Return the seconds DATABASE_SEARCHES runs of each search take.
+
+    searches is a list of (sql, value). Each time is averaged over
+    REPEATS rounds.
+    """
+    times = []
+    for sql, value in searches:
+        times.append(average_time(run_one_search, [con, sql, value]))
+    return times
+
+
+def run_one_search(search):
+    """Run one search DATABASE_SEARCHES times. search is [connection,
+    sql, value]."""
+    con, sql, value = search
+    for _ in range(DATABASE_SEARCHES):
+        con.execute(sql, (value,)).fetchone()
+
+
+def query_plans(con, searches):
+    """Return SQLite's own account of how it runs each search."""
+    plans = []
+    for sql, value in searches:
+        rows = con.execute("EXPLAIN QUERY PLAN " + sql, (value,)).fetchall()
+        plans.append(rows[-1][-1])
+    return plans
+
+
+def index_experiment(records):
+    """Run experiment 4 and return (indexed, plain, plans).
+
+    indexed and plain hold, for each size in COPIES, the times of the
+    member, date and item searches; plans holds SQLite's account of the
+    searches at the real size, with the indexes and without.
+    """
+    indexed = []
+    plain = []
+    plans = []
+    for copies in COPIES:
+        with tempfile.TemporaryDirectory() as folder:
+            DatabaseManager._instance = None
+            manager = DatabaseManager.get_instance(
+                os.path.join(folder, "timing.db"))
+            BasketRepository(manager).replace_all_baskets(
+                copied_records(records, copies))
+            with closing(manager.connect()) as con:
+                item_id = con.execute("SELECT id FROM items WHERE name = ?",
+                                      (SEARCH_ITEM,)).fetchone()[0]
+                searches = [
+                    ("SELECT COUNT(*) FROM transactions "
+                     "WHERE member_number = ?", SEARCH_MEMBER),
+                    ("SELECT COUNT(*) FROM transactions WHERE date = ?",
+                     SEARCH_DATE),
+                    ("SELECT COUNT(*) FROM basket_items WHERE item_id = ?",
+                     item_id),
+                ]
+                indexed.append(search_times(con, searches))
+                if copies == 1:
+                    plans.append(query_plans(con, searches))
+
+                # The same searches with no index to use. The UNIQUE
+                # rule's index cannot be dropped on its own, so member
+                # searches go to a plain table of the member numbers.
+                with con:
+                    con.execute('DROP INDEX "idx_transactions_date"')
+                    con.execute('DROP INDEX "idx_basket_items_item_id"')
+                    con.execute('CREATE TABLE "plain_members" '
+                                '("member_number" INTEGER NOT NULL)')
+                    con.executemany(
+                        'INSERT INTO "plain_members" VALUES (?)',
+                        con.execute("SELECT member_number FROM transactions"
+                                    ).fetchall())
+            searches[0] = ("SELECT COUNT(*) FROM plain_members "
+                           "WHERE member_number = ?", SEARCH_MEMBER)
+            # A new connection: the old one keeps its prepared searches,
+            # and SQLite's account of them would still name the indexes.
+            with closing(manager.connect()) as con:
+                plain.append(search_times(con, searches))
+                if copies == 1:
+                    plans.append(query_plans(con, searches))
+            DatabaseManager._instance = None
+    return indexed, plain, plans
+
+
 def main():
-    """Run the three experiments, print the times and save the chart."""
+    """Run the four experiments, print the times and save the chart."""
     settings = Settings("settings.ini")
     rows = DataLoader(settings.dataset_path).load()
     cleaner = DataCleaner(InputValidator(), settings.date_format)
@@ -198,8 +336,29 @@ def main():
         print(str(size).ljust(10) + ("%.4f" % search_times[-1]).ljust(13)
               + "%.4f" % walk_times[-1])
 
+    print()
+    print("4. Searching with and without indexes ("
+          + str(DATABASE_SEARCHES) + " searches each, seconds)")
+    indexed, plain, plans = index_experiment(cleaner.clean(rows))
+    print("copies    member       date         item         "
+          "(with index / without)")
+    for place in range(len(COPIES)):
+        line = str(COPIES[place]).ljust(10)
+        for search in range(3):
+            line = line + ("%.3f/%.3f" % (indexed[place][search],
+                                          plain[place][search])).ljust(13)
+        print(line)
+    names = ["member", "date", "item"]
+    for search in range(3):
+        print("  " + names[search] + " with index:    " + plans[0][search])
+        print("  " + names[search] + " without index: " + plans[1][search])
+
     plt.rcParams.update(DARK_STYLE)
-    figure, (left, middle, right) = plt.subplots(1, 3, figsize=(16, 4))
+    figure, panels = plt.subplots(2, 2, figsize=(14, 9))
+    left = panels[0][0]
+    middle = panels[0][1]
+    right = panels[1][0]
+    bottom = panels[1][1]
     left.plot(ROW_SIZES, dictionary_times,
               label="Dictionary (DataCleaner): O(n)", color=PROGRAM_COLOUR)
     left.plot(ROW_SIZES, comparing_times,
@@ -234,6 +393,26 @@ def main():
     right.set_xlabel("Different counts")
     right.set_ylabel("Seconds for " + str(SEARCHES) + " searches")
     right.legend()
+    styles = ["-", "--", ":"]
+    for search in range(3):
+        with_index = []
+        without_index = []
+        for place in range(len(COPIES)):
+            with_index.append(indexed[place][search])
+            without_index.append(plain[place][search])
+        bottom.plot(COPIES, with_index, linestyle=styles[search],
+                    color=PROGRAM_COLOUR,
+                    label=names[search].capitalize() + ", with index")
+        bottom.plot(COPIES, without_index, linestyle=styles[search],
+                    color=SLOWER_COLOUR,
+                    label=names[search].capitalize() + ", no index")
+    bottom.grid(True)
+    bottom.set_title("Searching with and without indexes: O(log n) "
+                     "against O(n)")
+    bottom.set_xlabel("Copies of the data")
+    bottom.set_ylabel("Seconds for " + str(DATABASE_SEARCHES)
+                      + " searches")
+    bottom.legend()
     plt.tight_layout()
     # On a fresh copy of the project there is no Report folder yet.
     os.makedirs(os.path.dirname(CHART), exist_ok=True)

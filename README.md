@@ -99,10 +99,11 @@ the report stops at a temporary file the page tests make.
 
 ## Timing evidence
 
-`timing.py` measures three pieces of the program at growing sizes
-(merging repeated rows, building the search tree, and the tree's range
-search) and saves a chart in a `Report` folder beside the project folder
-(the folder is made if it is not there):
+`timing.py` measures four pieces of the program at growing sizes
+(merging repeated rows, building the search tree, the tree's range
+search, and database searches with and without their indexes) and saves
+a chart in a `Report` folder beside the project folder (the folder is
+made if it is not there). It takes about a minute and a half:
 
 ```bash
 python timing.py
@@ -153,7 +154,7 @@ checks that the saved files match what the script makes now.
 |---|---|
 | `main.py` | Starts the program: makes the objects and starts the interface |
 | `basket_system/` | One file per class or small family of classes: eighteen files for the data, database, analysis and router (the two that write SQL about baskets, `BasketRepository` and `StatisticsQueries`, share the `BasketStore` base class), and `pages/` with the eight page classes, their `Page` and `ScreenPart` bases, `FiltersBar` and `BasketForm` |
-| `tests/` | One test file for each data, database and analysis class (`BasketStore` is tested with `StatisticsQueries`, and `Observer` through the classes that use it), `test_pages.py` for the router and every page, and one each for `recommender_test.py` and `export_deliverables.py` |
+| `tests/` | One test file for each data, database and analysis class (`BasketStore` is tested with `StatisticsQueries`, and `Observer` through the classes that use it), `test_pages.py` for the router and every page, and one each for `timing.py`, `recommender_test.py` and `export_deliverables.py` |
 | `data/` | The dataset CSV, and the database the program makes |
 | `logs/` | The activity log, made the first time the program runs |
 | `static/` | The two fonts (Fraunces, Space Grotesk, with their licences) and the logo, so the program needs no internet |
