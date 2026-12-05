@@ -1,6 +1,7 @@
 """The Records page: every basket in a table, filtered by the Filters
 bar, with the chosen basket beside it to update or delete. Adding and
-updating are done by BasketForm.
+updating are done by BasketForm. A switch shows the same records one
+line per item instead: the cleaned records as they are stored.
 """
 
 import streamlit as st
@@ -23,6 +24,11 @@ class RecordsPage(Page):
         self._form = basket_form
 
     TITLE = "Records"
+
+    # The two ways of showing the records. Baskets is where baskets are
+    # changed; Basket lines only shows them (build log entry 207).
+    BASKETS = "Baskets"
+    LINES = "Basket lines"
 
     def draw(self):
         """Show the baskets, the filters and the three basket actions."""
@@ -52,6 +58,8 @@ class RecordsPage(Page):
                 st.session_state["notice"] = None
 
         self._filters.chips()
+        view = st.radio("Show", [self.BASKETS, self.LINES], horizontal=True,
+                        key="records_view")
         try:
             baskets = self._basket_repository.find_baskets(
                 st.session_state["filter"]
@@ -65,6 +73,11 @@ class RecordsPage(Page):
                 st.info("There are no baskets in the database.")
             else:
                 st.info("No baskets pass these filters.")
+            return
+
+        if view == self.LINES:
+            with st.container(border=True):
+                self._show_lines(baskets)
             return
 
         # The table remembers which cell was clicked under its key, so
@@ -114,6 +127,39 @@ class RecordsPage(Page):
             + ". Click a basket to see its items."
         )
         self._download_button(rows, "baskets", True)
+
+    def _show_lines(self, baskets):
+        """Show one row per basket line: the cleaned records as stored.
+
+        The baskets are in the same order as the Baskets view, and each
+        basket's items in name order. Only shown, not changed: a change
+        is made to a whole basket, in the Baskets view.
+        """
+        rows = []
+        for basket in baskets:
+            for line in basket["items"]:
+                rows.append({
+                    "Basket": basket["basket_code"],
+                    "Member": str(basket["member_number"]),
+                    "Date": basket["date"],
+                    "Item": line["item"],
+                    "Quantity": line["quantity"],
+                })
+        st.dataframe(rows, hide_index=True, width="stretch",
+                     height=self._table_height(len(rows)))
+        if st.session_state["filter"].is_empty():
+            st.caption(self._count(len(rows), "basket line") + " in "
+                       + self._count(len(baskets), "basket") + ".")
+        else:
+            passes = " that pass the filters: "
+            if len(baskets) == 1:
+                passes = " that passes the filters: "
+            st.caption(
+                "Every line of the " + self._count(len(baskets), "basket")
+                + passes + self._count(len(rows), "basket line") + "."
+            )
+        st.caption("Baskets are changed in the Baskets view.")
+        self._download_button(rows, "basket lines", True)
 
     def _contents(self, basket):
         """Return a basket's items on one line, such as "beef, milk x2"."""

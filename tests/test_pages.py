@@ -277,6 +277,60 @@ class TestEveryPageDraws(PageTestCase):
         self.assertEqual(self.metrics(app)["Loads and resets"], "1")
 
 
+class TestBasketLines(PageTestCase):
+    """The Records page's Basket lines view: the cleaned records one
+    line per item, only shown (build log entry 207)."""
+
+    def lines_view(self, app):
+        """Switch the Records page to Basket lines and return it."""
+        return app.radio(key="records_view").set_value("Basket lines").run()
+
+    def test_the_page_opens_on_baskets(self):
+        app = self.open("Records")
+        self.assertEqual(app.radio(key="records_view").value, "Baskets")
+
+    def test_every_line_of_every_basket(self):
+        app = self.lines_view(self.open("Records"))
+        self.no_errors(app)
+        table = app.dataframe[0].value
+        self.assertEqual(list(table.columns),
+                         ["Basket", "Member", "Date", "Item", "Quantity"])
+        self.assertEqual(len(table), 38006)
+        self.assertEqual(int(table["Quantity"].sum()), 38765)
+        captions = [item.value for item in app.caption]
+        self.assertTrue("38,006 basket lines in 14,963 baskets." in captions)
+
+    def test_the_lines_follow_the_filters(self):
+        app = self.open("Records")
+        self.widget(app.text_input, "filters_", "_member").input("1808")
+        app = self.button(app, "Apply").click().run()
+        baskets = self.repository().find_baskets(Filter(member_number=1808))
+        lines = 0
+        for basket in baskets:
+            lines = lines + len(basket["items"])
+        app = self.lines_view(app)
+        self.no_errors(app)
+        table = app.dataframe[0].value
+        self.assertEqual(len(table), lines)
+        self.assertEqual(set(table["Member"]), {"1808"})
+        captions = " ".join(item.value for item in app.caption)
+        self.assertTrue("Every line of the " + str(len(baskets))
+                        + " baskets that pass the filters" in captions)
+
+    def test_lines_cannot_be_changed(self):
+        app = self.lines_view(self.open("Records"))
+        labels = [item.label for item in app.button]
+        self.assertFalse("Update" in labels)
+        self.assertFalse("Delete" in labels)
+        self.assertTrue("Add basket" in labels)
+
+    def test_switching_back_shows_the_baskets(self):
+        app = self.lines_view(self.open("Records"))
+        app = app.radio(key="records_view").set_value("Baskets").run()
+        self.no_errors(app)
+        self.assertEqual(len(app.dataframe[0].value), 14963)
+
+
 class TestRecordsActions(PageTestCase):
     """Adding, updating and deleting baskets through the Records page."""
 

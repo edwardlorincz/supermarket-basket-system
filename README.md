@@ -48,7 +48,7 @@ the system gives back.
 | **Statistics** | Analyse | Items, Members, Baskets and Activity, with filters and charts |
 | **Item links** | Analyse | What is bought together: also bought, related items, common pairs |
 | **SQL queries** | Analyse | Run your own SELECT queries (read only), or pick an example. A query must start with SELECT, so one starting with WITH is refused |
-| **Records** | Manage data | Every basket: filter, add, update and delete |
+| **Records** | Manage data | Every basket: filter, add, update and delete. A switch shows the same records one line per item (read only), as they are stored |
 | **Dataset** | Manage data | What cleaning the file found; reset the database to the file |
 | **Export** | Output | The full report as Excel, one section as CSV, or every basket in the two shapes AI tools read |
 | **Activity log** | Output | Every change, download, query, load and reset, newest first |
@@ -80,7 +80,7 @@ From the project folder:
 python -m unittest
 ```
 
-The whole run takes under a minute. Most of that is
+The whole run takes about a minute. Most of that is
 `tests/test_pages.py`, which opens every page with Streamlit's AppTest
 and uses its main controls. For each of those tests Streamlit prints a
 "missing ScriptRunContext" warning, which says itself that it can be
