@@ -78,10 +78,13 @@ class DatasetPage(Page):
                     self._log_once(ActivityLogger.LOAD_FAILED, problem)
                 else:
                     self._basket_repository.replace_all_baskets(records)
-                    self._log_once(
-                        ActivityLogger.DATASET_LOADED,
-                        self._load_detail(records),
-                    )
+                    # A load that stored baskets is always logged; only
+                    # a load that left the database empty can repeat.
+                    log = self._log
+                    if len(records) == 0:
+                        log = self._log_once
+                    log(ActivityLogger.DATASET_LOADED,
+                        self._load_detail(records))
         except (DataLoadError, BasketRepositoryError,
                 DatabaseManagerError) as error:
             st.session_state["problem"] = str(error)
@@ -89,12 +92,14 @@ class DatasetPage(Page):
                 self._log_once(ActivityLogger.LOAD_FAILED, str(error))
 
     def _log_once(self, action, detail):
-        """Log a load on a first start, unless the newest load in the
-        log is already the same one.
+        """Log a first-start load that left the database empty, unless
+        the newest load in the log is already the same one.
 
         A database left empty (a dataset file with no usable row, or a
         reset to one) looks like a first start in every new session;
-        without this each would add the same line again.
+        without this each would add the same line again. A load that
+        stores baskets is logged with _log every time, even if its line
+        matches the last one (a new database file loaded again).
         """
         try:
             loads = self._activity_logger.entries(
@@ -387,13 +392,13 @@ class DatasetPage(Page):
         if (report is not None and report.get("uploaded")
                 and " ".join(report["file"].split()) == name):
             return
-        st.info(
-            "The baskets in the database came from an uploaded file, "
-            + self._plain(name) + ", loaded "
-            + self._shown_time(loads[0]["when"]) + ". The report below "
-            "is for the dataset file; Reset to dataset file loads it "
-            "again."
-        )
+        said = ("The baskets in the database came from an uploaded "
+                "file, " + self._plain(name) + ", loaded "
+                + self._shown_time(loads[0]["when"]) + ".")
+        if report is not None:
+            said = (said + " The report below is for the dataset file; "
+                    "Reset to dataset file loads it again.")
+        st.info(said)
 
     def _last_loaded(self):
         """Return the "Last loaded" line, read from the activity log."""

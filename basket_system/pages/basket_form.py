@@ -221,7 +221,7 @@ class BasketForm(ScreenPart):
                     basket["items"],
                 )
         except (BasketRepositoryError, DatabaseManagerError) as error:
-            st.error(str(error))
+            st.error(self._plain(str(error)))
             return
         except ActivityLoggerError as error:
             # The basket is saved; only the log line is missing.

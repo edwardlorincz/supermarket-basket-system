@@ -44,8 +44,9 @@ class FiltersBar(ScreenPart):
         try:
             item_names = self._basket_repository.item_names()
             years = self._basket_repository.years()
-        except (BasketRepositoryError, DatabaseManagerError) as error:
-            st.session_state["filter_problems"] = [str(error)]
+        except (BasketRepositoryError, DatabaseManagerError):
+            # The page reads the same database and shows the error
+            # itself; saying it here as well would show it twice.
             return
         item_choices = [any_choice] + item_names
         year_choices = [any_choice]

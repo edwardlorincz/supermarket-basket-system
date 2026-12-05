@@ -45,7 +45,7 @@ class ItemLinksPage(Page):
             for row in self._algorithm_service.all_items(basket_filter):
                 items.append(row["item"])
         except (BasketRepositoryError, DatabaseManagerError) as error:
-            st.error(str(error))
+            st.error(self._plain(str(error)))
             return
         if len(items) == 0:
             if basket_filter.is_empty():
@@ -94,7 +94,7 @@ class ItemLinksPage(Page):
                                                        basket_filter)
         except (BasketRepositoryError, DatabaseManagerError,
                 AlgorithmServiceError) as error:
-            st.error(str(error))
+            st.error(self._plain(str(error)))
             return
 
         facts = links["facts"]

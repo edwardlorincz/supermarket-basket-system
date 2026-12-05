@@ -216,6 +216,27 @@ class TestEmptiedDatabase(PageTestCase):
         repository = BasketRepository(DatabaseManager.get_instance())
         self.assertEqual(repository.count_baskets(), 0)
 
+    def test_a_reload_into_a_new_database_file_is_logged(self):
+        # The same load line twice is right when it really happened
+        # twice: the second time into a new database file.
+        self.open("Overview")
+        os.remove(os.path.join(self.folder.name, "test.db"))
+        DatabaseManager._instance = None
+        self.open("Overview")
+        path = os.path.join(self.folder.name, "activity.log")
+        with open(path, encoding="utf-8") as file:
+            self.assertEqual(file.read().count("Dataset loaded"), 2)
+
+    def test_a_database_folder_deleted_while_running_is_made_again(self):
+        DatabaseManager._instance = None
+        folder = os.path.join(self.folder.name, "gone")
+        manager = DatabaseManager.get_instance(
+            os.path.join(folder, "test.db"))
+        os.remove(os.path.join(folder, "test.db"))
+        os.rmdir(folder)
+        self.assertEqual(BasketRepository(manager).count_baskets(), 0)
+        DatabaseManager._instance = None
+
     def test_an_empty_dataset_file_is_logged_once(self):
         # A wrong date format leaves the database empty, so every new
         # session is a first start; the failed load is logged once.
@@ -509,6 +530,18 @@ class TestLoadADifferentFile(PageTestCase):
         app = self.open("Upload pop-up")
         said = " ".join(item.value for item in app.markdown)
         self.assertTrue("The database already matches this file." in said)
+
+    def test_the_upload_note_when_the_dataset_file_is_missing(self):
+        # With no report below, the note does not point to one.
+        self.write_upload(self.GOOD_FILE)
+        self.button(self.open("Upload pop-up"), "Confirm").click().run()
+        app = self.open("Dataset")
+        app.session_state["cleaning_report"] = None
+        app = app.run()
+        notes = [shown(item.value) for item in app.info
+                 if "uploaded file" in item.value]
+        self.assertEqual(len(notes), 1)
+        self.assertFalse("The report below" in notes[0])
 
     def test_a_new_session_after_an_upload_says_so(self):
         self.write_upload(self.GOOD_FILE)
@@ -975,6 +1008,25 @@ class TestPolish(PageTestCase):
             labels = [item.label for item in app.number_input]
             self.assertTrue("Rows to show" in labels, title)
             self.assertFalse("Rows" in labels, title)
+
+
+class TestPlain(unittest.TestCase):
+    """ScreenPart._plain stops Markdown, emoji codes and links (build
+    log entries 216, 218 and 220)."""
+
+    def setUp(self):
+        self.part = ScreenPart(None, None)
+
+    def test_an_email_address_and_a_www_name_are_broken_up(self):
+        self.assertEqual(self.part._plain("orders@shop.com"),
+                         "orders@\u200bshop\u200b\\.com")
+        self.assertEqual(self.part._plain("www.a.b"),
+                         "www\u200b\\.a\u200b\\.b")
+
+    def test_it_reads_as_written(self):
+        for text in ["a*b*", "size:large", "2015. baskets.csv",
+                     "orders@shop.com.csv", "$x$ tea"]:
+            self.assertEqual(shown(self.part._plain(text)), text)
 
 
 class TestColumnNames(unittest.TestCase):

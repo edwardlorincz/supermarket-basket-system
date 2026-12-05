@@ -50,7 +50,7 @@ class StatisticsPage(Page):
             basket_filter = st.session_state["filter"]
             totals = self._basket_analytics.filter_totals(basket_filter)
         except (BasketRepositoryError, DatabaseManagerError) as error:
-            st.error(str(error))
+            st.error(self._plain(str(error)))
             return
 
         if totals["baskets"] == 0:
@@ -76,7 +76,7 @@ class StatisticsPage(Page):
                 except (BasketRepositoryError, DatabaseManagerError,
                         BasketAnalyticsError, AlgorithmServiceError) as error:
                     # Shown under the boxes, and nothing else on the tab.
-                    st.error(str(error))
+                    st.error(self._plain(str(error)))
 
     def _items_tab(self, basket_filter):
         """Show the most and least purchased items, from the search tree."""

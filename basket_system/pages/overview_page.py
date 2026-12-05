@@ -58,7 +58,7 @@ class OverviewPage(Page):
             )
         except (BasketRepositoryError, DatabaseManagerError,
                 AlgorithmServiceError) as error:
-            st.error(str(error))
+            st.error(self._plain(str(error)))
             return
 
         st.caption(self.SYSTEM_NAME)

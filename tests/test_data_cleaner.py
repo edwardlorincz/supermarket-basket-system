@@ -24,6 +24,10 @@ class TestTidyItemName(unittest.TestCase):
     def setUp(self):
         self.cleaner = DataCleaner(InputValidator(), "%d-%m-%Y")
 
+    def test_a_zero_width_space_copied_from_the_page_is_removed(self):
+        self.assertEqual(self.cleaner.tidy_item_name(" size:\u200blarge "),
+                         "size:large")
+
     def test_spaces_at_the_ends_are_removed(self):
         tidy = self.cleaner.tidy_item_name
         self.assertEqual(tidy("cream cheese "), "cream cheese")

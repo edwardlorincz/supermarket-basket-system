@@ -116,16 +116,20 @@ class ScreenPart:
         read as formatting, so a name such as my*file.csv is shown as it
         is written. $ (a formula) is such a mark, and so are . ) + -
         and &, which make a list or a symbol at the start of a line. A
-        backslash does not stop an emoji code such as :smile:, so a
-        zero-width space (which is not seen) goes after each colon
-        instead. Used wherever a typed value, a file name or a message
-        holding one is shown."""
+        backslash does not stop an emoji code such as :smile: or a link
+        made from an e-mail address or a www name, so a zero-width space
+        (which is not seen) goes after each colon and @, and before each
+        full stop. DataCleaner.tidy_item_name removes it again from a
+        name copied from the page. Used wherever a typed value, a file
+        name or a message holding one is shown."""
         shown = ""
         for character in text:
+            if character == ".":
+                shown = shown + "\u200b"
             if character in "\\*_`#[]<>~|$.)+-&":
                 shown = shown + "\\"
             shown = shown + character
-            if character == ":":
+            if character == ":" or character == "@":
                 shown = shown + "\u200b"
         return shown
 

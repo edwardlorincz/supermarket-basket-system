@@ -48,7 +48,7 @@ class ExportPage(Page):
             sections = self._report_exporter.report_sections()
         except (BasketRepositoryError, DatabaseManagerError,
                 AlgorithmServiceError) as error:
-            st.error(str(error))
+            st.error(self._plain(str(error)))
             return
 
         with st.container(border=True):
@@ -82,7 +82,7 @@ class ExportPage(Page):
             tables = [self._report_exporter.basket_list(),
                       self._report_exporter.basket_table()]
         except (BasketRepositoryError, DatabaseManagerError) as error:
-            st.error(str(error))
+            st.error(self._plain(str(error)))
             return
         with st.container(border=True):
             st.subheader("Data for AI tools")

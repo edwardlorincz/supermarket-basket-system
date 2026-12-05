@@ -54,7 +54,7 @@ class RecordsPage(Page):
         # or not there is something to say.
         with st.container():
             if st.session_state["notice"] is not None:
-                st.success(st.session_state["notice"])
+                st.success(self._plain(st.session_state["notice"]))
                 st.session_state["notice"] = None
 
         self._filters.chips()
@@ -65,7 +65,7 @@ class RecordsPage(Page):
                 st.session_state["filter"]
             )
         except (BasketRepositoryError, DatabaseManagerError) as error:
-            st.error(str(error))
+            st.error(self._plain(str(error)))
             return
 
         if len(baskets) == 0:
@@ -221,7 +221,7 @@ class RecordsPage(Page):
             try:
                 self._basket_repository.delete_basket(basket["basket_code"])
             except (BasketRepositoryError, DatabaseManagerError) as error:
-                st.error(str(error))
+                st.error(self._plain(str(error)))
                 return
             except ActivityLoggerError as error:
                 # The basket is deleted; only the log line is missing.

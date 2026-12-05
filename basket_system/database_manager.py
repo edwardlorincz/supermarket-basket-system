@@ -152,15 +152,24 @@ class DatabaseManager:
             with closing(manager.connect()) as con:
         """
         # If the file has gone since the program started (deleted while
-        # it runs), it is made again with its tables, so the pages show
-        # an empty database rather than an error until a restart.
+        # it runs, even with its folder), it is made again with its
+        # tables, so the pages show an empty database rather than an
+        # error until a restart.
         new_file = not os.path.exists(self._database_path)
+        if new_file:
+            self._make_folder()
         try:
             con = sqlite3.connect(self._database_path)
+        except sqlite3.Error:
+            raise DatabaseManagerError(
+                "The database could not be opened: " + self._database_path
+            )
+        try:
             con.execute("PRAGMA foreign_keys = ON")
             if new_file:
                 self._create_on(con)
         except sqlite3.Error:
+            con.close()
             raise DatabaseManagerError(
                 "The database could not be opened: " + self._database_path
             )

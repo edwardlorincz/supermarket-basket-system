@@ -36,7 +36,7 @@ class ActivityLogPage(Page):
                     ActivityLogger.KINDS[kind]
                 )))
         except ActivityLoggerError as error:
-            st.error(str(error))
+            st.error(self._plain(str(error)))
             return
         if len(everything) == 0:
             st.info("Nothing has been logged yet.")
