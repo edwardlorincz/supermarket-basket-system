@@ -74,8 +74,9 @@ ORDER BY date
 | 2014-01-08 | 22 |
 | 2014-01-09 | 21 |
 | 2014-01-10 | 12 |
+| 2014-01-11 | 26 |
 
-The first 10 of 728 rows.
+The first 11 of 728 rows.
 
 ## 4. One member's baskets
 
@@ -133,8 +134,9 @@ LIMIT 11
 | root vegetables | 113 |
 | citrus fruit | 107 |
 | bottled water | 107 |
+| bottled beer | 107 |
 
-The first 10 of 11 rows.
+11 rows.
 
 ## 6. Average basket size
 

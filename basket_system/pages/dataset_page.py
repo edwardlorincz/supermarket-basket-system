@@ -37,7 +37,9 @@ class DatasetPage(Page):
     CLEANING_RULES = [
         "Bad rows are left out and listed with their line number.",
         "Item names are trimmed and put in small letters.",
-        "Repeated rows are counted as quantity, not thrown away.",
+        "Repeated rows are counted as quantity, not thrown away: the "
+        "file has no quantity column, so the same item twice in a "
+        "basket is read as bought twice, and no row is lost.",
         "Dates are stored year first, so they sort in order.",
     ]
 
@@ -321,8 +323,8 @@ class DatasetPage(Page):
         st.write(
             shown_name + ": " + self._count(report["rows_in_file"], "row")
             + " read, " + self._number(len(report["rows_left_out"]))
-            + " left out, " + self._number(report["repeats_merged"])
-            + " repeats merged, "
+            + " left out, "
+            + self._count(report["repeats_merged"], "repeat") + " merged, "
             + self._count(report["records_kept"], "basket line") + " kept."
         )
         st.write("Loading it replaces every basket in the database.")

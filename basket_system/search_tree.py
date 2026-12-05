@@ -66,16 +66,26 @@ class TreeNode:
                 placed = True
         return self
 
-    def in_order(self):
+    def in_order(self, found=None):
         """Return this node and all below it, smallest count first.
 
-        Each node is given as a dictionary {"count", "names"}.
+        Each node is given as a dictionary {"count", "names"}. found is
+        the list the nodes are added to; the caller leaves it out and
+        the walk passes it down. Every node is added to that one list
+        once, so n nodes cost O(n). (Joining three lists at every level
+        instead would copy each node once for every level above it,
+        O(n log n).)
         """
-        left = self.left.in_order() if self.left else []
-        right = self.right.in_order() if self.right else []
-        return left + [{"count": self.count, "names": self.names}] + right
+        if found is None:
+            found = []
+        if self.left:
+            self.left.in_order(found)
+        found.append({"count": self.count, "names": self.names})
+        if self.right:
+            self.right.in_order(found)
+        return found
 
-    def in_range(self, low, high):
+    def in_range(self, low, high, found=None):
         """Return the nodes from low to high counts, smallest first.
 
         It joins the lab's search and inorder: like search, it only
@@ -84,18 +94,21 @@ class TreeNode:
         the left, so the left side is opened only when low is below
         this count, and the right side only when high is above it.
         None leaves that end of the range open. Both ends are included.
+
+        found is the list the nodes are added to, as in in_order. With
+        h levels and k nodes in the range, the walk goes down at most
+        two paths and adds each answer once: O(h + k).
         """
-        left = []
+        if found is None:
+            found = []
         if self.left and (low is None or low < self.count):
-            left = self.left.in_range(low, high)
-        middle = []
+            self.left.in_range(low, high, found)
         if (low is None or low <= self.count) and \
                 (high is None or self.count <= high):
-            middle = [{"count": self.count, "names": self.names}]
-        right = []
+            found.append({"count": self.count, "names": self.names})
         if self.right and (high is None or self.count < high):
-            right = self.right.in_range(low, high)
-        return left + middle + right
+            self.right.in_range(low, high, found)
+        return found
 
 
 class SearchTree:

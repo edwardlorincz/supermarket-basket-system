@@ -324,10 +324,16 @@ class TestSelectQuery(unittest.TestCase):
         self.assertFalse(self.check("SELECTED FROM items") is None)
         self.assertFalse(self.check("SELECT_x FROM items") is None)
 
-    def test_brackets_comments_and_no_space_are_allowed(self):
-        for text in ["SELECT*FROM items", "(SELECT 1)", "((select 1))",
+    def test_comments_and_no_space_are_allowed(self):
+        for text in ["SELECT*FROM items",
                      "-- most bought\nSELECT name FROM items"]:
             self.assertTrue(self.check(text) is None, text)
+
+    def test_an_opening_bracket_is_refused_with_the_plain_reason(self):
+        # SQLite does not run a query that opens with a bracket.
+        for text in ["(SELECT 1)", "((select 1))"]:
+            self.assertTrue(self.check(text).startswith(
+                "Only SELECT queries can be run here"), text)
 
     def test_only_a_comment_is_empty(self):
         self.assertEqual(self.check("-- nothing here"),

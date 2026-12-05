@@ -77,6 +77,60 @@ baskets, downloads, SQL queries, dataset loads and resets are written to
   related items takes. Each value has a comment.
 - **`.streamlit/config.toml`**: how the program looks (colours, fonts, corners).
 
+## How repeated rows are handled
+
+The same member, date and item appears on more than one row 759 times.
+Such a row could be one purchase entered twice, or the item bought
+twice; the file has no quantity column and no time of day, so it cannot
+say which. The program reads it as bought twice and keeps it as a
+quantity on one basket line (38,765 rows become 38,006 basket lines
+whose quantities add up to 38,765), because:
+
+- a file with one row per item bought has no other way to show a second
+  one;
+- dropping the repeats would lose 759 rows for good, while a quantity
+  loses nothing;
+- nothing else depends on the choice: a basket holds each item once, so
+  the number of baskets, the basket sizes and the item links are the
+  same either way. Only the record count and the Quantity columns
+  differ.
+
+The Dataset page shows how many repeats were merged.
+
+## The data structures and their cost
+
+Both are written by hand in `basket_system/` (no library).
+
+**The item graph (`ItemGraph`), with a breadth-first search.** Bought
+together is a link between two items, and it works both ways, so the
+items and their links are a graph: each item a node, each pair a link
+weighted by the baskets that hold both. "Customers who bought this also
+bought" is then the item's neighbours, and "related items" is a question
+of what can be reached in a few steps, which is what a breadth-first
+search answers, nearest first. It is on the Item links page.
+
+**The search tree (`SearchTree`), with a range search.** The item lists
+are ordered by how many baskets each item is in, and the page asks for a
+range of counts (items in 100 to 200 baskets). A binary search tree
+keeps the counts in order and can skip every branch outside the range,
+where a plain list would be read from end to end. It is on the
+Statistics page, under Items.
+
+| What | Cost | Why |
+| --- | --- | --- |
+| Add one basket of k items to the graph | O(k squared) | every pair of its items gains 1; most baskets hold 2 or 3 items |
+| Look up the weight of a link | O(1) | a dictionary of dictionaries |
+| List the d items bought with an item | O(d) | its own dictionary is read once |
+| Breadth-first search for related items | O(items + links) | each item joins the queue once and each link is looked at once from each end |
+| Add one count to the tree | O(h), h levels | one path down from the top |
+| Build the tree from n counts (`fill`) | O(n log n) | the counts are sorted once, then added middle first, which keeps h near log n |
+| Walk every node in order | O(n) | each node is added to one list once |
+| Range search giving k nodes | O(h + k) | at most two paths down, and each answer added once |
+
+`python timing.py` measures the tree and the indexes (see Timing
+evidence below), and `deliverables/structure-evidence.md` shows what
+both structures give for the whole dataset.
+
 ## Tests
 
 From the project folder:

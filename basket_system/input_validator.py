@@ -34,7 +34,6 @@ class InputValidator:
     EXAMPLE_DATE = "2015-07-21"
 
     DIGITS = "0123456789"
-    LETTERS = "abcdefghijklmnopqrstuvwxyz"
 
     # The earliest date a basket may have. The date pickers on the pages
     # start here too, so a stored date can always be shown in them.
@@ -188,17 +187,16 @@ class InputValidator:
         any change to the baskets or the tables.
         Returns None if the query may be run, or the reason it may not.
         """
-        # Comment lines (starting --) and opening brackets before the
-        # first word are passed over, so "(SELECT ...)" and a query with
-        # a comment above it are allowed.
+        # Comment lines (starting --) before the first word are passed
+        # over, so a query with a comment above it is allowed. A query
+        # that opens with a bracket is refused here with the plain
+        # reason, because SQLite does not run one either.
         start = ""
         for line in text.split("\n"):
             if line.strip().startswith("--"):
                 continue
             start = start + line + "\n"
         start = start.strip()
-        while start.startswith("("):
-            start = start[1:].strip()
         if start == "":
             return "Type a query to run"
         # SELECT, then anything that cannot be part of a longer word,

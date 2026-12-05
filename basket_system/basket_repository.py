@@ -1,8 +1,10 @@
 """Storing baskets in the database.
 
 The BasketRepository class writes the SQL that saves, finds and changes
-baskets. With StatisticsQueries, which reads the summaries, it is the
-only place SQL about baskets is written; every other class asks them.
+baskets. With StatisticsQueries, which reads the summaries, it is
+where the SQL statements about baskets are written; every other class
+asks them. (Filter writes the one part they share: the WHERE and
+HAVING text for the user's choices.)
 
 It loads the cleaned records, finds baskets through a Filter, and adds,
 updates and deletes single baskets. Each change is all or nothing, and

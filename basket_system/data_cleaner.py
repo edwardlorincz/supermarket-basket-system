@@ -5,6 +5,19 @@ records ready for the database. It tidies item names, leaves out rows
 with a bad value, converts the values and merges repeated rows into a
 quantity. It keeps a note of everything it changed or left out, for the
 cleaning report.
+
+Why repeated rows become a quantity. The same member, date and item on
+two rows could be the same purchase entered twice, or the item bought
+twice. The file cannot say which: it has no quantity column and no
+time of day. The program reads it as bought twice, for three reasons.
+A file with one row for each item bought has no other way to show a
+second one. Throwing the repeats away would lose 759 of the 38,765
+rows for good, while keeping them as a quantity loses nothing: the
+quantities add back up to the rows in the file. And the choice changes
+nothing else: a basket is one member on one date and holds each item
+once, so the number of baskets, the basket sizes and the item links
+are the same either way. Only the count of records (38,765, against
+38,006 basket lines) and the Quantity columns show it.
 """
 
 from datetime import datetime

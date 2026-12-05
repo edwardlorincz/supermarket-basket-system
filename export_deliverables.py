@@ -69,8 +69,41 @@ SCHEMA_HEADING = (
     "-- Made by export_deliverables.py from a database the program had\n"
     "-- just created, so it matches the program exactly.\n"
 )
+# The last section of structure-evidence.md: why each structure suits
+# the baskets, and what each operation costs (Big-O).
+WHY_AND_COST = (
+    '\n## 3. Why these structures, and what they cost\n\n**The g'
+    'raph.** Bought together is a link between two items, and'
+    ' it works both ways, so the items and their links are a '
+    'graph: each item a node, each pair a link weighted by th'
+    'e baskets that hold both. "Customers who bought this als'
+    'o bought" is then the item\'s neighbours, and "related it'
+    'ems" is a question of what can be reached in a few steps'
+    ', which is what a breadth-first search answers, nearest '
+    'first.\n\n**The tree.** The item lists are ordered by how '
+    'many baskets each item is in, and the page asks for a ra'
+    'nge of counts (items in 100 to 200 baskets). A binary se'
+    'arch tree keeps the counts in order and can skip every b'
+    'ranch outside the range, where a plain list would be rea'
+    'd from end to end.\n\n| What | Cost | Why |\n| --- | --- | '
+    '--- |\n| Add one basket of k items to the graph | O(k squ'
+    'ared) | every pair of its items gains 1; most baskets ho'
+    'ld 2 or 3 items |\n| Look up the weight of a link | O(1) '
+    '| a dictionary of dictionaries |\n| List the d items boug'
+    'ht with an item | O(d) | its own dictionary is read once'
+    ' |\n| Breadth-first search for related items | O(items + '
+    'links) | each item joins the queue once and each link is'
+    ' looked at once from each end |\n| Add one count to the t'
+    'ree | O(h), h levels | one path down from the top |\n| Bu'
+    'ild the tree from n counts (`fill`) | O(n log n) | the c'
+    'ounts are sorted once, then added middle first, which ke'
+    'eps h near log n |\n| Walk every node in order | O(n) | e'
+    'ach node is added to one list once |\n| Range search givi'
+    'ng k nodes | O(h + k) | at most two paths down, and each'
+    ' answer added once |\n'
+)
 # A query's result is cut to this many rows in sql-examples.md.
-ROWS_SHOWN = 10
+ROWS_SHOWN = 11
 # What structure-evidence.md shows: the item the searches start from,
 # the range of the range search, and how long each list is.
 EVIDENCE_ITEM = "whole milk"
@@ -288,7 +321,7 @@ def evidence_text(everything, in_range, links, item, low, high,
     text = text + markdown_table(
         ["Item", "Strong links", "Linked to at all", "Baskets"],
         connected_rows)
-    return text
+    return text + WHY_AND_COST
 
 
 def contents():

@@ -274,6 +274,46 @@ class TestTallTrees(unittest.TestCase):
         self.assertEqual(len(tree.in_order()), 5000)
 
 
+class TestAgainstAPlainList(unittest.TestCase):
+    """The tree's walks give what filtering a sorted list gives, for
+    every range over a tree of 200 counts (build log entry 226)."""
+
+    def setUp(self):
+        # 200 different counts in an order that is not sorted.
+        self.counts = []
+        for number in range(200):
+            self.counts.append((number * 37) % 200)
+        pairs = []
+        for count in self.counts:
+            pairs.append((count, "item " + str(count)))
+        self.tree = SearchTree()
+        self.tree.fill(pairs)
+
+    def test_in_order_is_the_sorted_list(self):
+        found = []
+        for node in self.tree.in_order():
+            found.append(node["count"])
+        self.assertEqual(found, sorted(self.counts))
+
+    def test_every_range_matches_a_filter(self):
+        for low in range(-5, 205, 15):
+            for high in range(-5, 205, 15):
+                expected = []
+                for count in sorted(self.counts):
+                    if low <= count <= high:
+                        expected.append(count)
+                found = []
+                for node in self.tree.in_range(low, high):
+                    found.append(node["count"])
+                self.assertEqual(found, expected, (low, high))
+
+    def test_two_walks_do_not_share_a_list(self):
+        first = self.tree.in_range(10, 20)
+        second = self.tree.in_range(10, 20)
+        first.append("changed")
+        self.assertEqual(len(second), 11)
+
+
 class Untouchable:
     """Stands in for a branch the range search must skip: opening it
     fails the test."""

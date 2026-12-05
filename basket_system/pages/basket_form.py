@@ -41,33 +41,44 @@ class BasketForm(ScreenPart):
         Kept apart from open() so the tests can set the form up once and
         then draw it as often as the pop-up would be redrawn.
         """
-        version = st.session_state["form_version"] + 1
-        st.session_state["form_version"] = version
-        key = "form_" + str(version) + "_"
-
         # Each item line has a number; the form remembers which exist.
         if basket is None:
             title = "Add basket"
             code = None
+            st.session_state["form_version"] += 1
             st.session_state["form_lines"] = [0]
         else:
             title = "Update basket " + basket["basket_code"]
             code = basket["basket_code"]
-            st.session_state[key + "member"] = str(basket["member_number"])
-            st.session_state[key + "date"] = datetime.strptime(
-                basket["date"], self.STORED_DATE
-            )
-            line_numbers = []
-            for number, line in enumerate(basket["items"]):
-                st.session_state[key + "item_" + str(number)] = line["item"]
-                st.session_state[key + "quantity_" + str(number)] = (
-                    line["quantity"]
-                )
-                line_numbers.append(number)
-            st.session_state["form_lines"] = line_numbers
+            items = []
+            for line in basket["items"]:
+                items.append((line["item"], line["quantity"]))
+            self._fill(basket["member_number"], basket["date"], items)
 
         st.session_state["form_waiting"] = None
         return title, code
+
+    def _fill(self, member_number, date_text, items):
+        """Put a basket's values in the form's fields.
+
+        items is a list of (name, quantity). The fields get new keys
+        (a new form_version), so each starts from the value given here
+        and not from what it held before.
+        """
+        version = st.session_state["form_version"] + 1
+        st.session_state["form_version"] = version
+        key = "form_" + str(version) + "_"
+        st.session_state[key + "member"] = str(member_number)
+        st.session_state[key + "date"] = datetime.strptime(
+            date_text, self.STORED_DATE
+        )
+        line_numbers = []
+        for number in range(len(items)):
+            name, quantity = items[number]
+            st.session_state[key + "item_" + str(number)] = name
+            st.session_state[key + "quantity_" + str(number)] = quantity
+            line_numbers.append(number)
+        st.session_state["form_lines"] = line_numbers
 
     def _basket_form(self, basket_code):
         """The Add / Update form. basket_code is None when adding."""
@@ -87,6 +98,12 @@ class BasketForm(ScreenPart):
             ):
                 self._save_basket(basket_code, waiting)
             if back_column.button("Go back", width="stretch"):
+                # The fields were not drawn while the warning was shown,
+                # and Streamlit forgets the value of a field that is
+                # not drawn, so they are filled in again from the
+                # basket that was waiting.
+                self._fill(waiting["member_number"], waiting["date"],
+                           waiting["items"])
                 st.session_state["form_waiting"] = None
                 st.rerun(scope="fragment")
             return
@@ -183,7 +200,11 @@ class BasketForm(ScreenPart):
             problems.append(reason)
 
         if chosen_date is None:
-            problems.append("Date must not be empty")
+            # The date field gives nothing both when it is empty and
+            # when a typed date is outside the range it allows.
+            problems.append(
+                "Date must be chosen, from "
+                + InputValidator.EARLIEST_DATE + " to today")
         else:
             date_text = self._stored_date(chosen_date)
             reason = self._input_validator.check_date(

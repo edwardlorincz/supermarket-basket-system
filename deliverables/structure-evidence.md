@@ -96,3 +96,20 @@ The most connected items: those with the most strong links. Counted over every l
 | canned beer | 7 | 142 | 702 |
 | whole milk | 7 | 155 | 2,363 |
 | condensed milk | 6 | 80 | 98 |
+
+## 3. Why these structures, and what they cost
+
+**The graph.** Bought together is a link between two items, and it works both ways, so the items and their links are a graph: each item a node, each pair a link weighted by the baskets that hold both. "Customers who bought this also bought" is then the item's neighbours, and "related items" is a question of what can be reached in a few steps, which is what a breadth-first search answers, nearest first.
+
+**The tree.** The item lists are ordered by how many baskets each item is in, and the page asks for a range of counts (items in 100 to 200 baskets). A binary search tree keeps the counts in order and can skip every branch outside the range, where a plain list would be read from end to end.
+
+| What | Cost | Why |
+| --- | --- | --- |
+| Add one basket of k items to the graph | O(k squared) | every pair of its items gains 1; most baskets hold 2 or 3 items |
+| Look up the weight of a link | O(1) | a dictionary of dictionaries |
+| List the d items bought with an item | O(d) | its own dictionary is read once |
+| Breadth-first search for related items | O(items + links) | each item joins the queue once and each link is looked at once from each end |
+| Add one count to the tree | O(h), h levels | one path down from the top |
+| Build the tree from n counts (`fill`) | O(n log n) | the counts are sorted once, then added middle first, which keeps h near log n |
+| Walk every node in order | O(n) | each node is added to one list once |
+| Range search giving k nodes | O(h + k) | at most two paths down, and each answer added once |

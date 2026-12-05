@@ -116,7 +116,7 @@ class StatisticsPage(Page):
         if in_range <= rows:
             st.caption(
                 "Only " + self._count(in_range, "item") + " to show, so "
-                "both lists hold the same items in opposite orders."
+                "both lists hold the same items."
             )
 
         with st.container(border=True):
@@ -390,9 +390,13 @@ class StatisticsPage(Page):
                 more_or_fewer = "more"
                 if difference < 0:
                     more_or_fewer = "fewer"
+                baskets = "baskets"
+                if abs(difference) == 1:
+                    baskets = "basket"
                 summary = (
                     last + " had " + self._number(abs(difference)) + " "
-                    + more_or_fewer + " baskets than " + first + " ("
+                    + more_or_fewer + " " + baskets + " than " + first
+                    + " ("
                     + self._basket_analytics.percent_change_text(
                         totals[first], totals[last]) + ")"
                 )
@@ -425,7 +429,18 @@ class StatisticsPage(Page):
                     )
                     table.append(line)
                 st.dataframe(table, hide_index=True, width="stretch")
-                self._download_button(table, "years compared", True)
+                # In the file a month with no baskets in a year is left
+                # empty. (A missing number would turn the whole column
+                # into decimals, 1.0 for 1.)
+                download = []
+                for line in table:
+                    filled = {}
+                    for heading in line:
+                        filled[heading] = line[heading]
+                        if filled[heading] is None:
+                            filled[heading] = ""
+                    download.append(filled)
+                self._download_button(download, "years compared", True)
             with chart_column:
                 self._show_chart(
                     self._visualisation_service.compare_years_chart(comparison)

@@ -503,7 +503,7 @@ class TestLoadADifferentFile(PageTestCase):
         said = " ".join(shown(item.value) for item in app.markdown)
         # 5 rows: the bad date is left out, the second bread merged.
         self.assertTrue("my-baskets.csv: 5 rows read, 1 left out, 1 "
-                        "repeats merged, 3 basket lines kept." in said)
+                        "repeat merged, 3 basket lines kept." in said)
         self.button(app, "Confirm")
         # Nothing changes until Confirm.
         self.assertEqual(self.repository().count_baskets(), 14963)
@@ -789,6 +789,30 @@ class TestRecordsActions(PageTestCase):
         self.assertTrue(app.session_state["log_problem"].startswith(
             "The activity log could not be written"))
 
+    def test_confirming_a_new_item_saves_the_basket(self):
+        app = self.open("Add form")
+        app.session_state["form_waiting"] = {
+            "member_number": 1000, "date": "2016-01-05",
+            "items": [("star fruit", 2)], "new_names": ["star fruit"],
+        }
+        app = app.run()
+        app = self.button(app, "Confirm").click().run()
+        self.assertEqual([item.value for item in app.exception], [])
+        found = self.repository().find_baskets(
+            Filter(member_number=1000, date_from="2016-01-05",
+                   date_to="2016-01-05"))
+        self.assertEqual(found[0]["items"],
+                         [{"item": "star fruit", "quantity": 2}])
+
+    def test_a_date_the_field_refuses_is_not_called_empty(self):
+        app = self.open("Add form")
+        self.widget(app.text_input, "form_", "_member").input("1000")
+        self.widget(app.selectbox, "form_", "_item_0").select("whole milk")
+        app = self.button(app, "Save").click().run()
+        said = [shown(item.value) for item in app.error]
+        self.assertEqual(said,
+                         ["Date must be chosen, from 2000-01-01 to today"])
+
     def test_updating_a_basket(self):
         app = self.open("Update form")
         member = self.widget(app.text_input, "form_", "_member").value
@@ -810,10 +834,10 @@ class TestRecordsActions(PageTestCase):
         self.assertEqual(self.repository().count_baskets(), 14962)
 
 
-class TestFormAfterAReadError(PageTestCase):
+class TestFormKeepsItsLines(PageTestCase):
     """The basket form keeps what is in its item lines when the item
-    list cannot be read, and when it can be read again (build log
-    entries 224 and 226).
+    list cannot be read, when it can be read again, and after Go back
+    from the new-item warning (build log entries 224 and 226).
 
     AppTest only sends an item field's value back to the program when
     the value is one of the field's choices. The browser sends whatever
@@ -875,6 +899,39 @@ class TestFormAfterAReadError(PageTestCase):
         app = app.run()
         self.assertEqual(self.first_item(app), item)
 
+    def test_go_back_from_the_new_item_warning_keeps_the_form(self):
+        app = self.open("Add form")
+        self.widget(app.text_input, "form_", "_member").input("1000")
+        self.widget(app.date_input, "form_", "_date").set_value(
+            date(2016, 1, 5))
+        key = self.widget(app.selectbox, "form_", "_item_0").key
+        app.session_state[key] = "star fruit"
+        self.widget(app.number_input, "form_", "_quantity_0").set_value(2)
+        # The Save press is sent on its own, as AppTest cannot send
+        # back an item that is not one of the field's choices.
+        app.session_state["form_waiting"] = {
+            "member_number": 1000, "date": "2016-01-05",
+            "items": [("star fruit", 2)], "new_names": ["star fruit"],
+        }
+        app = app.run()
+        self.assertEqual([item.value for item in app.warning],
+                         ['This adds a new item: "star fruit"'])
+        # In the program the pop-up then redraws itself. Here the form
+        # is not inside a pop-up, so that redraw is refused and the
+        # form is drawn again by hand.
+        app = self.button(app, "Go back").click().run()
+        app = app.run()
+        self.assertEqual([item.value for item in app.exception], [])
+        self.assertEqual(
+            self.widget(app.text_input, "form_", "_member").value, "1000")
+        chosen = self.widget(app.date_input, "form_", "_date").value
+        self.assertEqual(chosen.strftime("%Y-%m-%d"), "2016-01-05")
+        item_key = self.widget(app.selectbox, "form_", "_item_0").key
+        self.assertEqual(app.session_state[item_key], "star fruit")
+        self.assertEqual(
+            self.widget(app.number_input, "form_", "_quantity_0").value, 2)
+        self.assertEqual(self.repository().count_baskets(), 14963)
+
     def test_a_newly_typed_item_survives_a_read_error(self):
         # AppTest cannot type, so the name is put where the field
         # keeps it; from then on it is sent back as the browser would.
@@ -904,6 +961,24 @@ class TestOtherPageActions(PageTestCase):
         captions = " ".join(item.value for item in app.caption)
         self.assertTrue("from 1 member" in captions)
         self.assertFalse("from 3,898 members" in captions)
+
+    def test_one_fewer_basket_is_not_called_baskets(self):
+        # Member 3737 has 6 baskets in 2014 and 5 in 2015.
+        app = self.open("Statistics")
+        app.session_state["filter"] = Filter(member_number=3737)
+        app.session_state["activity_view"] = "Compare years"
+        app = app.run()
+        self.no_errors(app)
+        captions = " ".join(shown(item.value) for item in app.caption)
+        self.assertTrue("2015 had 1 fewer basket than 2014" in captions)
+
+    def test_the_same_items_caption_does_not_claim_an_order(self):
+        app = self.open("Statistics")
+        app.session_state["filter"] = Filter(item="kitchen utensil")
+        app = app.run()
+        captions = [item.value for item in app.caption]
+        self.assertTrue("Only 4 items to show, so both lists hold the "
+                        "same items." in captions)
 
     def test_a_month_filter_shows_only_that_month(self):
         app = self.open("Statistics")
