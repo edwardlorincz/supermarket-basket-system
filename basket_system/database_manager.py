@@ -49,12 +49,21 @@ class DatabaseManager:
     """
 
     # One basket: one member on one date.
+    # SQLite has no date type, so a date is text written year first
+    # (2015-07-21), which sorts and compares in date order. The CHECK
+    # makes the database itself refuse anything that is not a real
+    # date in that form: date() gives the same text back for a real
+    # date, a different one for an impossible day such as 2015-02-30,
+    # and nothing for anything else. IS, not =, so that "nothing" is a
+    # refusal and not let through. InputValidator checks every date
+    # first; this is the second lock. (date() is beyond the lecture
+    # materials; build log entry 206.)
     CREATE_TRANSACTIONS = """
         CREATE TABLE IF NOT EXISTS "transactions" (
             "id"            INTEGER NOT NULL,
             "basket_code"   TEXT NOT NULL UNIQUE,
             "member_number" INTEGER NOT NULL,
-            "date"          TEXT NOT NULL,
+            "date"          TEXT NOT NULL CHECK("date" IS date("date")),
             PRIMARY KEY("id" AUTOINCREMENT),
             UNIQUE("member_number", "date"),
             FOREIGN KEY("member_number") REFERENCES "members"("member_number")

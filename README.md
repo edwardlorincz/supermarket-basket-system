@@ -136,7 +136,7 @@ python export_deliverables.py
 
 | File | Holds |
 |---|---|
-| `deliverables/schema.sql` | The four tables and two indexes, read back from a database the program has just made |
+| `deliverables/schema.sql` | The four tables and two indexes, read back from a database the program has just made. Dates are stored as text written year first (SQLite has no date type), and a CHECK rule makes the database refuse any date that is not real |
 | `deliverables/cleaned-baskets.csv` | The cleaned dataset: one row per basket line (basket code, member, date, item, quantity), 38,006 lines |
 | `deliverables/sql-examples.md` | The six example queries from the SQL queries page, each with its output |
 | `deliverables/full-report.xlsx` | The full report the Export page gives: eleven sheets of statistics and item links |

@@ -466,6 +466,14 @@ class TestChangingOneBasket(RepositoryTestCase):
         self.assertEqual(self.counts(), [2, 3, 3, 4])
         self.assertEqual(self.listener.heard, [])
 
+    def test_an_impossible_date_is_refused_by_the_database(self):
+        # InputValidator is skipped here on purpose: the database's own
+        # date rule refuses it, and nothing is saved.
+        with self.assertRaises(BasketRepositoryError):
+            self.repository.add_basket(3000, "2015-02-30", [("soda", 1)])
+        self.assertEqual(self.counts(), [2, 3, 3, 4])
+        self.assertEqual(self.listener.heard, [])
+
     # Updating
 
     def test_update_the_items_only(self):
@@ -551,6 +559,23 @@ class TestChangingOneBasket(RepositoryTestCase):
             {"item": "whole milk", "quantity": 2},
         ])
         self.assertEqual(self.listener.heard, [])
+
+    def test_an_update_to_an_impossible_date_is_refused(self):
+        with self.assertRaises(BasketRepositoryError):
+            self.repository.update_basket(
+                "1808_2015-07-21", 1808, "2015-13-01", [("beef", 1)]
+            )
+        self.assertEqual(self.basket("1808_2015-07-21")["date"],
+                         "2015-07-21")
+        self.assertEqual(self.listener.heard, [])
+
+    def test_loading_a_record_with_an_impossible_date_changes_nothing(self):
+        self.repository.replace_all_baskets([])
+        self.repository.replace_all_baskets(RECORDS)
+        with self.assertRaises(BasketRepositoryError):
+            self.repository.replace_all_baskets(
+                [make_record(3000, "2015-02-30", "soda", 1)])
+        self.assertEqual(self.counts(), [2, 3, 3, 4])
 
     # Deleting
 

@@ -224,6 +224,29 @@ class TestRules(DatabaseTestCase):
     def test_basket_line_for_an_unknown_basket_is_refused(self):
         self.assert_refused(ADD_LINE, (99, 1, 1))
 
+    def test_a_date_that_is_not_real_is_refused(self):
+        # The second lock behind InputValidator: no such day, no such
+        # month, the wrong order, no leading zero, and no date at all.
+        for date in ["2015-02-30", "2015-13-01", "21-07-2015",
+                     "2015-7-21", "soon", ""]:
+            with closing(self.manager.connect()) as con:
+                with self.assertRaises(sqlite3.IntegrityError,
+                                       msg=date) as caught:
+                    with con:
+                        con.execute(ADD_BASKET,
+                                    ("1808_" + date, 1808, date))
+            self.assertTrue("CHECK" in str(caught.exception), date)
+
+    def test_a_leap_day_is_a_real_date(self):
+        with closing(self.manager.connect()) as con:
+            with con:
+                con.execute(ADD_BASKET,
+                            ("1808_2016-02-29", 1808, "2016-02-29"))
+            count = con.execute(
+                "SELECT COUNT(*) FROM transactions"
+            ).fetchone()[0]
+        self.assertEqual(count, 2)
+
     def test_deleting_a_basket_that_still_has_lines_is_refused(self):
         self.assert_refused("DELETE FROM transactions WHERE id = ?", (1,))
 
@@ -316,6 +339,7 @@ class TestSchema(DatabaseTestCase):
         basket_items = statements[3]
         self.assertTrue('UNIQUE("member_number", "date")' in transactions)
         self.assertTrue("FOREIGN KEY" in transactions)
+        self.assertTrue('CHECK("date" IS date("date"))' in transactions)
         self.assertTrue('PRIMARY KEY("transaction_id", "item_id")'
                         in basket_items)
         self.assertTrue('CHECK("quantity" > 0)' in basket_items)

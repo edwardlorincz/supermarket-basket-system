@@ -18,7 +18,7 @@ CREATE TABLE "transactions" (
             "id"            INTEGER NOT NULL,
             "basket_code"   TEXT NOT NULL UNIQUE,
             "member_number" INTEGER NOT NULL,
-            "date"          TEXT NOT NULL,
+            "date"          TEXT NOT NULL CHECK("date" IS date("date")),
             PRIMARY KEY("id" AUTOINCREMENT),
             UNIQUE("member_number", "date"),
             FOREIGN KEY("member_number") REFERENCES "members"("member_number")
