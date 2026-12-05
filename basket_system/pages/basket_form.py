@@ -12,6 +12,7 @@ import streamlit as st
 from basket_system.activity_logger import ActivityLoggerError
 from basket_system.basket_repository import BasketRepositoryError
 from basket_system.database_manager import DatabaseManagerError
+from basket_system.input_validator import InputValidator
 from basket_system.pages.screen_part import ScreenPart
 
 
@@ -93,13 +94,15 @@ class BasketForm(ScreenPart):
         member_text = st.text_input("Member number", key=key + "member")
         if key + "date" in st.session_state:
             chosen_date = st.date_input(
-                "Date", format="YYYY-MM-DD", min_value="2000-01-01",
-                max_value="today", key=key + "date",
+                "Date", format="YYYY-MM-DD",
+                min_value=InputValidator.EARLIEST_DATE, max_value="today",
+                key=key + "date",
             )
         else:
             chosen_date = st.date_input(
                 "Date", value=None, format="YYYY-MM-DD",
-                min_value="2000-01-01", max_value="today", key=key + "date",
+                min_value=InputValidator.EARLIEST_DATE, max_value="today",
+                key=key + "date",
             )
 
         st.caption("Items and quantities")
@@ -199,20 +202,24 @@ class BasketForm(ScreenPart):
 
     def _save_basket(self, basket_code, basket):
         """Save the checked basket: a new one, or a change to basket_code."""
+        if basket_code is None:
+            notice = "The basket was added."
+        else:
+            notice = "Basket " + basket_code + " was updated."
         try:
             if basket_code is None:
                 self._basket_repository.add_basket(
                     basket["member_number"], basket["date"], basket["items"]
                 )
-                notice = "The basket was added."
             else:
                 self._basket_repository.update_basket(
                     basket_code, basket["member_number"], basket["date"],
                     basket["items"],
                 )
-                notice = "Basket " + basket_code + " was updated."
-        except (BasketRepositoryError, DatabaseManagerError,
-                ActivityLoggerError) as error:
+        except (BasketRepositoryError, DatabaseManagerError) as error:
             st.error(str(error))
             return
+        except ActivityLoggerError as error:
+            # The basket is saved; only the log line is missing.
+            notice = notice + " " + str(error) + "."
         self._basket_was_changed(notice)

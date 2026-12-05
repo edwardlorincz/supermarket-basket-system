@@ -109,19 +109,30 @@ class SqlPage(Page):
                     st.markdown("- **" + table + "**: " + columns)
 
         result = st.session_state.get("sql_result")
-        if result is None:
+        # A result is shown with the query that made it: coming back to
+        # the page with the box empty does not show an old result alone.
+        if result is None or query.strip() == "":
             return
         names = self._column_names(result["columns"])
-        rows = []
+        # One list per column, so a result with no rows still has its
+        # column headings, on screen and in the CSV file.
+        table = {}
+        for name in names:
+            table[name] = []
         for row in result["rows"]:
-            line = {}
             for number in range(len(names)):
-                line[names[number]] = row[number]
-            rows.append(line)
+                table[names[number]].append(row[number])
         with st.container(border=True):
-            st.dataframe(rows, hide_index=True, width="stretch")
-            st.caption(self._count(len(rows), "row"))
-            self._download_button(rows, "sql result", False)
+            st.dataframe(table, hide_index=True, width="stretch")
+            if result["more"]:
+                st.caption(
+                    "The first " + self._number(len(result["rows"]))
+                    + " rows; the query gives more. Add a WHERE or a "
+                    "LIMIT to see the rest."
+                )
+            else:
+                st.caption(self._count(len(result["rows"]), "row"))
+            self._download_button(table, "sql result", False)
 
     def _column_names(self, columns):
         """Return columns with every name different.
@@ -167,6 +178,7 @@ class SqlPage(Page):
         short = " ".join(query.split())
         if len(short) > 60:
             short = short[:60] + "..."
-        self._log(ActivityLogger.SQL_RUN,
-                  short + " (" + self._count(len(result["rows"]), "row")
-                  + ")")
+        rows = self._count(len(result["rows"]), "row")
+        if result["more"]:
+            rows = "more than " + rows
+        self._log(ActivityLogger.SQL_RUN, short + " (" + rows + ")")

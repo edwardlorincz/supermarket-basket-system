@@ -210,12 +210,19 @@ class BasketRepository(BasketStore):
         return baskets
 
     def item_names(self):
-        """Return the name of every item in the database, in order.
+        """Return the name of every item in at least one basket, in
+        order.
 
+        An item whose last basket was deleted or changed stays in the
+        items table (see delete_basket), but is left out here, so the
+        item lists and the files for AI tools hold only items that are
+        bought.
         Raises BasketRepositoryError if the database cannot be read.
         """
-        rows = self._read("SELECT name FROM items ORDER BY name", [],
-                          "The items could not be read")
+        rows = self._read(
+            "SELECT name FROM items WHERE id IN "
+            "(SELECT item_id FROM basket_items) ORDER BY name", [],
+            "The items could not be read")
         names = []
         for row in rows:
             names.append(row[0])
@@ -239,10 +246,17 @@ class BasketRepository(BasketStore):
 
     # The SQL queries page
 
+    # The most rows the SQL queries page is given. A query that joins
+    # tables without a condition can have billions of rows; only these
+    # are read, so it cannot use up the computer's memory.
+    MOST_SQL_ROWS = 10000
+
     def run_select(self, query):
         """Run a query typed on the SQL queries page and return its result.
 
-        Returns {"columns": the column names, "rows": the rows}. This is
+        Returns {"columns": the column names, "rows": the rows, "more":
+        True if the query gives more than MOST_SQL_ROWS rows, of which
+        only the first MOST_SQL_ROWS are returned}. This is
         the second of two locks (the first is
         InputValidator.check_select_query): the query runs on a
         connection set to read only, so the database itself refuses any
@@ -271,7 +285,8 @@ class BasketRepository(BasketStore):
                 columns = []
                 for column in cursor.description:
                     columns.append(column[0])
-                rows = cursor.fetchall()
+                # One row past the limit says whether there are more.
+                rows = cursor.fetchmany(self.MOST_SQL_ROWS + 1)
         # sqlite3.Warning is what this Python version raises for two
         # statements in one go; it is not one of sqlite3.Error's kinds.
         # ValueError is what it raises for a query holding a character
@@ -280,7 +295,9 @@ class BasketRepository(BasketStore):
             raise BasketRepositoryError(
                 "The query could not run: " + str(error)
             )
-        return {"columns": columns, "rows": rows}
+        more = len(rows) > self.MOST_SQL_ROWS
+        return {"columns": columns, "rows": rows[:self.MOST_SQL_ROWS],
+                "more": more}
 
     # Changing one basket
 

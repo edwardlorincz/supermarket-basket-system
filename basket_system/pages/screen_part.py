@@ -111,6 +111,17 @@ class ScreenPart:
             return self.TABLE_HEIGHT
         return height
 
+    def _plain(self, text):
+        """Return text with a backslash before each mark Streamlit would
+        read as formatting, so a name such as my*file.csv is shown as it
+        is written."""
+        shown = ""
+        for character in text:
+            if character in "\\*_`#[]<>~|":
+                shown = shown + "\\"
+            shown = shown + character
+        return shown
+
     def _count(self, count, word):
         """Return count and word, such as "1 basket" or "8 baskets"."""
         if count == 1:

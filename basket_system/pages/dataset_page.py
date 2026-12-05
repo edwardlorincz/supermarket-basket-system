@@ -51,9 +51,11 @@ class DatasetPage(Page):
     def start_up(self):
         """Work out the cleaning report when the program opens.
 
-        If the database is empty (the first time the program runs), the
-        cleaned records are stored as well. A database that already
-        holds baskets is never changed here.
+        On the first start, the cleaned records are stored as well. The
+        first start is when the database is empty and the activity log
+        has never recorded a load or a reset; a database the user has
+        emptied by deleting baskets is left empty. A database that holds
+        baskets is never changed here.
 
         On a first start, a file that has rows, none of which could be
         used, is reported as a problem and logged as a failed load. The
@@ -66,7 +68,8 @@ class DatasetPage(Page):
         st.session_state["problem"] = None
         first_start = False
         try:
-            first_start = self._basket_repository.count_baskets() == 0
+            first_start = (self._basket_repository.count_baskets() == 0
+                           and not self._loaded_before())
             records = self._clean_dataset_file()
             if first_start:
                 if len(records) == 0 and self._data_loader.rows_read > 0:
@@ -84,6 +87,18 @@ class DatasetPage(Page):
             st.session_state["problem"] = str(error)
             if first_start:
                 self._log(ActivityLogger.LOAD_FAILED, str(error))
+
+    def _loaded_before(self):
+        """Return True if the activity log has recorded a load or a
+        reset, so an empty database was emptied by the user. If the log
+        cannot be read, False: the dataset is loaded rather than the
+        program opening empty without a reason."""
+        try:
+            when = self._activity_logger.last_time(
+                [ActivityLogger.DATASET_LOADED, ActivityLogger.DATABASE_RESET])
+        except ActivityLoggerError:
+            return False
+        return when is not None
 
     def _reset_to_dataset_file(self):
         """Replace everything in the database with the dataset file."""
@@ -366,17 +381,6 @@ class DatasetPage(Page):
             "is for the dataset file; Reset to dataset file loads it "
             "again."
         )
-
-    def _plain(self, text):
-        """Return text with a backslash before each mark Streamlit would
-        read as formatting, so a file name such as my*file.csv is shown
-        as it is written."""
-        shown = ""
-        for character in text:
-            if character in "\\*_`#[]<>~|":
-                shown = shown + "\\"
-            shown = shown + character
-        return shown
 
     def _last_loaded(self):
         """Return the "Last loaded" line, read from the activity log."""

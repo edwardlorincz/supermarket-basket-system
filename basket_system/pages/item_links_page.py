@@ -49,7 +49,7 @@ class ItemLinksPage(Page):
             return
         if len(items) == 0:
             if basket_filter.is_empty():
-                st.info("There are no items in the database.")
+                st.info("There are no baskets in the database.")
             else:
                 st.info("No baskets pass these filters.")
             return
@@ -124,11 +124,12 @@ class ItemLinksPage(Page):
 
     def _also_bought(self, item, also_bought):
         """Show what customers who bought item also bought, by lift."""
-        st.subheader("Customers who bought " + item + " also bought")
+        name = self._plain(item)
+        st.subheader("Customers who bought " + name + " also bought")
         minimum = str(self._settings.link_minimum)
         if len(also_bought) == 0:
             st.write(
-                item[0].upper() + item[1:] + " is not bought with any item "
+                name[0].upper() + name[1:] + " is not bought with any item "
                 "in " + minimum + " or more baskets, so there is nothing "
                 "reliable to rank."
             )
@@ -145,7 +146,7 @@ class ItemLinksPage(Page):
         self._download_button(table, "also bought with " + item, True)
         st.caption(
             "Lift above 1: bought together more often than chance. "
-            "Confidence: the share of " + item + "'s baskets that also "
+            "Confidence: the share of " + name + "'s baskets that also "
             "hold the item. Only items bought together in " + minimum
             + " or more baskets."
         )
@@ -153,17 +154,18 @@ class ItemLinksPage(Page):
     def _related_items(self, item, related):
         """Show the breadth-first search from item: a table beside the
         rings chart. Clicking a row moves the page to that item."""
+        name = self._plain(item)
         st.subheader("Related items")
         if len(related) == 0:
             st.write(
-                "No item is strongly linked to " + item + " (a lift of "
+                "No item is strongly linked to " + name + " (a lift of "
                 "at least " + str(self._settings.strong_lift) + " from "
                 + str(self._settings.link_minimum) + " or more baskets)."
             )
             return
         st.caption(
             "Found by breadth-first search over strong links: step 1 is "
-            "strongly linked to " + item + ", step 2 to a step-1 item."
+            "strongly linked to " + name + ", step 2 to a step-1 item."
         )
         table_column, chart_column = st.columns(self.TABLE_AND_CHART)
         with table_column:
@@ -271,13 +273,17 @@ class ItemLinksPage(Page):
             "both items. The graph is kept as an adjacency list: a "
             "dictionary giving each item its linked items and weights."
         )
+        name = self._plain(item)
+        are = " are strong "
+        if facts["strong_links"] == 1:
+            are = " is strong "
         st.write(
             "This graph holds " + self._count(facts["items"], "item")
             + " joined by " + self._count(facts["pairs"], "pair") + ". "
-            + self._count(facts["strong_links"], "link") + " are strong "
-            "(a lift of at least " + str(self._settings.strong_lift)
+            + self._count(facts["strong_links"], "link") + are
+            + "(a lift of at least " + str(self._settings.strong_lift)
             + " from " + str(self._settings.link_minimum) + " or more "
-            "baskets). " + item[0].upper() + item[1:] + " is bought with "
+            "baskets). " + name[0].upper() + name[1:] + " is bought with "
             + self._count(facts["degree"], "different item") + "."
         )
         st.write(

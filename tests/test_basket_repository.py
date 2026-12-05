@@ -759,7 +759,8 @@ class TestRunSelect(RepositoryTestCase):
         )
         self.assertEqual(result, {"columns": ["name"],
                                   "rows": [("beef",), ("soda",),
-                                           ("whole milk",)]})
+                                           ("whole milk",)],
+                                  "more": False})
 
     def test_the_database_refuses_a_change_even_without_the_check(self):
         # Lock 2: InputValidator's check is skipped here on purpose.
@@ -781,6 +782,37 @@ class TestRunSelect(RepositoryTestCase):
             str(caught.exception).startswith("The query could not run: ")
         )
         self.assertEqual(self.counts(), [2, 3, 3, 4])
+
+    def test_a_huge_result_is_cut_at_the_limit(self):
+        # Every pair of basket lines four times over: far more than the
+        # limit only if the limit is small, so it is lowered here.
+        old = BasketRepository.MOST_SQL_ROWS
+        BasketRepository.MOST_SQL_ROWS = 5
+        try:
+            result = self.repository.run_select(
+                "SELECT * FROM basket_items, basket_items AS b")
+        finally:
+            BasketRepository.MOST_SQL_ROWS = old
+        self.assertEqual(len(result["rows"]), 5)
+        self.assertTrue(result["more"])
+
+    def test_a_result_at_the_limit_is_not_more(self):
+        old = BasketRepository.MOST_SQL_ROWS
+        BasketRepository.MOST_SQL_ROWS = 4
+        try:
+            result = self.repository.run_select("SELECT * FROM basket_items")
+        finally:
+            BasketRepository.MOST_SQL_ROWS = old
+        self.assertEqual(len(result["rows"]), 4)
+        self.assertFalse(result["more"])
+
+    def test_item_names_leave_out_items_in_no_basket(self):
+        # Deleting the only basket with soda keeps soda in the items
+        # table, but not in the item lists.
+        self.repository.delete_basket("2552_2015-01-05")
+        self.assertEqual(self.count("items"), 3)
+        self.assertEqual(self.repository.item_names(),
+                         ["beef", "whole milk"])
 
     def test_two_statements_are_refused(self):
         with self.assertRaises(BasketRepositoryError):

@@ -217,14 +217,15 @@ class RecordsPage(Page):
         )
         confirm_column, cancel_column = st.columns(2)
         if confirm_column.button("Confirm", type="primary", width="stretch"):
+            notice = "Basket " + basket["basket_code"] + " was deleted."
             try:
                 self._basket_repository.delete_basket(basket["basket_code"])
-            except (BasketRepositoryError, DatabaseManagerError,
-                    ActivityLoggerError) as error:
+            except (BasketRepositoryError, DatabaseManagerError) as error:
                 st.error(str(error))
                 return
-            self._basket_was_changed(
-                "Basket " + basket["basket_code"] + " was deleted."
-            )
+            except ActivityLoggerError as error:
+                # The basket is deleted; only the log line is missing.
+                notice = notice + " " + str(error) + "."
+            self._basket_was_changed(notice)
         if cancel_column.button("Cancel", width="stretch"):
             st.rerun()

@@ -33,7 +33,8 @@ streamlit run main.py
 
 The browser opens on the **Overview** page. The first time the program
 runs, it cleans `data/Supermarket_dataset_PAI.csv` and stores it in
-`data/baskets.db`; later runs use the database as it is. A different
+`data/baskets.db`; later runs use the database as it is, even if
+every basket has been deleted. A different
 CSV file with the same three columns can be loaded once from the
 Dataset page; it is cleaned in the same way, and "Reset to dataset
 file" goes back to the file named in `settings.ini`.

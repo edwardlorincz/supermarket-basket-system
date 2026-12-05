@@ -208,14 +208,10 @@ class ReportExporter:
         if len(years) > 1:
             first = comparison["totals"][years[0]]
             last = comparison["totals"][years[-1]]
-            more_or_fewer = "more"
-            if last < first:
-                more_or_fewer = "fewer"
-            percent = round(abs(last - first) * 100 / first, 1)
             findings.append(self._finding(
                 years[-1] + " against " + years[0],
-                str(percent) + "% " + more_or_fewer + " baskets",
-                "Statistics"))
+                self._analytics.percent_change_text(first, last)
+                + " baskets", "Statistics"))
 
         # The strongest trusted link: the highest lift among pairs bought
         # together in at least the minimum number of baskets. The first

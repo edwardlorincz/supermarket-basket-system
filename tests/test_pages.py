@@ -178,6 +178,36 @@ class PageTestCase(unittest.TestCase):
         return app
 
 
+class TestEmptiedDatabase(PageTestCase):
+    """A database the user has emptied stays empty in a new session
+    (build log entry 214)."""
+
+    def test_deleting_every_basket_is_not_undone(self):
+        self.open("Overview")
+        repository = self.repository()
+        for basket in repository.find_baskets(Filter()):
+            repository.delete_basket(basket["basket_code"])
+        app = self.open("Records")
+        self.no_errors(app)
+        self.assertEqual(self.repository().count_baskets(), 0)
+        self.assertEqual([item.value for item in app.info],
+                         ["There are no baskets in the database."])
+
+    def test_a_filtered_item_that_is_gone_stays_applied(self):
+        app = self.open("Records")
+        app.session_state["filter"] = Filter(item="whole milk",
+                                             member_number=1808)
+        app = app.run()
+        repository = self.repository()
+        for basket in repository.find_baskets(Filter(item="whole milk")):
+            repository.delete_basket(basket["basket_code"])
+        app = app.run()
+        self.no_errors(app)
+        self.assertEqual(
+            self.widget(app.selectbox, "filters_", "_item").value,
+            "whole milk")
+
+
 class TestEveryPageDraws(PageTestCase):
     """Each page opens with the real dataset, shows no error, and shows
     its own title and main content."""
@@ -643,6 +673,43 @@ class TestOtherPageActions(PageTestCase):
         captions = " ".join(item.value for item in app.caption)
         self.assertTrue("from 1 member" in captions)
         self.assertFalse("from 3,898 members" in captions)
+
+    def test_a_month_filter_shows_only_that_month(self):
+        app = self.open("Statistics")
+        app.session_state["filter"] = Filter(month=7)
+        app = app.run()
+        self.no_errors(app)
+        captions = [item.value for item in app.caption]
+        self.assertTrue("Busiest: July 2014 (680 baskets). Quietest: "
+                        "July 2015 (578 baskets)." in captions)
+
+    def test_a_query_with_no_rows_keeps_its_headings(self):
+        app = self.open("SQL queries")
+        app.text_area(key="sql_text").input(
+            "SELECT name, id FROM items WHERE 1 = 0").run()
+        app = self.button(app, "Run query").click().run()
+        self.no_errors(app)
+        self.assertEqual(list(app.dataframe[0].value.columns),
+                         ["name", "id"])
+        self.assertTrue("0 rows" in [item.value for item in app.caption])
+
+    def test_a_huge_query_is_cut_and_says_so(self):
+        app = self.open("SQL queries")
+        app.text_area(key="sql_text").input(
+            "SELECT * FROM transactions, items").run()
+        app = self.button(app, "Run query").click().run()
+        self.no_errors(app)
+        self.assertEqual(len(app.dataframe[0].value), 10000)
+        captions = " ".join(item.value for item in app.caption)
+        self.assertTrue("The first 10,000 rows; the query gives more."
+                        in captions)
+
+    def test_no_old_result_under_an_empty_box(self):
+        app = self.open("SQL queries")
+        app.selectbox(key="sql_example").select("Most active members").run()
+        app = self.button(app, "Run query").click().run()
+        app.text_area(key="sql_text").input("").run()
+        self.assertEqual(len(app.dataframe), 0)
 
     def test_an_example_query_gives_rows(self):
         app = self.open("SQL queries")

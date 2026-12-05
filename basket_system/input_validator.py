@@ -36,6 +36,10 @@ class InputValidator:
     DIGITS = "0123456789"
     LETTERS = "abcdefghijklmnopqrstuvwxyz"
 
+    # The earliest date a basket may have. The date pickers on the pages
+    # start here too, so a stored date can always be shown in them.
+    EARLIEST_DATE = "2000-01-01"
+
     def check_member_number(self, value):
         """Check that value is a whole number from 1000 to 9999.
 
@@ -62,7 +66,8 @@ class InputValidator:
         return None
 
     def check_date(self, text, date_format, today=None):
-        """Check that text is a real date in date_format, not in the future.
+        """Check that text is a real date in date_format, not in the
+        future and not before EARLIEST_DATE.
 
         date_format is written the way Python writes date formats, for
         example %d-%m-%Y for 21-07-2015. today is the date and time to
@@ -90,6 +95,8 @@ class InputValidator:
 
         if the_date > today:
             return "Date cannot be in the future: " + text
+        if the_date < datetime.strptime(self.EARLIEST_DATE, "%Y-%m-%d"):
+            return "Date cannot be before 1 January 2000: " + text
         return None
 
     def check_date_order(self, date_from, date_to):
@@ -181,13 +188,26 @@ class InputValidator:
         any change to the baskets or the tables.
         Returns None if the query may be run, or the reason it may not.
         """
-        words = text.split()
-        if len(words) == 0:
+        # Comment lines (starting --) and opening brackets before the
+        # first word are passed over, so "(SELECT ...)" and a query with
+        # a comment above it are allowed.
+        start = ""
+        for line in text.split("\n"):
+            if line.strip().startswith("--"):
+                continue
+            start = start + line + "\n"
+        start = start.strip()
+        while start.startswith("("):
+            start = start[1:].strip()
+        if start == "":
             return "Type a query to run"
-        if words[0].upper() != "SELECT":
+        # SELECT, then anything that cannot be part of a longer word,
+        # so SELECT*FROM is allowed but SELECTED is not.
+        after = start[6:7]
+        if start[:6].upper() != "SELECT" or after.isalnum() or after == "_":
             return (
                 "Only SELECT queries can be run here; this one starts "
-                "with " + words[0] + ". Baskets are changed on the "
+                "with " + start.split()[0] + ". Baskets are changed on the "
                 "Records page."
             )
         return None
@@ -213,7 +233,9 @@ class InputValidator:
 
         has_letter = False
         for character in name:
-            if character.lower() in self.LETTERS:
+            # isalpha also counts letters outside a to z, such as é or
+            # the Cyrillic and Greek ones.
+            if character.isalpha():
                 has_letter = True
         if not has_letter:
             return (

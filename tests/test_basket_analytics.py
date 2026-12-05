@@ -278,7 +278,9 @@ class TestCompareYears(AnalyticsTestCase):
         result = self.analytics.compare_years(Filter())
         self.assertEqual(result["years"], ["2014", "2015"])
         self.assertEqual(result["totals"], {"2014": 2, "2015": 1})
-        march = result["months"][2]
+        # Only months with a basket are listed: March alone here.
+        self.assertEqual(len(result["months"]), 1)
+        march = result["months"][0]
         self.assertEqual(march, {"month": "March",
                                  "baskets": {"2014": 2, "2015": 1},
                                  "change": -50.0})
@@ -299,16 +301,44 @@ class TestCompareYears(AnalyticsTestCase):
                           "change": None})
         self.assertEqual(result["months"][0]["change"], None)
 
-    def test_no_change_from_a_month_with_0_baskets(self):
-        # 2014: March and May, so April is filled in as 0; 2015: April.
-        # (Every month between the first and the last is filled in, so
-        # the list runs from January.)
+    def test_a_month_with_no_basket_in_a_year_is_left_out(self):
+        # 2014: March and May; 2015: April. April 2014 had no basket, so
+        # 2014 is left out of April and there is no change to give.
         self.use([(1000, "2014-03-02", "soda"), (1000, "2014-05-02", "soda"),
                   (1000, "2015-04-02", "soda")])
-        april = self.analytics.compare_years(Filter())["months"][3]
-        self.assertEqual(april, {"month": "April",
-                                 "baskets": {"2014": 0, "2015": 1},
-                                 "change": None})
+        months = self.analytics.compare_years(Filter())["months"]
+        self.assertEqual(months[1], {"month": "April",
+                                     "baskets": {"2015": 1},
+                                     "change": None})
+
+    def test_a_year_with_no_basket_is_not_counted(self):
+        # 2014 and 2026 only: the years between have no basket.
+        self.use([(1000, "2014-03-02", "soda"), (1000, "2026-03-02", "soda")])
+        result = self.analytics.compare_years(Filter())
+        self.assertEqual(result["years"], ["2014", "2026"])
+        self.assertEqual(result["months"], [
+            {"month": "March", "baskets": {"2014": 1, "2026": 1},
+             "change": 0.0},
+        ])
+
+    def test_a_month_filter_keeps_only_that_month(self):
+        self.use([(1000, "2014-07-02", "soda"), (1000, "2014-08-02", "soda"),
+                  (1000, "2015-07-02", "soda")])
+        months = self.analytics.activity(Filter(month=7),
+                                         BasketAnalytics.MONTH)
+        self.assertEqual(months, [{"month": "2014-07", "baskets": 1},
+                                  {"month": "2015-07", "baskets": 1}])
+
+    def test_percent_change_in_words(self):
+        self.assertEqual(self.analytics.percent_change_text(8, 7),
+                         "12.5% fewer")
+        self.assertEqual(self.analytics.percent_change_text(100, 103),
+                         "3.0% more")
+        # One basket left of 7,981 is not shown as none.
+        self.assertEqual(self.analytics.percent_change_text(7981, 1),
+                         "over 99.9% fewer")
+        self.assertEqual(self.analytics.percent_change_text(5, 0),
+                         "100.0% fewer")
 
     def test_one_year_only(self):
         result = self.analytics.compare_years(Filter(year=2015))

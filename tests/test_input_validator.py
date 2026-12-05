@@ -76,6 +76,11 @@ class TestDate(unittest.TestCase):
         for text in ["21-07-2015", "01-01-2014", "30-12-2015"]:
             self.assertTrue(self.check(text) is None, text)
 
+    def test_a_date_before_2000_is_refused(self):
+        self.assertEqual(self.check("31-12-1999"),
+                         "Date cannot be before 1 January 2000: 31-12-1999")
+        self.assertTrue(self.check("01-01-2000") is None)
+
     def test_leap_day_in_a_leap_year_is_valid(self):
         self.assertTrue(self.check("29-02-2016") is None)
 
@@ -317,6 +322,16 @@ class TestSelectQuery(unittest.TestCase):
 
     def test_select_must_be_the_whole_first_word(self):
         self.assertFalse(self.check("SELECTED FROM items") is None)
+        self.assertFalse(self.check("SELECT_x FROM items") is None)
+
+    def test_brackets_comments_and_no_space_are_allowed(self):
+        for text in ["SELECT*FROM items", "(SELECT 1)", "((select 1))",
+                     "-- most bought\nSELECT name FROM items"]:
+            self.assertTrue(self.check(text) is None, text)
+
+    def test_only_a_comment_is_empty(self):
+        self.assertEqual(self.check("-- nothing here"),
+                         "Type a query to run")
 
     def test_reason_names_the_first_word(self):
         reason = self.check("DELETE FROM items")
@@ -352,6 +367,10 @@ class TestItemName(unittest.TestCase):
         bad_values = ["", "   ", "123", "---", "/", "42 (7)"]
         for name in bad_values:
             self.assertFalse(self.check(name) is None, name)
+
+    def test_letters_outside_a_to_z_count(self):
+        for name in ["café crème", "молоко", "γάλα"]:
+            self.assertTrue(self.check(name) is None, name)
 
     def test_one_letter_is_enough(self):
         self.assertTrue(self.check("a") is None)

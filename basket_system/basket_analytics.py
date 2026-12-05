@@ -93,7 +93,10 @@ class BasketAnalytics:
         Months are {"month", "baskets"}, such as "2015-07", and list
         every month from the first to the last, with 0 for a month that
         has no basket, so a chart does not join months that are apart.
-        Both are earliest first, and empty when no basket passes.
+        When basket_filter is set to one month, only that month of each
+        year is listed: the others are left out by the filter, not
+        empty. Both are earliest first, and empty when no basket
+        passes.
         Raises BasketAnalyticsError if period is neither.
         """
         if period != self.DAY and period != self.MONTH:
@@ -104,7 +107,14 @@ class BasketAnalytics:
         days = self._statistics_queries.baskets_per_day(basket_filter)
         if period == self.DAY:
             return days
-        return self._months(days)
+        months = self._months(days)
+        if basket_filter.month is None:
+            return months
+        kept = []
+        for row in months:
+            if int(row["month"][5:7]) == basket_filter.month:
+                kept.append(row)
+        return kept
 
     def basket_size_summary(self, basket_filter):
         """Return the basket size statistics, as a dictionary.
@@ -158,23 +168,27 @@ class BasketAnalytics:
 
         Returns a dictionary: "years", the years found, earliest first,
         as text such as "2014"; "totals", each year's baskets; and
-        "months", one row for each month of the year found in any year,
-        January first: {"month": "March", "baskets": {"2014": 608,
-        "2015": 573}, "change": -5.8}. A year with no figure for that
-        month is left out of "baskets". "change" is the percentage change
-        from the earliest year to the latest, or None when either is
-        missing or the earliest is 0.
+        "months", one row for each month of the year that has a basket
+        in any year, January first: {"month": "March", "baskets":
+        {"2014": 608, "2015": 573}, "change": -5.8}. Only years and
+        months with at least one basket are counted, so a year with no
+        basket in a month is left out of that month's "baskets", and a
+        year with no basket at all is not in "years". "change" is the
+        percentage change from the earliest year to the latest, or None
+        when either is missing.
         """
-        # Month rows such as {"month": "2014-03", "baskets": 608}.
+        # Built from the days that have baskets, not from the months
+        # filled with 0, so empty months and years are not counted.
         by_year = {}
         totals = {}
-        for row in self.activity(basket_filter, self.MONTH):
-            year = row["month"][:4]
-            number = int(row["month"][5:7])
+        for row in self.activity(basket_filter, self.DAY):
+            year = row["date"][:4]
+            number = int(row["date"][5:7])
             if year not in by_year:
                 by_year[year] = {}
                 totals[year] = 0
-            by_year[year][number] = row["baskets"]
+            by_year[year][number] = (by_year[year].get(number, 0)
+                                     + row["baskets"])
             totals[year] = totals[year] + row["baskets"]
 
         years = sorted(by_year)
@@ -188,7 +202,7 @@ class BasketAnalytics:
                 continue
             change = None
             if len(years) > 1 and years[0] in baskets \
-                    and years[-1] in baskets and baskets[years[0]] > 0:
+                    and years[-1] in baskets:
                 change = round((baskets[years[-1]] - baskets[years[0]])
                                * 100 / baskets[years[0]], 1)
             months.append({
@@ -197,6 +211,20 @@ class BasketAnalytics:
                 "change": change,
             })
         return {"years": years, "totals": totals, "months": months}
+
+    def percent_change_text(self, first, last):
+        """Return how far last is from first as words, such as "12.5%
+        fewer" or "3.0% more". A change that rounds to 100% but is not
+        all of it is written "over 99.9%", so one basket left is never
+        shown as none. first must be above 0."""
+        more_or_fewer = "more"
+        if last < first:
+            more_or_fewer = "fewer"
+        percent = round(abs(last - first) * 100 / first, 1)
+        text = str(percent) + "%"
+        if last < first and last > 0 and percent >= 100:
+            text = "over 99.9%"
+        return text + " " + more_or_fewer
 
     def _share(self, part, whole):
         """Return part as a percentage of whole, to one decimal place."""

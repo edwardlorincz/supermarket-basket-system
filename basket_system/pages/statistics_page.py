@@ -389,13 +389,15 @@ class StatisticsPage(Page):
                 more_or_fewer = "more"
                 if difference < 0:
                     more_or_fewer = "fewer"
-                percent = round(abs(difference) * 100 / totals[first], 1)
                 summary = (
                     last + " had " + self._number(abs(difference)) + " "
                     + more_or_fewer + " baskets than " + first + " ("
-                    + str(percent) + "% " + more_or_fewer + ")"
+                    + self._basket_analytics.percent_change_text(
+                        totals[first], totals[last]) + ")"
                 )
-            if months_compared > 0 and months_down == months_compared:
+            if months_compared == 1 and months_down == 1:
+                how_many = "the one month"
+            elif months_compared > 0 and months_down == months_compared:
                 how_many = "all " + self._count(months_compared, "month")
             else:
                 how_many = (str(months_down) + " of the "

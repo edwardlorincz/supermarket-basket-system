@@ -15,6 +15,7 @@ import streamlit as st
 from basket_system.basket_repository import BasketRepositoryError
 from basket_system.database_manager import DatabaseManagerError
 from basket_system.filter import Filter
+from basket_system.input_validator import InputValidator
 from basket_system.pages.screen_part import ScreenPart
 
 
@@ -50,6 +51,14 @@ class FiltersBar(ScreenPart):
         year_choices = [any_choice]
         for year in years:
             year_choices.append(str(year))
+        # An applied item or year that is no longer in any basket (after
+        # a delete, a reset or an upload) stays a choice, so the field
+        # shows it and pressing Apply does not drop it without a word.
+        if current.item is not None and current.item not in item_choices:
+            item_choices.append(current.item)
+        if (current.year is not None
+                and str(current.year) not in year_choices):
+            year_choices.append(str(current.year))
         month_choices = [any_choice] + Filter.MONTHS
 
         # Each field starts at what is applied now. Records and
@@ -92,12 +101,14 @@ class FiltersBar(ScreenPart):
             date_from = second_row[0].date_input(
                 "Date from", value=self._picker_date(current.date_from),
                 format="YYYY-MM-DD",
-                min_value="2000-01-01", max_value="today", key=key + "from",
+                min_value=InputValidator.EARLIEST_DATE, max_value="today",
+                key=key + "from",
             )
             date_to = second_row[1].date_input(
                 "Date to", value=self._picker_date(current.date_to),
                 format="YYYY-MM-DD",
-                min_value="2000-01-01", max_value="today", key=key + "to",
+                min_value=InputValidator.EARLIEST_DATE, max_value="today",
+                key=key + "to",
             )
             smallest = second_row[2].number_input(
                 "Smallest basket", value=current.smallest_basket,
