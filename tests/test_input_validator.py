@@ -339,6 +339,10 @@ class TestItemName(unittest.TestCase):
         for name in names:
             self.assertTrue(self.check(name) is None, name)
 
+    def test_the_name_of_the_ai_table_column_is_refused(self):
+        self.assertFalse(self.check("basket_code") is None)
+        self.assertTrue(self.check("basket code") is None)
+
     def test_a_semicolon_is_refused(self):
         # The basket list for AI tools joins items with one.
         self.assertEqual(self.check("milk;bread"),

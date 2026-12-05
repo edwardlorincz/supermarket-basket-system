@@ -330,6 +330,26 @@ class TestItemLinksFilters(PageTestCase):
         captions = [item.value for item in app.caption]
         self.assertTrue("Linking the items in 14,963 baskets." in captions)
 
+    def test_a_filter_keeps_the_chosen_item_when_it_still_passes(self):
+        app = self.open("Item links")
+        app.selectbox(key="links_item").select("yogurt").run()
+        app = self.apply(app, year="2015")
+        self.no_errors(app)
+        self.assertEqual([item.value for item in app.warning], [])
+        self.assertEqual(app.selectbox(key="links_item").value, "yogurt")
+        headings = [item.value for item in app.subheader]
+        self.assertTrue("Customers who bought yogurt also bought"
+                        in headings)
+
+    def test_an_item_the_filter_leaves_out_moves_without_a_warning(self):
+        app = self.open("Item links")
+        app.selectbox(key="links_item").select("baby cosmetics").run()
+        app = self.apply(app, year="2015")
+        self.no_errors(app)
+        self.assertEqual([item.value for item in app.warning], [])
+        self.assertTrue(app.selectbox(key="links_item").value
+                        in app.selectbox(key="links_item").options)
+
     def test_the_filter_shared_with_the_other_pages_is_used(self):
         # Records, Statistics and Item links keep one filter in the
         # session; one set elsewhere is already there when this page
@@ -403,6 +423,57 @@ class TestLoadADifferentFile(PageTestCase):
                          ["1000_2015-03-01", "2000_2015-03-02"])
         self.assertTrue("Dataset loaded | 3 basket lines from "
                         "my-baskets.csv (uploaded)" in self.log_text())
+
+    def test_errors_name_the_users_file_not_a_temporary_copy(self):
+        self.write_upload("")
+        app = self.open("Upload pop-up")
+        self.assertEqual([item.value for item in app.error],
+                         ["Dataset file is empty: my-baskets.csv"])
+
+    def test_the_same_file_again_changes_nothing(self):
+        self.write_upload(self.GOOD_FILE)
+        self.button(self.open("Upload pop-up"), "Confirm").click().run()
+        app = self.open("Upload pop-up")
+        said = " ".join(item.value for item in app.markdown)
+        self.assertTrue("The database already matches this file." in said)
+
+    def test_a_new_session_after_an_upload_says_so(self):
+        self.write_upload(self.GOOD_FILE)
+        self.button(self.open("Upload pop-up"), "Confirm").click().run()
+        app = self.open("Dataset")
+        self.no_errors(app)
+        said = [item.value for item in app.info]
+        self.assertEqual(len(said), 1)
+        self.assertTrue(said[0].startswith(
+            "The baskets in the database came from an uploaded file, "
+            "my-baskets.csv, loaded "))
+
+    def test_item_links_on_a_tiny_database_does_not_blame_filters(self):
+        self.write_upload(self.GOOD_FILE)
+        self.button(self.open("Upload pop-up"), "Confirm").click().run()
+        app = self.open("Item links")
+        self.no_errors(app)
+        self.assertEqual([item.value for item in app.info], [
+            "Too few baskets are in the database for any trusted link: a "
+            "pair must share at least 5 baskets."
+        ])
+
+    def test_opening_the_reset_warning_leaves_the_report_alone(self):
+        # The report shown must keep describing what is loaded until a
+        # reset is confirmed (before the fix, drawing the warning put
+        # the dataset file's report in its place).
+        app = self.open("Dataset")
+        report = dict(app.session_state["cleaning_report"])
+        report["file"] = "my-baskets.csv"
+        app.session_state["cleaning_report"] = report
+        app = self.button(app, "Reset to dataset file").click().run()
+        self.no_errors(app)
+        self.assertEqual(app.session_state["cleaning_report"]["file"],
+                         "my-baskets.csv")
+
+    def test_no_upload_note_without_an_upload(self):
+        app = self.open("Dataset")
+        self.assertEqual([item.value for item in app.info], [])
 
     def test_a_file_without_the_columns_is_refused(self):
         self.write_upload("Member,When,What\n1000,01-03-2015,milk\n")

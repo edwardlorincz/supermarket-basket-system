@@ -199,6 +199,8 @@ class InputValidator:
         be empty, must be at most 50 characters, must contain at least
         one letter, and must not contain a semicolon: the basket list
         for AI tools joins a basket's items with one (ReportExporter).
+        Nor may it be "basket_code", the name of the first column of
+        the basket table for AI tools, which it would overwrite.
         Returns None if it is valid, or the reason it is not.
         """
         if name.strip() == "":
@@ -220,4 +222,7 @@ class InputValidator:
             )
         if ";" in name:
             return "Item name must not contain a semicolon (;)"
+        if name == "basket_code":
+            return ("Item name must not be basket_code, the name of a "
+                    "column in the files for AI tools")
         return None

@@ -44,6 +44,10 @@ class DatasetPage(Page):
     # How many basket codes of each kind the reset pop-up lists.
     CODES_LISTED = 20
 
+    # Ends the log line of a load from an uploaded file, so the page
+    # can tell such a load from one of the dataset file.
+    UPLOADED_MARK = " (uploaded)"
+
     def start_up(self):
         """Work out the cleaning report when the program opens.
 
@@ -182,7 +186,11 @@ class DatasetPage(Page):
             path = os.path.join(folder, "upload.csv")
             with open(path, "wb") as file:
                 file.write(content)
-            return self._clean_file(DataLoader(path), file_name)
+            try:
+                return self._clean_file(DataLoader(path), file_name)
+            except DataLoadError as error:
+                # Name the user's file, not the temporary copy.
+                raise DataLoadError(str(error).replace(path, file_name))
 
     def draw(self):
         """Show what cleaning the dataset file found, the Reset button,
@@ -207,10 +215,11 @@ class DatasetPage(Page):
                 width="content",
             ):
                 self._ask_before_resetting()
-        st.caption(file_name + " · " + self._last_loaded())
+        st.caption(self._plain(file_name) + " · " + self._last_loaded())
 
         if st.session_state["problem"] is not None:
             st.error(st.session_state["problem"])
+        self._say_if_an_upload_is_loaded(report)
 
         if report is None:
             st.info(
@@ -272,9 +281,10 @@ class DatasetPage(Page):
             if st.button("Close", width="stretch"):
                 st.rerun()
             return
+        shown_name = self._plain(file_name)
         if len(records) == 0:
             st.error(
-                "No row of " + file_name + " could be used ("
+                "No row of " + shown_name + " could be used ("
                 + self._count(report["rows_in_file"], "row") + " read)."
             )
             st.write("The file cannot be loaded, so nothing will change.")
@@ -283,13 +293,17 @@ class DatasetPage(Page):
             return
 
         st.write(
-            file_name + ": " + self._count(report["rows_in_file"], "row")
+            shown_name + ": " + self._count(report["rows_in_file"], "row")
             + " read, " + self._number(len(report["rows_left_out"]))
             + " left out, " + self._number(report["repeats_merged"])
             + " repeats merged, "
             + self._count(report["records_kept"], "basket line") + " kept."
         )
         st.write("Loading it replaces every basket in the database.")
+        if (len(differences["to_remove"]) + len(differences["to_replace"])
+                + len(differences["to_add"]) == 0):
+            st.write("The database already matches this file. Loading it "
+                     "will change nothing.")
         self._show_codes(
             differences["to_remove"], "in the database but not in the file",
             "will be removed",
@@ -325,7 +339,44 @@ class DatasetPage(Page):
         st.session_state["cleaning_report"] = report
         self._log(ActivityLogger.DATASET_LOADED,
                   self._number(len(records)) + " basket lines from "
-                  + report["file"] + " (uploaded)")
+                  + report["file"] + self.UPLOADED_MARK)
+
+    def _say_if_an_upload_is_loaded(self, report):
+        """Say so when the baskets came from an uploaded file but the
+        report shown is the dataset file's, as it is in a new session
+        after an upload."""
+        try:
+            loads = self._activity_logger.entries(
+                [ActivityLogger.DATASET_LOADED, ActivityLogger.DATABASE_RESET])
+        except ActivityLoggerError:
+            return
+        if len(loads) == 0:
+            return
+        detail = loads[0]["detail"]
+        if not detail.endswith(self.UPLOADED_MARK):
+            return
+        # The detail is "N basket lines from name.csv (uploaded)".
+        name = detail[:-len(self.UPLOADED_MARK)].split(" from ", 1)[-1]
+        if report is not None and report["file"] == name:
+            return
+        st.info(
+            "The baskets in the database came from an uploaded file, "
+            + self._plain(name) + ", loaded "
+            + self._shown_time(loads[0]["when"]) + ". The report below "
+            "is for the dataset file; Reset to dataset file loads it "
+            "again."
+        )
+
+    def _plain(self, text):
+        """Return text with a backslash before each mark Streamlit would
+        read as formatting, so a file name such as my*file.csv is shown
+        as it is written."""
+        shown = ""
+        for character in text:
+            if character in "\\*_`#[]<>~|":
+                shown = shown + "\\"
+            shown = shown + character
+        return shown
 
     def _last_loaded(self):
         """Return the "Last loaded" line, read from the activity log."""
@@ -361,7 +412,7 @@ class DatasetPage(Page):
 
     def _show_totals(self, report):
         """Show the four totals and the line that proves they add up."""
-        st.subheader("What cleaning the dataset file found")
+        st.subheader("What cleaning the file found")
 
         rows_in_file = self._number(report["rows_in_file"])
         left_out = self._number(len(report["rows_left_out"]))
@@ -408,7 +459,11 @@ class DatasetPage(Page):
     def _reset_pop_up(self):
         """Say exactly what a reset will do; reset only on Confirm."""
         try:
-            records = self._clean_dataset_file()
+            # Only read here: the page's report changes on Confirm, so
+            # Cancel leaves it describing what is in the database.
+            records = self._clean_file(
+                self._data_loader,
+                os.path.basename(self._settings.dataset_path))[0]
             differences = self._basket_repository.differences_from(records)
         except (DataLoadError, BasketRepositoryError,
                 DatabaseManagerError) as error:

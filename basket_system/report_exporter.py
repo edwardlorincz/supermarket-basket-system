@@ -102,7 +102,8 @@ class ReportExporter:
     gathers the key findings and the full report."""
 
     # Every figure in the report comes from the whole dataset: the
-    # filters on Records and Statistics do not apply to exports.
+    # filters on Records, Statistics and Item links do not apply to
+    # exports.
     WHOLE_DATASET = Filter()
 
     # The mark between the items of one basket in basket_list.

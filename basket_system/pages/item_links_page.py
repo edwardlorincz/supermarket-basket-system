@@ -67,14 +67,24 @@ class ItemLinksPage(Page):
         start = 0
         if self.FIRST_ITEM in items:
             start = items.index(self.FIRST_ITEM)
+        # The item to show, in this order: the picker's own choice; if
+        # Streamlit has forgotten it, the item last shown, kept under a
+        # key of its own ("links_chosen"); otherwise whole milk.
+        # Streamlit forgets a picker's choice when the page starts over
+        # before the picker is drawn (as pressing Apply in the Filters
+        # bar does), and treats a picker whose list has changed as a new
+        # one; giving it the choice before it is drawn survives both.
         # An item the filters have just left out cannot stay chosen.
-        if ("links_item" in st.session_state
-                and st.session_state["links_item"] not in items):
-            st.session_state["links_item"] = items[start]
+        chosen = st.session_state.get("links_item")
+        if chosen not in items:
+            chosen = st.session_state.get("links_chosen")
+        if chosen not in items:
+            chosen = items[start]
+        st.session_state["links_item"] = chosen
 
         boxes = st.columns(3)
-        item = boxes[0].selectbox("Item", items, index=start,
-                                  key="links_item")
+        item = boxes[0].selectbox("Item", items, key="links_item")
+        st.session_state["links_chosen"] = item
         rows = boxes[1].number_input(
             "Rows to show", min_value=1, max_value=20,
             value=self._settings.starting_rows, step=1, key="links_rows",
@@ -91,9 +101,12 @@ class ItemLinksPage(Page):
         st.caption("Linking the items in "
                    + self._count(facts["baskets"], "basket") + ".")
         if facts["trusted_pairs"] == 0:
+            where = "pass these filters"
+            if basket_filter.is_empty():
+                where = "are in the database"
             st.info(
-                "Too few baskets pass these filters for any trusted link: "
-                "a pair must share at least "
+                "Too few baskets " + where + " for any trusted link: a "
+                "pair must share at least "
                 + str(self._settings.link_minimum) + " baskets."
             )
             return
@@ -129,7 +142,7 @@ class ItemLinksPage(Page):
                 "Lift": row["lift"],
             })
         st.dataframe(table, hide_index=True, width="stretch")
-        self._download_button(table, "also bought with " + item, False)
+        self._download_button(table, "also bought with " + item, True)
         st.caption(
             "Lift above 1: bought together more often than chance. "
             "Confidence: the share of " + item + "'s baskets that also "
@@ -167,7 +180,7 @@ class ItemLinksPage(Page):
                                  on_select="rerun",
                                  selection_mode="single-row", key=key)
             st.caption("Click an item in the table to move to it.")
-            self._download_button(table, "related to " + item, False)
+            self._download_button(table, "related to " + item, True)
         with chart_column:
             # Its own size, not the column's, so the rings stay round.
             # (Its dots cannot be clicked: Streamlit does not yet report
@@ -195,14 +208,14 @@ class ItemLinksPage(Page):
             table.append({
                 "Pair": row["first"] + " + " + row["second"],
                 "Baskets together": row["together"],
-                "% of all baskets": self._visualisation_service.share_text(
+                "% of baskets": self._visualisation_service.share_text(
                     row["share"]
                 ),
                 "Lift": row["lift"],
             })
         with st.columns(self.TABLE_AND_CHART)[0]:
             st.dataframe(table, hide_index=True, width="stretch")
-            self._download_button(table, "common combinations", False)
+            self._download_button(table, "common combinations", True)
         st.caption(
             "The most common pairs are mostly best-sellers bought "
             "together by chance: a lift below 1 means less often than "
@@ -230,7 +243,7 @@ class ItemLinksPage(Page):
                              on_select="rerun", selection_mode="single-row",
                              key=key)
         st.caption("Click an item in the table to move to it.")
-        self._download_button(table, "most connected items", False)
+        self._download_button(table, "most connected items", True)
         st.caption(
             "Counted over strong links only (a lift of at least "
             + str(self._settings.strong_lift) + " from "

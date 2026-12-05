@@ -36,7 +36,8 @@ class ExportPage(Page):
     ]
 
     def draw(self):
-        """Offer the full report as Excel, or one section as CSV."""
+        """Offer the full report as Excel, one section as CSV, and every
+        basket in the two shapes AI tools read."""
         st.title(self._page_title("Export"))
         st.badge("Every basket", icon=":material/select_all:")
         st.caption(

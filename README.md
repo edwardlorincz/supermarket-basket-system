@@ -84,7 +84,7 @@ From the project folder:
 python -m unittest
 ```
 
-The whole run takes about a minute. Most of that is
+The whole run takes one to two minutes. Most of that is
 `tests/test_pages.py`, which opens every page with Streamlit's AppTest
 and uses its main controls. For each of those tests Streamlit prints a
 "missing ScriptRunContext" warning, which says itself that it can be

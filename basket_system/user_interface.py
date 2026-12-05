@@ -82,9 +82,9 @@ class UserInterface:
                  algorithm_service, visualisation_service, report_exporter):
         """Make each page, handing it only the objects it asks.
 
-        The two parts that are not pages, the Filters bar (Records and
-        Statistics) and the basket form (Records), are made once and
-        handed to the pages that use them.
+        The two parts that are not pages, the Filters bar (Records,
+        Statistics and Item links) and the basket form (Records), are
+        made once and handed to the pages that use them.
         """
         log = activity_logger
         export = report_exporter
@@ -135,9 +135,9 @@ class UserInterface:
         between clicks. Later reruns change nothing here."""
         if "cleaning_report" not in st.session_state:
             self._dataset_page.start_up()
-            # What the Filters bar (shared by Records and Statistics),
-            # the basket form and the Records table remember between
-            # clicks.
+            # What the Filters bar (shared by Records, Statistics and
+            # Item links), the basket form and the Records table
+            # remember between clicks.
             st.session_state["filter"] = Filter()
             st.session_state["notice"] = None
             st.session_state["table_version"] = 0
