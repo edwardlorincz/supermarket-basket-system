@@ -114,18 +114,21 @@ class BasketForm(ScreenPart):
             st.error(self._plain(str(error)))
             # The form is still drawn, with the choices it last had:
             # Streamlit forgets the value of a field that is not drawn,
-            # or whose choices change, so either would empty the lines.
+            # so stopping here would empty the lines.
             item_names = st.session_state.get("form_item_names", [])
-            for number in line_numbers:
-                chosen = st.session_state.get(key + "item_" + str(number))
-                if chosen is not None and chosen not in item_names:
-                    item_names = item_names + [chosen]
         entered = []
         for number in line_numbers:
             item_key = key + "item_" + str(number)
             quantity_key = key + "quantity_" + str(number)
             if quantity_key not in st.session_state:
                 st.session_state[quantity_key] = 1
+            # Streamlit treats an item field whose choices have changed
+            # as a new field and would start it empty: after a read
+            # error, or once a new item has been saved. Storing the
+            # value again here makes it the field's value whatever the
+            # choices are.
+            if item_key in st.session_state:
+                st.session_state[item_key] = st.session_state[item_key]
 
             columns = st.columns([6, 3, 1], vertical_alignment="bottom")
             name = columns[0].selectbox(

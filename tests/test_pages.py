@@ -16,7 +16,9 @@ import tempfile
 import unittest
 from datetime import date
 
+from streamlit.proto.WidgetStates_pb2 import WidgetState
 from streamlit.testing.v1 import AppTest
+from streamlit.testing.v1.element_tree import Selectbox
 
 from basket_system.basket_repository import BasketRepository
 from basket_system.database_manager import DatabaseManager
@@ -765,6 +767,18 @@ class TestRecordsActions(PageTestCase):
         self.assertEqual(
             self.widget(app.selectbox, "form_", "_item_0").value, item)
 
+    def test_an_update_the_log_cannot_take_is_remembered(self):
+        app = self.open("Update form")
+        self.widget(app.number_input, "form_", "_quantity_0").set_value(3)
+        path = os.path.join(self.folder.name, "activity.log")
+        os.remove(path)
+        os.mkdir(path)
+        app = self.button(app, "Save").click().run()
+        self.assertEqual([item.value for item in app.exception], [])
+        self.assertTrue(app.session_state["log_problem"].startswith(
+            "The activity log could not be written"))
+        self.assertTrue("was updated" in app.session_state["notice"])
+
     def test_a_basket_change_the_log_cannot_take_is_remembered(self):
         app = self.open("Delete pop-up")
         path = os.path.join(self.folder.name, "activity.log")
@@ -794,6 +808,89 @@ class TestRecordsActions(PageTestCase):
         app = self.button(app, "Confirm").click().run()
         self.no_errors(app)
         self.assertEqual(self.repository().count_baskets(), 14962)
+
+
+class TestFormAfterAReadError(PageTestCase):
+    """The basket form keeps what is in its item lines when the item
+    list cannot be read, and when it can be read again (build log
+    entries 224 and 226).
+
+    AppTest only sends an item field's value back to the program when
+    the value is one of the field's choices. The browser sends whatever
+    the field holds, which matters here: a newly typed item, or a
+    choice list that has changed. So for these tests AppTest's item
+    field is made to answer as the browser does.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.usual_state = Selectbox._widget_state
+
+        def browser_state(field):
+            state = WidgetState()
+            state.id = field.id
+            value = field.root.session_state[field.key]
+            if value is not None:
+                state.string_value = value
+            return state
+
+        Selectbox._widget_state = property(browser_state)
+
+    def tearDown(self):
+        Selectbox._widget_state = self.usual_state
+        super().tearDown()
+
+    def break_the_items_table(self):
+        """Make the item list unreadable; return the connection that
+        mends it."""
+        con = sqlite3.connect(os.path.join(self.folder.name, "test.db"))
+        con.execute('ALTER TABLE "items" RENAME COLUMN "name" TO "gone"')
+        con.commit()
+        return con
+
+    def mend_the_items_table(self, con):
+        con.execute('ALTER TABLE "items" RENAME COLUMN "gone" TO "name"')
+        con.commit()
+        con.close()
+
+    def first_item(self, app):
+        """Return what the first item line holds."""
+        key = self.widget(app.selectbox, "form_", "_item_0").key
+        return app.session_state[key]
+
+    def test_an_update_form_with_no_saved_choices_keeps_its_lines(self):
+        # The choices go from none (the read fails and no list was
+        # saved) to the full list; the line must survive both changes.
+        app = self.open("Update form")
+        item = self.first_item(app)
+        self.assertTrue(item is not None)
+        app.session_state["form_item_names"] = []
+        con = self.break_the_items_table()
+        app = app.run()
+        self.assertEqual(self.first_item(app), item)
+        self.mend_the_items_table(con)
+        app = app.run()
+        self.assertEqual([each.value for each in app.exception], [])
+        self.assertEqual(self.first_item(app), item)
+        app = app.run()
+        self.assertEqual(self.first_item(app), item)
+
+    def test_a_newly_typed_item_survives_a_read_error(self):
+        # AppTest cannot type, so the name is put where the field
+        # keeps it; from then on it is sent back as the browser would.
+        app = self.open("Add form")
+        key = self.widget(app.selectbox, "form_", "_item_0").key
+        app.session_state[key] = "zzz new"
+        app = app.run()
+        self.assertEqual(self.first_item(app), "zzz new")
+        con = self.break_the_items_table()
+        app = app.run()
+        self.assertEqual(self.first_item(app), "zzz new")
+        self.mend_the_items_table(con)
+        app = app.run()
+        self.assertEqual(self.first_item(app), "zzz new")
+        app = app.run()
+        self.assertEqual(self.first_item(app), "zzz new")
 
 
 class TestOtherPageActions(PageTestCase):
