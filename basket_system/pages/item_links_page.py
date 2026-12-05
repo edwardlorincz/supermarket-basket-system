@@ -1,6 +1,8 @@
 """The Item links page: what customers who bought an item also bought,
 the related items found by the breadth-first search, the most common
-item combinations, and the items with the most strong links.
+item combinations, and the items with the most strong links. The graph
+is built from the baskets that pass the filters shared with Records and
+Statistics (build log entry 209).
 """
 
 import streamlit as st
@@ -15,13 +17,13 @@ class ItemLinksPage(Page):
     """Shows the links between items, from the item graph."""
 
     def __init__(self, activity_logger, report_exporter, settings,
-                 basket_repository, algorithm_service, visualisation_service):
+                 algorithm_service, visualisation_service, filters_bar):
         """Remember the objects this page asks."""
         super().__init__(activity_logger, report_exporter)
         self._settings = settings
-        self._basket_repository = basket_repository
         self._algorithm_service = algorithm_service
         self._visualisation_service = visualisation_service
+        self._filters = filters_bar
 
     TITLE = "Item links"
 
@@ -29,21 +31,29 @@ class ItemLinksPage(Page):
     FIRST_ITEM = "whole milk"
 
     def draw(self):
-        """Show which items go with the chosen item, from the item
-        graph. Every basket is used: the filters do not apply here."""
-        st.title(self._page_title("Item links"))
-        st.badge("Every basket", icon=":material/select_all:")
-        st.caption(
-            "The filters on Records and Statistics do not apply here."
-        )
+        """Show which items go with the chosen item, from the item graph
+        of the baskets that pass the filters."""
+        with st.container(horizontal=True,
+                          horizontal_alignment="distribute",
+                          vertical_alignment="center"):
+            st.title(self._page_title("Item links"), width="content")
+            self._filters.button()
+        self._filters.chips()
+        basket_filter = st.session_state["filter"]
         try:
-            items = self._basket_repository.item_names()
+            items = []
+            for row in self._algorithm_service.all_items(basket_filter):
+                items.append(row["item"])
         except (BasketRepositoryError, DatabaseManagerError) as error:
             st.error(str(error))
             return
         if len(items) == 0:
-            st.info("There are no items in the database.")
+            if basket_filter.is_empty():
+                st.info("There are no items in the database.")
+            else:
+                st.info("No baskets pass these filters.")
             return
+        items = sorted(items)
 
         # A row clicked in the Related items or Most connected items
         # table moves the page to that item.
@@ -57,6 +67,10 @@ class ItemLinksPage(Page):
         start = 0
         if self.FIRST_ITEM in items:
             start = items.index(self.FIRST_ITEM)
+        # An item the filters have just left out cannot stay chosen.
+        if ("links_item" in st.session_state
+                and st.session_state["links_item"] not in items):
+            st.session_state["links_item"] = items[start]
 
         boxes = st.columns(3)
         item = boxes[0].selectbox("Item", items, index=start,
@@ -66,10 +80,22 @@ class ItemLinksPage(Page):
             value=self._settings.starting_rows, step=1, key="links_rows",
         )
         try:
-            links = self._algorithm_service.item_links(item, rows)
+            links = self._algorithm_service.item_links(item, rows,
+                                                       basket_filter)
         except (BasketRepositoryError, DatabaseManagerError,
                 AlgorithmServiceError) as error:
             st.error(str(error))
+            return
+
+        facts = links["facts"]
+        st.caption("Linking the items in "
+                   + self._count(facts["baskets"], "basket") + ".")
+        if facts["trusted_pairs"] == 0:
+            st.info(
+                "Too few baskets pass these filters for any trusted link: "
+                "a pair must share at least "
+                + str(self._settings.link_minimum) + " baskets."
+            )
             return
 
         with st.container(border=True):
@@ -163,7 +189,7 @@ class ItemLinksPage(Page):
 
     def _combinations(self, combinations):
         """Show the pairs bought together in the most baskets."""
-        st.subheader("Common item combinations, across all baskets")
+        st.subheader("Common item combinations")
         table = []
         for row in combinations:
             table.append({

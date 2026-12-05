@@ -409,9 +409,51 @@ class TestItemLinks(AlgorithmTestCase):
             self.service.most_connected_items(0)
 
     def test_facts(self):
+        # Trusted pairs (in at least 2 baskets): apple with yogurt, kiwi
+        # and grapes; yogurt + dates; kiwi + dates; dates + eggs; cheese
+        # + melon.
         self.assertEqual(self.links()["facts"], {
-            "items": 9, "pairs": 9, "strong_links": 6, "degree": 5,
+            "baskets": 28, "items": 9, "pairs": 9, "trusted_pairs": 7,
+            "strong_links": 6, "degree": 5,
         })
+
+    # Filtered links (build log entry 209)
+
+    def test_links_within_the_baskets_that_hold_apple(self):
+        # The 9 baskets holding apple: yogurt in 3, kiwi and grapes in
+        # 2, cheese and fig in 1. apple is in every one of them, so no
+        # item is bought with it more often than chance there: every
+        # lift is 1.0, and nothing is strong enough to search from.
+        result = self.service.item_links("apple", 20, Filter(item="apple"))
+        self.assertEqual(result["also_bought"], [
+            {"item": "grapes", "together": 2, "confidence": 22.2,
+             "lift": 1.0},
+            {"item": "kiwi", "together": 2, "confidence": 22.2,
+             "lift": 1.0},
+            {"item": "yogurt", "together": 3, "confidence": 33.3,
+             "lift": 1.0},
+        ])
+        self.assertEqual(result["related"], [])
+        self.assertEqual(result["facts"], {
+            "baskets": 9, "items": 6, "pairs": 5, "trusted_pairs": 3,
+            "strong_links": 0, "degree": 5,
+        })
+
+    def test_one_member_gives_no_trusted_pair(self):
+        result = self.service.item_links(
+            "apple", 20, Filter(member_number=1000))
+        self.assertEqual(result["facts"]["baskets"], 1)
+        self.assertEqual(result["facts"]["trusted_pairs"], 0)
+        self.assertEqual(result["also_bought"], [])
+
+    def test_an_item_the_filters_leave_out_is_refused(self):
+        with self.assertRaises(AlgorithmServiceError) as caught:
+            self.service.item_links("melon", 20, Filter(item="apple"))
+        self.assertTrue("passes the filters" in str(caught.exception))
+
+    def test_no_filter_and_an_empty_filter_agree(self):
+        self.assertEqual(self.service.item_links("apple", 20, Filter()),
+                         self.links())
 
     # Checks
 

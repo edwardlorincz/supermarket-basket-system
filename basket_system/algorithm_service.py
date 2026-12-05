@@ -102,11 +102,13 @@ class AlgorithmService:
             "worst_height": node_count,
         }
 
-    def item_links(self, item, how_many):
+    def item_links(self, item, how_many, basket_filter=None):
         """Return everything the Item links page shows, as a dictionary.
 
-        The whole dataset is used, with no filters. One graph is built
-        from every basket.
+        One graph is built from the baskets that pass basket_filter
+        (left out, every basket). Lift is measured against those
+        baskets alone, so it still says how far a pair beats chance
+        within them.
         "items": every item, in name order.
         "also_bought": up to how_many items bought with item in at
         least link_minimum baskets, highest lift first, each
@@ -118,25 +120,31 @@ class AlgorithmService:
         link's lift.
         "combinations": up to how_many pairs in the most baskets, each
         {"first", "second", "together", "share", "lift"}.
-        "facts": the number of "items", "pairs" and "strong_links", and
-        item's "degree" (how many different items it is bought with).
+        "facts": the number of "baskets", "items", "pairs",
+        "trusted_pairs" (in at least link_minimum baskets) and
+        "strong_links", and item's "degree" (how many different items
+        it is bought with).
         "most_connected": up to how_many items with the most strong
         links; see most_connected_items.
         Raises AlgorithmServiceError if how_many is not from 1 to 20 or
-        item is not in any basket.
+        item is not in any of the baskets.
         """
         reason = self._validator.check_list_length(how_many)
         if reason is not None:
             raise AlgorithmServiceError(reason)
 
-        everything = Filter()
-        baskets = self._repository.find_baskets(everything)
+        if basket_filter is None:
+            basket_filter = Filter()
+        baskets = self._repository.find_baskets(basket_filter)
         counts = {}
-        for row in self._statistics_queries.item_counts(everything):
+        for row in self._statistics_queries.item_counts(basket_filter):
             counts[row["item"]] = row["baskets"]
         if item not in counts:
+            where = "any basket"
+            if not basket_filter.is_empty():
+                where = "any basket that passes the filters"
             raise AlgorithmServiceError(
-                '"' + str(item) + '" is not an item in any basket'
+                '"' + str(item) + '" is not an item in ' + where
             )
 
         graph = self._build_graph(baskets)
@@ -155,10 +163,13 @@ class AlgorithmService:
 
         combinations = self._pairs(graph, counts, total)
         strong_links = 0
+        trusted_pairs = 0
         for name in combinations:
             pair = combinations[name]
             if self._is_strong(pair["together"], pair["lift"]):
                 strong_links = strong_links + 1
+            if pair["together"] >= self._settings.link_minimum:
+                trusted_pairs = trusted_pairs + 1
 
         return {
             "items": sorted(counts),
@@ -169,8 +180,10 @@ class AlgorithmService:
             "most_connected": self._most_connected(graph, counts, total,
                                                    how_many),
             "facts": {
+                "baskets": total,
                 "items": len(graph.nodes()),
                 "pairs": len(combinations),
+                "trusted_pairs": trusted_pairs,
                 "strong_links": strong_links,
                 "degree": graph.degree(item),
             },

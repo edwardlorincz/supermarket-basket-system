@@ -277,6 +277,70 @@ class TestEveryPageDraws(PageTestCase):
         self.assertEqual(self.metrics(app)["Loads and resets"], "1")
 
 
+class TestItemLinksFilters(PageTestCase):
+    """Item links uses the filters shared with Records and Statistics
+    (build log entry 209)."""
+
+    def apply(self, app, member=None, year=None):
+        """Apply a member and/or year filter on the page and return it."""
+        if member is not None:
+            self.widget(app.text_input, "filters_", "_member").input(member)
+        if year is not None:
+            self.widget(app.selectbox, "filters_", "_year").select(year)
+        return self.button(app, "Apply").click().run()
+
+    def test_a_year_filter_builds_the_graph_from_that_year(self):
+        app = self.apply(self.open("Item links"), year="2015")
+        self.no_errors(app)
+        captions = [item.value for item in app.caption]
+        self.assertTrue("Linking the items in 6,982 baskets." in captions)
+        headings = [item.value for item in app.subheader]
+        self.assertTrue("Customers who bought whole milk also bought"
+                        in headings)
+
+    def test_one_member_is_too_few_baskets(self):
+        app = self.apply(self.open("Item links"), member="1808")
+        self.no_errors(app)
+        said = [item.value for item in app.info]
+        self.assertEqual(said, [
+            "Too few baskets pass these filters for any trusted link: a "
+            "pair must share at least 5 baskets."
+        ])
+        # The picker holds only member 1808's items.
+        baskets = self.repository().find_baskets(Filter(member_number=1808))
+        names = set()
+        for basket in baskets:
+            for line in basket["items"]:
+                names.add(line["item"])
+        self.assertEqual(set(app.selectbox(key="links_item").options),
+                         names)
+
+    def test_clearing_the_filter_gives_every_basket_again(self):
+        app = self.apply(self.open("Item links"), member="1808")
+        chip = [item for item in app.button
+                if item.key is not None and item.key.endswith("_chip_member")]
+        app = chip[0].click().run()
+        self.no_errors(app)
+        captions = [item.value for item in app.caption]
+        self.assertTrue("Linking the items in 14,963 baskets." in captions)
+
+    def test_the_filter_shared_with_the_other_pages_is_used(self):
+        # Records, Statistics and Item links keep one filter in the
+        # session; one set elsewhere is already there when this page
+        # is drawn.
+        app = self.open("Item links")
+        app.session_state["filter"] = Filter(year=2014)
+        app = app.run()
+        self.no_errors(app)
+        captions = [item.value for item in app.caption]
+        self.assertTrue("Linking the items in 7,981 baskets." in captions)
+        chips = []
+        for item in app.button:
+            if item.key is not None and "_chip_" in item.key:
+                chips.append(item.label)
+        self.assertEqual(chips, ["Year: 2014"])
+
+
 class TestBasketLines(PageTestCase):
     """The Records page's Basket lines view: the cleaned records one
     line per item, only shown (build log entry 207)."""

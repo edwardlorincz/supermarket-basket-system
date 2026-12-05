@@ -40,7 +40,8 @@ class ExportPage(Page):
         st.title(self._page_title("Export"))
         st.badge("Every basket", icon=":material/select_all:")
         st.caption(
-            "The filters on Records and Statistics do not apply here."
+            "The filters on Records, Statistics and Item links do not apply "
+            "here."
         )
         try:
             sections = self._report_exporter.report_sections()

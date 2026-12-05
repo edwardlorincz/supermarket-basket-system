@@ -46,18 +46,19 @@ the system gives back.
 |---|---|---|
 | **Overview** | top bar | Five totals (records, basket lines, members, items, baskets), the key findings and two charts |
 | **Statistics** | Analyse | Items, Members, Baskets and Activity, with filters and charts |
-| **Item links** | Analyse | What is bought together: also bought, related items, common pairs |
+| **Item links** | Analyse | What is bought together: also bought, related items, common pairs and the most connected items, from the baskets that pass the filters |
 | **SQL queries** | Analyse | Run your own SELECT queries (read only), or pick an example. A query must start with SELECT, so one starting with WITH is refused |
 | **Records** | Manage data | Every basket: filter, add, update and delete. A switch shows the same records one line per item (read only), as they are stored |
 | **Dataset** | Manage data | What cleaning the file found; reset the database to the file |
 | **Export** | Output | The full report as Excel, one section as CSV, or every basket in the two shapes AI tools read |
 | **Activity log** | Output | Every change, download, query, load and reset, newest first |
 
-On Records and Statistics, the **Filters** button beside the title opens
-the eight filters, and shows how many are applied, such as "Filters (2)".
-Each applied filter appears as a chip under the title; its cross takes
-that one filter away, and Clear all takes them all. Both pages share the
-same filters.
+On Records, Statistics and Item links, the **Filters** button beside the
+title opens the eight filters, and shows how many are applied, such as
+"Filters (2)". Each applied filter appears as a chip under the title;
+its cross takes that one filter away, and Clear all takes them all. The
+three pages share the same filters. The Overview, the Export page and
+the files for AI tools always use every basket.
 
 The tables of baskets, statistics, item links, query results, key
 findings and log entries each have a **Download CSV** button. Changes to
