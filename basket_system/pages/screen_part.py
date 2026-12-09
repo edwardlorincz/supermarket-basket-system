@@ -217,7 +217,8 @@ class ScreenPart:
         """Return the chart's column and the side panel's column. The
         panel is wide enough for a button such as "Filter by
         preservation products" on one line."""
-        return st.columns([2.5, 1], gap="large")
+        # The mockups' proportions: the chart 830 pixels, the panel 280.
+        return st.columns([830, 280], gap="small")
 
     def _chosen(self, chart, labels, store="overview"):
         """Return the label of the bar chosen on chart, or None.
@@ -332,11 +333,12 @@ class ScreenPart:
                               args=(store, chart, name))
 
     def _column_bars(self, store, chart, columns, chosen, height,
-                     with_values=False):
+                     with_values=False, colours=None):
         """Draw columns as the mockup: rounded bars on faint lines, a name
         under each, and (with_values) its value above it. columns is a
         list of (label, value, name under it, text above it); height is
-        the bars' area in pixels."""
+        the bars' area in pixels; colours, if given, is each column's
+        colour (such as the months of the second year in amber)."""
         largest = max([value for label, value, under, above in columns]
                       + [1])
         top = 26 if with_values else 0
@@ -353,7 +355,11 @@ class ScreenPart:
                          'height:' + str(height) + 'px">')
                 if with_values:
                     shown = shown + '<b>' + self._name(above) + '</b>'
-                shown = (shown + '<i style="height:' + str(bar) + 'px"></i>'
+                colour = ""
+                if colours is not None:
+                    colour = ";background:" + colours[number]
+                shown = (shown + '<i style="height:' + str(bar) + 'px'
+                         + colour + '"></i>'
                          '</div><span>' + self._name(under) + '</span></div>')
                 with st.container(key="bi-col-" + chart + "-" + str(number)):
                     st.html(shown)

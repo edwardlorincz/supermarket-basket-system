@@ -24,6 +24,7 @@ from basket_system.basket_repository import BasketRepositoryError
 from basket_system.database_manager import DatabaseManagerError
 from basket_system.filter import Filter
 from basket_system.pages.page import Page
+from basket_system.visualisation_service import VisualisationService
 
 
 class StatisticsPage(Page):
@@ -48,6 +49,12 @@ class StatisticsPage(Page):
 
     # How many levels of the search tree "How the ranking works" lists.
     TREE_LEVELS_SHOWN = 5
+
+    def _panel(self, *args, **kwargs):
+        """Return a side panel with its heading in plain grey words, as
+        the Statistics mockup draws them (build log entry 288)."""
+        kwargs.setdefault("plain", True)
+        return super()._panel(*args, **kwargs)
 
     def draw(self):
         """Show the four Statistics tabs for the baskets that pass the
@@ -80,7 +87,9 @@ class StatisticsPage(Page):
                        + self._count(totals["baskets"], "basket") + " "
                        + self._what(basket_filter) + ", from "
                        + self._count(totals["members"], "member"))
-        st.caption(context)
+        # On the right, under Filters, as the mockup.
+        st.html('<p class="bi-context bi-right">' + self._name(context)
+                + '</p>')
 
         tabs = st.tabs(["Items", "Members", "Baskets", "Activity"])
         drawers = [self._items_tab, self._members_tab, self._baskets_tab,
@@ -136,7 +145,7 @@ class StatisticsPage(Page):
                                self._items_side(result["most"], listed,
                                                 totals, basket_filter,
                                                 "most"))
-            self._table(table)
+            self._table(self._on_screen(table))
 
         with st.container(border=True, key="bi-box-items-least"):
             title = "Least purchased items"
@@ -153,9 +162,9 @@ class StatisticsPage(Page):
             with controls[1]:
                 self._download_button(table, "least purchased", True, "CSV")
             self._item_section(least, "least", basket_filter, totals,
-                               self._items_side(least, listed, totals,
-                                                basket_filter, "least"))
-            self._table(table)
+                               self._least_side(least, everything, fewest,
+                                                most, item))
+            self._table(self._on_screen(table))
 
         with st.container(border=True, key="bi-box-items-tree"):
             self._box_head("items-tree", "Items", "How the ranking works")
@@ -175,7 +184,49 @@ class StatisticsPage(Page):
                     ("Different counts", self._number(result["worst_height"])),
                     ("Built as a list",
                      self._count(result["worst_height"], "level"))],
-                [], "Both lists above come from one walk of this tree."))
+                [], ""))
+
+    def _on_screen(self, table):
+        """Return an item table as the mockup shows it, without the
+        Quantity column (the CSV file keeps it)."""
+        shown = []
+        for row in table:
+            line = {}
+            for name in row:
+                if name != "Quantity":
+                    line[name] = row[name]
+            shown.append(line)
+        return shown
+
+    # Items bought in fewer baskets than this are counted in the least
+    # purchased panel, as the mockup's "Items in under 10 baskets".
+    FEW = 10
+
+    def _least_side(self, rows, everything, fewest, most, item):
+        """Return the side panel for the least purchased items, as the
+        mockup: the smallest count and the items that have it, and how
+        many items are in under 10 baskets."""
+        smallest = rows[0]["baskets"]
+        names = sorted([row["item"] for row in rows
+                        if row["baskets"] == smallest], reverse=False)
+        if len(names) > 1:
+            said = (self._word(smallest, "basket") + " each for "
+                    + ", ".join(self._name(name) for name in names[:-1])
+                    + " and " + self._name(names[-1]))
+        else:
+            said = (self._word(smallest, "basket") + ", "
+                    + self._name(names[0]))
+        under = 0
+        for row in everything:
+            if (row["item"] != item and row["baskets"] < self.FEW
+                    and self._in_range(row["baskets"], fewest, most)):
+                under = under + 1
+        return self._panel(
+            "Least purchased", self._number(smallest), said,
+            [("Items in under " + str(self.FEW) + " baskets",
+              self._number(under))],
+            ["Read from the same walk of the search tree as the most "
+             "purchased."], "")
 
     def _input_validator_reason(self, fewest, most):
         """Return why the range typed is not valid, or None. The service
@@ -259,17 +310,11 @@ class StatisticsPage(Page):
         the whole list, or the item chosen on the chart with its Filter
         button and a link to Item links."""
         names = [row["item"] for row in rows]
-        chosen = self._chosen(chart, names, self.STORE)
-        chart_rows = []
-        for row in rows:
-            chart_rows.append({
-                "Label": row["item"], "Baskets": row["baskets"],
-                "% of baskets": self._visualisation_service.share_text(
-                    row["share"])})
+        chosen = self._picked(self.STORE, chart, names)
         chart_column, side_column = self._chart_and_side()
         with chart_column:
-            self._clickable(self._visualisation_service.overview_ranking_chart(
-                chart_rows, "Baskets", chosen), chart, self.STORE)
+            self._ranking_bars(self.STORE, chart, [
+                (row["item"], row["baskets"]) for row in rows], chosen)
         with side_column:
             if chosen is None:
                 st.html(overall)
@@ -299,7 +344,7 @@ class StatisticsPage(Page):
                  + self._number(first["baskets"])),
                 ("Last shown", self._name(last["item"]) + " · "
                  + self._number(last["baskets"]))],
-            notes, "Click a bar to see that item.")
+            notes, "Click a bar to see that item's details.")
 
     def _item_profile(self, item, basket_filter, totals):
         """Return the side panel for one item, under the filters on the
@@ -445,28 +490,33 @@ class StatisticsPage(Page):
             with controls[1]:
                 self._download_button(table, "most active members", True,
                                       "CSV")
-            chosen = self._chosen("members", [row["Label"]
-                                              for row in chart_rows],
-                                  self.STORE)
+            chosen = self._picked(self.STORE, "members",
+                                  [row["Label"] for row in chart_rows])
             chart_column, side_column = self._chart_and_side()
             with chart_column:
-                self._clickable(
-                    self._visualisation_service.overview_ranking_chart(
-                        chart_rows, "Baskets", chosen, "Member"), "members",
-                    self.STORE)
+                self._ranking_bars(self.STORE, "members", [
+                    (row["Label"], row["Baskets"]) for row in chart_rows],
+                    chosen)
             with side_column:
                 if chosen is None:
                     first = members[0]
+                    many = 0
+                    for row in self._basket_analytics.baskets_per_member(
+                            basket_filter):
+                        if row["baskets"] >= self.FEW:
+                            many = many + row["members"]
                     st.html(self._panel(
-                        "Members shown", self._number(len(members)),
-                        "of " + self._count(totals["members"], "member"), [
-                            ("Most baskets", str(first["member_number"])
-                             + " · " + self._number(first["baskets"])),
-                            ("Last shown", str(members[-1]["member_number"])
-                             + " · " + self._number(members[-1]["baskets"]))],
-                        ["Members with the same number of baskets are "
-                         "ordered by items bought, then by number."],
-                        "Click a bar to see that member."))
+                        "Most active member", self._number(first["baskets"]),
+                        self._word(first["baskets"], "basket") + ", member "
+                        + str(first["member_number"]) + " ("
+                        + self._number(first["items_bought"])
+                        + " items bought)", [
+                            ("Members shown", self._number(len(members))
+                             + " of " + self._number(totals["members"])),
+                            ("Members with " + str(self.FEW) + "+ baskets",
+                             self._number(many))],
+                        ["Ordered by baskets, then items bought."],
+                        "Click a bar to see that member's details."))
                 else:
                     self._side_with_buttons(
                         "members", self._member_profile(int(chosen),
@@ -495,15 +545,13 @@ class StatisticsPage(Page):
             with controls[1]:
                 self._download_button(table, "baskets per member", True,
                                       "CSV")
-            chosen = self._chosen("per_member", [row["Label"]
-                                                 for row in chart_rows],
-                                  self.STORE)
+            chosen = self._picked(self.STORE, "per_member",
+                                  [row["Label"] for row in chart_rows])
             chart_column, side_column = self._chart_and_side()
             with chart_column:
-                self._clickable(
-                    self._visualisation_service.clickable_columns_chart(
-                        chart_rows, "Members", chosen), "per_member",
-                    self.STORE)
+                self._column_bars(self.STORE, "per_member", [
+                    (row["Label"], row["Members"], row["Label"], "")
+                    for row in chart_rows], chosen, 200)
             side_column.html(self._per_member_side(per_member, chosen,
                                                    totals))
             self._table(table)
@@ -539,26 +587,30 @@ class StatisticsPage(Page):
                                    "Members": row["members"]})
             with controls[1]:
                 self._download_button(table, "repeat purchases", True, "CSV")
-            chosen = self._chosen("repeat", [row["Label"]
-                                             for row in chart_rows],
-                                  self.STORE)
+            chosen = self._picked(self.STORE, "repeat",
+                                  [row["Label"] for row in chart_rows])
             chart_column, side_column = self._chart_and_side()
             with chart_column:
-                self._clickable(
-                    self._visualisation_service.overview_ranking_chart(
-                        chart_rows, "Members", chosen), "repeat", self.STORE)
+                self._ranking_bars(self.STORE, "repeat", [
+                    (row["Label"], row["Members"]) for row in chart_rows],
+                    chosen)
             with side_column:
                 if chosen is None:
                     st.html(self._panel(
                         "Repeat buyers",
                         self._number(repeats["members_with_repeats"]),
                         "of " + self._count(repeats["members"], "member")
-                        + " bought the same item in two or more baskets",
-                        [("Items bought again",
-                          self._number(len(repeats["items"])))],
-                        ["A repeat purchase is one member buying the same "
-                         "item in two or more of these baskets."],
-                        "Click a bar to see that item."))
+                        + " (" + self._percent(
+                            repeats["members_with_repeats"],
+                            repeats["members"]) + ") bought the same item "
+                        "in two or more baskets",
+                        [("Items shown", self._number(len(shown)) + " of "
+                          + self._number(len(repeats["items"]))),
+                         ("Most repeated", self._name(shown[0]["item"])
+                          + " · " + self._number(shown[0]["members"]))],
+                        ["A repeat is one member buying the same item in two "
+                         "or more baskets."],
+                        "Click a bar to see that item's details."))
                 else:
                     self._side_with_buttons(
                         "repeat", self._item_profile(chosen, basket_filter,
@@ -602,18 +654,28 @@ class StatisticsPage(Page):
         """Return the side panel for baskets per member."""
         if chosen is None:
             most = per_member[0]
+            baskets = 0
             for row in per_member:
                 if row["members"] > most["members"]:
                     most = row
+                baskets = baskets + row["baskets"] * row["members"]
+            one = 0
+            for row in per_member:
+                if row["baskets"] == 1:
+                    one = row["members"]
+            last = per_member[-1]
             return self._panel(
-                "Members", self._number(totals["members"]),
-                "with at least one of these baskets", [
-                    ("Most common", self._count(most["baskets"], "basket")
-                     + " · " + self._visualisation_service.share_text(
-                         most["share"])),
-                    ("Most baskets",
-                     self._count(per_member[-1]["baskets"], "basket"))],
-                [], "Click a bar to see that number of baskets.")
+                "Most common", self._number(most["baskets"]),
+                self._word(most["baskets"], "basket") + " per member, "
+                + self._count(most["members"], "member") + " ("
+                + self._visualisation_service.share_text(most["share"])
+                + ")", [
+                    ("Average", str(round(baskets / totals["members"], 1))
+                     + " baskets"),
+                    ("One basket only", self._count(one, "member")),
+                    ("Most baskets", self._number(last["baskets"]) + " · "
+                     + self._count(last["members"], "member"))],
+                [], "Click a bar to see one number of baskets.")
         row = [entry for entry in per_member
                if str(entry["baskets"]) == chosen][0]
         return self._panel(
@@ -645,13 +707,12 @@ class StatisticsPage(Page):
             with controls[1]:
                 self._download_button(table, "basket sizes", True, "CSV")
             sizes = [str(row["size"]) for row in summary["per_size"]]
-            chosen = self._chosen("sizes", sizes, self.STORE)
+            chosen = self._picked(self.STORE, "sizes", sizes)
             chart_column, side_column = self._chart_and_side()
             with chart_column:
-                self._clickable(self._visualisation_service
-                                .overview_sizes_chart(summary["per_size"],
-                                                      chosen),
-                                "sizes", self.STORE)
+                self._column_bars(self.STORE, "sizes", [
+                    (str(row["size"]), row["baskets"], str(row["size"]), "")
+                    for row in summary["per_size"]], chosen, 200)
             with side_column:
                 if chosen is None:
                     usual = summary["per_size"][0]
@@ -660,14 +721,13 @@ class StatisticsPage(Page):
                             usual = row
                     st.html(self._panel(
                         "Average basket", str(summary["average"]),
-                        "different items", [
+                        "items", [
                             ("Most common", self._size(usual["size"]) + " · "
                              + self._visualisation_service.share_text(
                                  usual["share"])),
                             ("Smallest", self._size(summary["smallest"])),
                             ("Largest", self._size(summary["largest"]))],
-                        ["A basket's size is how many different items it "
-                         "holds."], "Click a bar to see that size."))
+                        [], "Click a bar to see one basket size."))
                 else:
                     size = int(chosen)
                     self._side_with_buttons(
@@ -705,111 +765,160 @@ class StatisticsPage(Page):
 
     # The Activity tab
 
+    # The Activity tab's three views, as the mockup: one section with a
+    # switch (build log entry 288).
+    VIEWS = ["Month", "Day", "Compare years"]
+
     def _activity_tab(self, basket_filter, totals):
-        """Show baskets per month, the years side by side, and baskets
-        per day."""
+        """Show baskets per month, per day, or the years compared, in one
+        section with a switch."""
+        item = basket_filter.item
+        with st.container(border=True, key="bi-box-activity"):
+            view = st.session_state.get("activity_view", "Month")
+            titles = {"Month": "Baskets per month", "Day": "Baskets per day",
+                      "Compare years": "Years compared"}
+            title = titles[view]
+            if item is not None and view != "Compare years":
+                title = ("Baskets that contain " + item + " per "
+                         + view.lower())
+            controls = self._box_head("activity", "Activity", title, (2, 3))
+            with controls[0]:
+                # A radio, not a segmented control: Streamlit's testing
+                # tool cannot run a page again with one on it.
+                st.radio("View", self.VIEWS, horizontal=True,
+                         key="activity_view", label_visibility="collapsed",
+                         width="content")
+            if view == "Month":
+                self._activity_months(basket_filter, controls)
+            elif view == "Day":
+                self._activity_days(basket_filter, controls)
+            else:
+                self._activity_years(basket_filter, controls)
+
+    def _activity_months(self, basket_filter, controls):
+        """Baskets per month: each year's months in its own colour, the
+        first year green and the last amber, as the mockup."""
         months = self._basket_analytics.activity(basket_filter,
                                                  BasketAnalytics.MONTH)
-        item = basket_filter.item
-        with st.container(border=True, key="bi-box-activity-months"):
-            title = "Baskets per month"
-            if item is not None:
-                title = "Baskets that contain " + item + " per month"
-            controls = self._box_head("activity-months", "Activity", title)
-            table = []
-            for row in months:
-                table.append({"Month": row["month"],
-                              "Baskets": row["baskets"]})
-            with controls[1]:
-                self._download_button(table, "baskets per month", True,
-                                      "CSV")
-            chosen = self._chosen("months", [row["month"] for row in months],
-                                  self.STORE)
-            chart_column, side_column = self._chart_and_side()
-            with chart_column:
-                self._clickable(self._visualisation_service
-                                .overview_months_chart(months, chosen),
-                                "months", self.STORE)
-            with side_column:
-                panel = self._months_side(months, chosen, basket_filter)
-                if chosen is None:
-                    st.html(panel)
-                else:
-                    self._side_with_buttons(
-                        "months", panel,
-                        lambda: self._filter_button(
-                            self._when(chosen), month=int(chosen[5:7]),
-                            year=int(chosen[:4])))
-            self._table(table)
-
-        comparison = self._basket_analytics.compare_years(basket_filter)
-        with st.container(border=True, key="bi-box-activity-years"):
-            controls = self._box_head("activity-years", "Activity",
-                                      "Compare years")
-            years = comparison["years"]
-            table = []
-            download = []
-            for row in comparison["months"]:
-                line = {"Month": row["month"]}
-                # A month with no baskets in a year is an empty cell on
-                # screen and an empty field in the file. (A missing number
-                # would turn the file's column into decimals, 1.0 for 1.)
-                saved = {"Month": row["month"]}
-                for year in years:
-                    line[year] = row["baskets"].get(year)
-                    saved[year] = row["baskets"].get(year, "")
-                change = self._visualisation_service.change_text(
-                    row["change"])
-                line["Change"] = change
-                saved["Change"] = change
-                table.append(line)
-                download.append(saved)
-            with controls[1]:
-                self._download_button(download, "years compared", True,
-                                      "CSV")
-            if len(years) < 2:
-                st.info("Only " + years[0] + " is in these baskets, so there "
-                        "is nothing to compare.")
+        table = []
+        for row in months:
+            table.append({"Month": row["month"], "Baskets": row["baskets"]})
+        with controls[1]:
+            self._download_button(table, "baskets per month", True, "CSV")
+        chosen = self._picked(self.STORE, "months",
+                              [row["month"] for row in months])
+        years = []
+        for row in months:
+            if row["month"][:4] not in years:
+                years.append(row["month"][:4])
+        colours = []
+        for row in months:
+            colour = VisualisationService.COLOURS["earlier_year"]
+            if row["month"][:4] == years[0]:
+                colour = VisualisationService.COLOURS["bars"]
+            elif row["month"][:4] == years[-1]:
+                colour = VisualisationService.COLOURS["second"]
+            colours.append(colour)
+        chart_column, side_column = self._chart_and_side()
+        with chart_column:
+            self._column_bars(self.STORE, "months", [
+                (row["month"], row["baskets"], self._month_under(row["month"]),
+                 "") for row in months], chosen, 200, colours=colours)
+        with side_column:
+            panel = self._months_side(months, chosen, basket_filter, years)
+            if chosen is None:
+                st.html(panel)
             else:
-                chart_column, side_column = self._chart_and_side()
-                with chart_column:
-                    self._show_chart(self._visualisation_service
-                                     .overview_years_chart(comparison))
-                side_column.html(self._years_side(comparison))
-            self._table(table)
+                self._side_with_buttons(
+                    "months", panel,
+                    lambda: self._filter_button(
+                        self._when(chosen), month=int(chosen[5:7]),
+                        year=int(chosen[:4])))
+        shown = []
+        for row in months:
+            shown.append({"Month": self._short_month(row["month"]),
+                          "Baskets": row["baskets"]})
+        self._table(shown)
 
+    def _activity_days(self, basket_filter, controls):
+        """Baskets per day, with the busiest and quietest days."""
         days = self._basket_analytics.activity(basket_filter,
                                                BasketAnalytics.DAY)
-        with st.container(border=True, key="bi-box-activity-days"):
-            controls = self._box_head("activity-days", "Activity",
-                                      "Baskets per day")
-            table = []
-            for row in days:
-                table.append({"Date": row["date"], "Baskets": row["baskets"]})
-            with controls[1]:
-                self._download_button(table, "baskets per day", True, "CSV")
-            busiest = days[0]
-            quietest = days[0]
-            for row in days:
-                if row["baskets"] > busiest["baskets"]:
-                    busiest = row
-                if row["baskets"] < quietest["baskets"]:
-                    quietest = row
+        table = []
+        for row in days:
+            table.append({"Date": row["date"], "Baskets": row["baskets"]})
+        with controls[1]:
+            self._download_button(table, "baskets per day", True, "CSV")
+        busiest = days[0]
+        quietest = days[0]
+        for row in days:
+            if row["baskets"] > busiest["baskets"]:
+                busiest = row
+            if row["baskets"] < quietest["baskets"]:
+                quietest = row
+        chart_column, side_column = self._chart_and_side()
+        with chart_column:
+            self._show_chart(self._visualisation_service.activity_chart(
+                days, BasketAnalytics.DAY))
+        side_column.html(self._panel(
+            "Days with baskets", self._number(len(days)), "days", [
+                ("Busiest", self._when(busiest["date"]) + " · "
+                 + self._number(busiest["baskets"])),
+                ("Quietest", self._when(quietest["date"]) + " · "
+                 + self._number(quietest["baskets"]))],
+            ["Days with no basket are not listed."],
+            "Scroll to zoom, drag to move, double-click to reset."))
+
+    def _activity_years(self, basket_filter, controls):
+        """The years compared month by month: a line each, and a table
+        with the change."""
+        comparison = self._basket_analytics.compare_years(basket_filter)
+        years = comparison["years"]
+        table = []
+        download = []
+        for row in comparison["months"]:
+            line = {"Month": row["month"][:3]}
+            # A month with no baskets in a year is an empty cell on
+            # screen and an empty field in the file. (A missing number
+            # would turn the file's column into decimals, 1.0 for 1.)
+            saved = {"Month": row["month"]}
+            for year in years:
+                line[year] = row["baskets"].get(year)
+                saved[year] = row["baskets"].get(year, "")
+            change = self._visualisation_service.change_text(row["change"])
+            line["Change"] = change
+            saved["Change"] = change
+            table.append(line)
+            download.append(saved)
+        with controls[1]:
+            self._download_button(download, "years compared", True, "CSV")
+        if len(years) < 2:
+            st.info("Only " + years[0] + " is in these baskets, so there "
+                    "is nothing to compare.")
+        else:
             chart_column, side_column = self._chart_and_side()
             with chart_column:
-                self._show_chart(self._visualisation_service.activity_chart(
-                    days, BasketAnalytics.DAY))
-            side_column.html(self._panel(
-                "Days with baskets", self._number(len(days)),
-                "days", [
-                    ("Busiest", self._when(busiest["date"]) + " · "
-                     + self._number(busiest["baskets"])),
-                    ("Quietest", self._when(quietest["date"]) + " · "
-                     + self._number(quietest["baskets"]))],
-                ["Days with no basket are not listed."],
-                "Scroll to zoom, drag to move, double-click to reset."))
+                self._show_chart(self._visualisation_service
+                                 .overview_years_chart(comparison))
+            side_column.html(self._years_side(comparison))
+        self._table(table)
 
-    def _months_side(self, months, chosen, basket_filter):
+    def _short_month(self, month):
+        """Return a month such as "2015-12" as "Dec 2015"."""
+        return Filter.MONTHS[int(month[5:7]) - 1][:3] + " " + month[:4]
+
+    def _month_under(self, month):
+        """Return the name under a month's column, as the mockup: "Jan '14"
+        for each January, the first three letters for April, July and
+        October, nothing for the rest."""
+        number = int(month[5:7])
+        if number == 1:
+            return "Jan '" + month[2:4]
+        if number in [4, 7, 10]:
+            return Filter.MONTHS[number - 1][:3]
+        return ""
+
+    def _months_side(self, months, chosen, basket_filter, years):
         """Return the side panel for baskets per month: the months
         overall, or the chosen month. Months with no basket are left out
         of the average."""
@@ -826,13 +935,17 @@ class StatisticsPage(Page):
                     busiest = row
                 if row["baskets"] < quietest["baskets"]:
                     quietest = row
+            hint = "Click a bar to see one month."
+            if len(years) > 1:
+                hint = (years[-1] + " bars are amber, " + years[0]
+                        + " green. " + hint)
             return self._panel(
-                "Monthly average", self._number(average), "baskets a month", [
-                    ("Busiest", self._when(busiest["month"]) + " · "
+                "Monthly average", self._number(average), "baskets", [
+                    ("Busiest", self._short_month(busiest["month"]) + " · "
                      + self._number(busiest["baskets"])),
-                    ("Quietest", self._when(quietest["month"]) + " · "
+                    ("Quietest", self._short_month(quietest["month"]) + " · "
                      + self._number(quietest["baskets"]))],
-                [], "Click a bar to see that month.")
+                [], hint)
         baskets = 0
         for row in months:
             if row["month"] == chosen:
@@ -883,13 +996,17 @@ class StatisticsPage(Page):
         rows = []
         for year in years:
             rows.append((year, self._number(totals[year]) + " baskets"))
+        if down == both:
+            note = ("Fewer baskets in all " + str(both) + " months of "
+                    + last + ".")
+        else:
+            note = ("Fewer baskets in " + str(down) + " of the "
+                    + self._count(both, "month") + " of " + last + ".")
         return self._panel(
-            last + " against " + first,
-            self._basket_analytics.percent_change_text(totals[first],
-                                                       totals[last]),
-            "baskets", rows,
-            [last + " had fewer baskets in " + str(down) + " of the "
-             + self._count(both, "month") + " with a figure for both years."],
+            "Change", self._visualisation_service.change_text(
+                round((totals[last] - totals[first]) * 100
+                      / totals[first], 1)),
+            last + " against " + first, rows, [note],
             first + " is drawn in green and " + last + " in amber.")
 
     # Shared pieces of the page

@@ -348,9 +348,9 @@ class TestEveryPageDraws(PageTestCase):
         app = self.open("Statistics")
         self.no_errors(app)
         self.assertTrue("Statistics" in app.title[0].value)
-        captions = [item.value for item in app.caption]
+        text = " ".join(item.proto.body for item in app.get("html"))
         self.assertTrue("Counting 14,963 baskets from 3,898 members"
-                        in captions)
+                        in text)
 
     def test_statistics_explains_the_balanced_tree(self):
         app = self.open("Statistics")
@@ -470,9 +470,10 @@ class TestStatisticsRedesign(PageTestCase):
     def click(self, app, chart, label):
         """Put a click on one of the page's charts where Streamlit keeps
         it (AppTest cannot click a chart), and run the page."""
-        version = app.session_state["statistics_versions"].get(chart, 0)
-        app.session_state["statistics_" + chart + "_" + str(version)] = {
-            "selection": {"click": [{"Label": label}]}}
+        [item for item in app.button
+         if item.key is not None
+         and item.key.startswith("statistics_" + chart + "_bar_")
+         and item.label == "Choose " + label][0].click()
         return app.run()
 
     def test_every_tab_draws_its_sections(self):
@@ -482,10 +483,16 @@ class TestStatisticsRedesign(PageTestCase):
         for title in ["Most purchased items", "Least purchased items",
                       "How the ranking works", "Most active members",
                       "Baskets per member", "Repeat purchases",
-                      "Basket sizes", "Baskets per month", "Compare years",
-                      "Baskets per day"]:
+                      "Basket sizes", "Baskets per month"]:
             self.assertTrue(">" + title + "<" in text, title)
         self.assertTrue("whole milk · 2,363" in text)
+        # The Activity section switches between its three views, as the
+        # mockup (build log entry 288).
+        for view, title in [("Day", "Baskets per day"),
+                            ("Compare years", "Years compared")]:
+            app.radio(key="activity_view").set_value(view).run()
+            self.no_errors(app)
+            self.assertTrue(">" + title + "<" in self.html(app), title)
 
     def test_more_than_twenty_rows_can_be_shown(self):
         app = self.open("Statistics")
@@ -537,9 +544,8 @@ class TestStatisticsRedesign(PageTestCase):
             ["Filter by whole milk"])
         self.button(app, "Filter by whole milk").click().run()
         self.assertEqual(app.session_state["filter"].item, "whole milk")
-        captions = " ".join(item.value for item in app.caption)
         self.assertTrue("Showing only the 2,363 baskets that contain whole "
-                        "milk, from 1,786 members" in captions)
+                        "milk, from 1,786 members" in self.html(app))
         self.assertTrue(">Bought with whole milk<" in self.html(app))
 
     def test_a_chosen_member_can_filter_the_page(self):
@@ -1694,9 +1700,9 @@ class TestOtherPageActions(PageTestCase):
         self.widget(app.text_input, "filters_", "_member").input("1808")
         app = self.button(app, "Apply").click().run()
         self.no_errors(app)
-        captions = " ".join(item.value for item in app.caption)
-        self.assertTrue("from 1 member" in captions)
-        self.assertFalse("from 3,898 members" in captions)
+        text = self.html(app)
+        self.assertTrue("from 1 member" in text)
+        self.assertFalse("from 3,898 members" in text)
 
     def html(self, app):
         """Return everything the page drew with st.html, as one text."""
@@ -1708,8 +1714,9 @@ class TestOtherPageActions(PageTestCase):
         app.session_state["filter"] = Filter(member_number=3737)
         app = app.run()
         self.no_errors(app)
+        app.radio(key="activity_view").set_value("Compare years").run()
         text = self.html(app)
-        self.assertTrue("16.7% fewer" in text)
+        self.assertTrue("-16.7%" in text)
         self.assertTrue("5 baskets" in text)
 
     def test_the_filtered_item_is_left_out_of_the_lists(self):
@@ -1731,8 +1738,8 @@ class TestOtherPageActions(PageTestCase):
         app = app.run()
         self.no_errors(app)
         text = self.html(app)
-        self.assertTrue("July 2014 · 680" in text)
-        self.assertTrue("July 2015 · 578" in text)
+        self.assertTrue("Jul 2014 · 680" in text)
+        self.assertTrue("Jul 2015 · 578" in text)
 
     def test_a_query_with_no_rows_keeps_its_headings(self):
         app = self.open("SQL queries")
@@ -2014,9 +2021,9 @@ class TestFilterChips(PageTestCase):
         app = self.filtered_statistics()
         app = self.button(app, "Clear all").click().run()
         self.assertEqual(self.chip_labels(app), [])
-        captions = [item.value for item in app.caption]
+        text = " ".join(item.proto.body for item in app.get("html"))
         self.assertTrue("Counting 14,963 baskets from 3,898 members"
-                        in captions)
+                        in text)
 
     def test_a_refused_choice_is_shown_under_the_title(self):
         app = self.open("Records")

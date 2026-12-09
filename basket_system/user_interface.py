@@ -951,6 +951,12 @@ button[data-testid="stBaseButton-primary"] [data-testid="stIconMaterial"],
      color: #1F2A24 !important; }
 /* The Overview's side panels: a plain grey heading, as the mockup. */
 .bi-side-h { font-size: 14px; color: #5E655F; }
+.bi-context.bi-right { text-align: right; margin: -10px 0 0; }
+/* Table rows as tall as the mockup's (32 pixels): its line spacing. */
+.bi-table td, .bi-table th { line-height: 1.25 !important; }
+/* The Activity switch: the chosen view in leaf green, as the mockup. */
+.st-key-activity_view [role="radiogroup"] > label:has(input:checked) {
+     background: #2F6B3F !important; }
 .bi-side p { font-size: 14px; line-height: 1.45; margin: 0; }
 /* The Overview's side panels are 279 px wide, a pixel under the mockup's
    280, which wrapped "more likely than in an average basket"; the right

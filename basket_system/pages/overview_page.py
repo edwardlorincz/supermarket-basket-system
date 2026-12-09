@@ -294,11 +294,6 @@ class OverviewPage(Page):
                      + self._number(count) + '</span></div>')
         st.html(shown + '</div>')
 
-    def _chart_and_side(self):
-        """Return the chart's column and the side panel's, in the
-        mockup's proportions (830 to 280 pixels)."""
-        return st.columns([830, 280], gap="small")
-
     # The six sections
 
     def _most_purchased(self, facts):
