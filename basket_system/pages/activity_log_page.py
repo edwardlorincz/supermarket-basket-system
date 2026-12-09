@@ -77,12 +77,12 @@ class ActivityLogPage(Page):
         if self.PERIODS[period] is not None:
             heading = "The " + period.lower()
         with st.container(border=True, key="bi-box-log"):
-            controls = self._box_head("log", label, heading, (2, 3))
+            controls = self._box_head("log", label, heading, (1.4, 4))
             with controls[0]:
                 st.text_input("Search", key="log_search",
                               placeholder="Search, e.g. a basket code or "
                               "file", label_visibility="collapsed",
-                              icon=":material/search:", width=230)
+                              icon=":material/search:", width=300)
                 st.radio("Period", list(self.PERIODS), key="log_period",
                          horizontal=True, label_visibility="collapsed")
             timeline, side = self._chart_and_side()

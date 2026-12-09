@@ -690,10 +690,22 @@ div[data-testid="stPopoverBody"]:has([class*="st-key-bi-export-tick-"])
      background: #2F6B3F !important; }
 .st-key-log_period [role="radiogroup"] > label:has(input:checked) p {
      color: #FFFFFF; }
-.st-key-log_search [data-baseweb="input"] { background: #FBF6EC !important;
-     border-radius: 999px; border: none; }
-.st-key-log_search input { background: transparent !important;
-     font-size: 13px; }
+/* The log's search: one cream pill, the magnifier inside it on the
+   left, wide enough for the whole hint (as the mockup). */
+.st-key-bi-controls-log { flex-wrap: nowrap !important; }
+.st-key-bi-controls-log > .st-key-log_search { width: 300px !important;
+     flex: 0 0 300px !important; }
+.st-key-log_search [data-testid="stTextInputRootElement"] {
+     background: #FBF6EC !important; border-radius: 999px;
+     border: 1px solid #FBF6EC !important; padding-left: 14px;
+     height: 40px; }
+.st-key-log_search [data-testid="stTextInputRootElement"]:focus-within {
+     border-color: #2F6B3F !important; }
+.st-key-log_search [data-testid="stTextInputRootElement"] *,
+.st-key-log_search [data-baseweb="base-input"] {
+     background: transparent !important; border: none !important; }
+.st-key-log_search [data-testid="stTextInputIcon"] { color: #5E655F; }
+.st-key-log_search input { font-size: 14px; padding-left: 8px; }
 .st-key-bi-log-entry { position: relative; }
 .st-key-log_close { position: absolute; top: 12px; right: 12px;
      z-index: 2; width: auto !important; }
