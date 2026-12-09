@@ -349,7 +349,7 @@ class ScreenPart:
     # Columns whose numbers are names, not amounts: shown without commas.
     NAME_COLUMNS = ["Member", "Different items"]
 
-    def _table(self, table):
+    def _table(self, table, commas=True):
         """Show a table under its chart as the mockup draws it: a plain
         table on the white section, grey headings over a line, numbers
         on the right with commas, every line and no inner scrolling. A
@@ -358,15 +358,16 @@ class ScreenPart:
         if len(table) == 0:
             return
         if len(table) <= self.HALF:
-            st.html('<div class="bi-tablebox">' + self._html_table(table)
+            st.html('<div class="bi-tablebox">'
+                    + self._html_table(table, commas)
                     + '</div>')
             return
         middle = (len(table) + 1) // 2
         st.html('<div class="bi-tablebox"><div class="bi-halves">'
-                + self._html_table(table[:middle])
-                + self._html_table(table[middle:]) + '</div></div>')
+                + self._html_table(table[:middle], commas)
+                + self._html_table(table[middle:], commas) + '</div></div>')
 
-    def _html_table(self, rows):
+    def _html_table(self, rows, commas=True):
         """Return rows as an HTML table, every value escaped."""
         headings = list(rows[0])
         right = []
@@ -385,7 +386,7 @@ class ScreenPart:
                 value = row[headings[number]]
                 if value is None:
                     text = ""
-                elif (isinstance(value, int)
+                elif (commas and isinstance(value, int)
                       and headings[number] not in self.NAME_COLUMNS):
                     text = self._number(value)
                 else:

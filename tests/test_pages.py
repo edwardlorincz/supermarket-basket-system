@@ -24,6 +24,7 @@ from basket_system.basket_repository import BasketRepository
 from basket_system.database_manager import DatabaseManager
 from basket_system.filter import Filter
 from basket_system.pages.screen_part import ScreenPart
+from basket_system.pages.sql_page import SqlPage
 from basket_system.statistics_queries import StatisticsQueries
 
 
@@ -98,6 +99,10 @@ def page_script(folder, title, date_format):
         records._form._basket_form(st.session_state["test_code"])
     elif title == "Delete pop-up":
         records._delete_pop_up(basket)
+    elif title == "Find a query pop-up":
+        # The SQL page's pop-up, drawn above the page itself.
+        interface._pages["SQL queries"]._find_pop_up()
+        interface._pages["SQL queries"].draw()
     elif title == "Upload pop-up":
         with open(os.path.join(folder, "upload.csv"), "rb") as file:
             content = file.read()
@@ -333,6 +338,9 @@ class TestEveryPageDraws(PageTestCase):
         self.no_errors(app)
         self.assertTrue("SQL queries" in app.title[0].value)
         self.assertEqual(app.text_area(key="sql_text").label, "Query")
+        text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue(">Write a SELECT query<" in text)
+        self.assertTrue("Read only" in text)
 
     def test_records(self):
         app = self.open("Records")
@@ -501,6 +509,88 @@ class TestStatisticsRedesign(PageTestCase):
         self.button(app, "Filter by May 2014").click().run()
         chosen = app.session_state["filter"]
         self.assertEqual((chosen.month, chosen.year), (5, 2014))
+
+
+class TestSqlRedesign(PageTestCase):
+    """The redesigned SQL page (build log entry 263): the Find a query
+    pop-up, the query builder, the tables read and the result panel."""
+
+    def html(self, app):
+        """Return everything the page drew with st.html, as one text."""
+        return " ".join(item.proto.body for item in app.get("html"))
+
+    def test_the_pop_up_searches_and_previews(self):
+        app = self.open("Find a query pop-up")
+        app.text_input(key="sql_find").input("milk").run()
+        self.assertEqual(app.radio(key="sql_pick").options,
+                         ["Items bought with whole milk"])
+        self.assertTrue("WHERE items.name = 'whole milk'"
+                        in app.code[0].value)
+        app.text_input(key="sql_find").input("prices").run()
+        self.assertTrue(app.info[0].value.startswith(
+            "No ready-made query matches"))
+
+    def test_use_this_query_fills_the_box_and_names_it(self):
+        app = self.open("Find a query pop-up")
+        app.radio(key="sql_pick").set_value("Average basket size").run()
+        app = self.button(app, "Use this query").click().run()
+        self.no_errors(app)
+        self.assertEqual(app.text_area(key="sql_text").value,
+                         SqlPage.EXAMPLE_QUERIES["Average basket size"])
+        text = self.html(app)
+        self.assertTrue(">Ready-made query<" in text)
+        self.assertTrue(">Average basket size<" in text)
+        # The tables it reads are marked.
+        self.assertTrue('<div class="bi-tl on"><code>basket_items</code>'
+                        in text)
+        self.assertTrue('<div class="bi-tl"><code>members</code>' in text)
+        # An edit is said.
+        app.text_area(key="sql_text").input(
+            SqlPage.EXAMPLE_QUERIES["Average basket size"] + " ").run()
+        self.assertTrue(">Ready-made query · edited<" in self.html(app))
+
+    def test_the_builder_writes_and_runs_a_query(self):
+        app = self.open("SQL queries")
+        self.button(app, "Build a query").click().run()
+        self.no_errors(app)
+        query = app.text_area(key="sql_text").value
+        self.assertTrue(query.startswith(
+            "SELECT items.name, COUNT(DISTINCT transactions.id) AS baskets"))
+        self.assertTrue("Counts baskets for each item, highest first, "
+                        "top 10." in self.html(app))
+        app.selectbox(key="qb_group").select("Total only").run()
+        app.selectbox(key="qb_only").select("One year").run()
+        app.selectbox(key="qb_year").select("2014").run()
+        self.assertTrue(">Built with the query builder<" in self.html(app))
+        app = self.button(app, "Run query").click().run()
+        self.no_errors(app)
+        self.assertEqual(app.session_state["sql_result"]["rows"], [(7981,)])
+
+    def test_the_builder_says_why_it_cannot_write_a_query(self):
+        app = self.open("SQL queries")
+        self.button(app, "Build a query").click().run()
+        app.selectbox(key="qb_group").select("Member").run()
+        app.selectbox(key="qb_count").select("Members").run()
+        self.assertTrue(app.error[0].value.startswith(
+            "Counting members for each member"))
+
+    def test_a_long_result_shows_ten_rows_and_all(self):
+        app = self.open("Find a query pop-up")
+        app.radio(key="sql_pick").set_value("Baskets on each day").run()
+        app = self.button(app, "Use and run").click().run()
+        self.no_errors(app)
+        text = self.html(app)
+        self.assertTrue("10 of 728" in text)
+        [item for item in app.button
+         if item.key == "sql_rows_all"][0].click().run()
+        self.assertTrue("728 of 728" in self.html(app))
+
+    def test_clear_empties_the_box(self):
+        app = self.open("Find a query pop-up")
+        app = self.button(app, "Use this query").click().run()
+        self.button(app, "Clear").click().run()
+        self.assertEqual(app.text_area(key="sql_text").value, "")
+        self.assertTrue(">Write a SELECT query<" in self.html(app))
 
 
 class TestOverview(PageTestCase):
@@ -1243,6 +1333,20 @@ class TestFormKeepsItsLines(PageTestCase):
 class TestOtherPageActions(PageTestCase):
     """The main action on each of the other pages."""
 
+
+    def use_example(self, name, run=False):
+        """Pick a ready-made query in the Find a query pop-up and press
+        Use this query (or Use and run); return the SQL page."""
+        app = self.open("Find a query pop-up")
+        app.radio(key="sql_pick").set_value(name).run()
+        label = "Use and run" if run else "Use this query"
+        return self.button(app, label).click().run()
+
+    def has_result(self, app):
+        """Return True if a result panel is shown."""
+        return any("bi-box-sql-result" in str(item.key) for item in
+                   app.get("flex_container")) or any(
+            ">Rows returned<" in item.proto.body for item in app.get("html"))
     def test_a_filter_narrows_the_statistics(self):
         app = self.open("Statistics")
         self.widget(app.text_input, "filters_", "_member").input("1808")
@@ -1294,8 +1398,10 @@ class TestOtherPageActions(PageTestCase):
             "SELECT name, id FROM items WHERE 1 = 0").run()
         app = self.button(app, "Run query").click().run()
         self.no_errors(app)
-        self.assertEqual(list(app.dataframe[0].value.columns),
+        self.assertEqual(app.session_state["sql_result"]["columns"],
                          ["name", "id"])
+        text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue("<th>name</th><th>id</th>" in text)
         self.assertTrue("0 rows" in [item.value for item in app.caption])
 
     def test_a_huge_query_is_cut_and_says_so(self):
@@ -1304,18 +1410,17 @@ class TestOtherPageActions(PageTestCase):
             "SELECT * FROM transactions, items").run()
         app = self.button(app, "Run query").click().run()
         self.no_errors(app)
-        self.assertEqual(len(app.dataframe[0].value), 10000)
+        self.assertEqual(len(app.session_state["sql_result"]["rows"]), 10000)
         captions = " ".join(item.value for item in app.caption)
         self.assertTrue("The first 10,000 rows; the query gives more."
                         in captions)
 
     def test_no_old_result_under_a_changed_query(self):
-        app = self.open("SQL queries")
-        app.selectbox(key="sql_example").select("Most active members").run()
+        app = self.use_example("Most active members")
         app = self.button(app, "Run query").click().run()
-        self.assertEqual(len(app.dataframe), 1)
+        self.assertTrue(self.has_result(app))
         app.text_area(key="sql_text").input("SELECT 1").run()
-        self.assertEqual(len(app.dataframe), 0)
+        self.assertFalse(self.has_result(app))
 
     def test_typed_text_in_an_error_is_shown_as_written(self):
         app = self.open("SQL queries")
@@ -1334,7 +1439,7 @@ class TestOtherPageActions(PageTestCase):
             "WHERE name = 'artif\u200b. sweetener'").run()
         app = self.button(app, "Run query").click().run()
         self.no_errors(app)
-        self.assertEqual(list(app.dataframe[0].value["n"]), [1])
+        self.assertEqual(app.session_state["sql_result"]["rows"], [(1,)])
 
     def test_a_log_that_cannot_be_written_is_not_a_dataset_problem(self):
         app = self.open("SQL queries")
@@ -1374,18 +1479,19 @@ class TestOtherPageActions(PageTestCase):
             self.assertTrue(message + "." + ending in said, title)
 
     def test_no_old_result_under_an_empty_box(self):
-        app = self.open("SQL queries")
-        app.selectbox(key="sql_example").select("Most active members").run()
+        app = self.use_example("Most active members")
         app = self.button(app, "Run query").click().run()
         app.text_area(key="sql_text").input("").run()
-        self.assertEqual(len(app.dataframe), 0)
+        self.assertFalse(self.has_result(app))
 
     def test_an_example_query_gives_rows(self):
-        app = self.open("SQL queries")
-        app.selectbox(key="sql_example").select("Most active members").run()
-        app = self.button(app, "Run query").click().run()
+        app = self.use_example("Most active members", run=True)
         self.no_errors(app)
-        self.assertEqual(len(app.dataframe[0].value), 10)
+        self.assertEqual(len(app.session_state["sql_result"]["rows"]), 10)
+        text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue(">Most active members<" in text)
+        # Member numbers without commas, as stored.
+        self.assertTrue('<td class="n">3737</td>' in text)
 
     def test_two_columns_with_one_name_are_both_shown(self):
         app = self.open("SQL queries")
@@ -1393,9 +1499,11 @@ class TestOtherPageActions(PageTestCase):
             "SELECT 1 AS id, 2 AS id, 3 AS name").run()
         app = self.button(app, "Run query").click().run()
         self.no_errors(app)
-        table = app.dataframe[0].value
-        self.assertEqual(list(table.columns), ["id", "id (2)", "name"])
-        self.assertEqual(list(table.iloc[0]), [1, 2, 3])
+        text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue('<th class="n">id</th><th class="n">id (2)</th>'
+                        '<th class="n">name</th>' in text)
+        self.assertTrue('<td class="n">1</td><td class="n">2</td>'
+                        '<td class="n">3</td>' in text)
 
     def test_a_change_is_refused_on_the_sql_page(self):
         app = self.open("SQL queries")

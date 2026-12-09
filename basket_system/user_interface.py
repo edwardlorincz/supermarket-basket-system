@@ -283,6 +283,24 @@ header[data-testid="stHeader"] { background: transparent !important;
    page icon in front. */
 [class*="st-key-bi-"] [data-testid="stPageLink"] a > span:first-child:not(:last-child)
      { display: none; }
+/* SQL queries: the Read only pill, the query box, the tables list and
+   the builder's summary. */
+.bi-pill { display: inline-flex; align-items: center; background: #FFFFFF;
+     border: 1px solid #E6DFD0; border-radius: 999px; padding: 7px 13px;
+     font-weight: 700; font-size: 13px; color: #1F2A24; }
+.st-key-sql_text textarea { font-family: ui-monospace, Menlo, Consolas,
+     monospace !important; font-size: 13.5px !important; line-height: 1.6;
+     background: #FBF8F1 !important; }
+.bi-tl { display: block; padding: 7px 9px; border-radius: 10px;
+     margin: 2px -9px; }
+.bi-tl code { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px;
+     font-weight: 600; color: #1F2A24; background: none; padding: 0; }
+.bi-tl small { display: block; font-size: 12px; color: #5E655F; }
+.bi-tl.on { background: #E3F0E5; }
+.bi-tl.on code { color: #1E4D2B; }
+.bi-sum { background: #FFFFFF; border: 1px dashed #E6DFD0;
+     border-radius: 12px; padding: 10px 12px; font-size: 13.5px;
+     line-height: 1.45; color: #1F2A24; }
 .bi-item { font-size: 48px; font-weight: 800; letter-spacing: -.04em;
      line-height: 1.05; color: #1F2A24; margin-top: 4px; }
 .bi-facts { color: #5E655F; font-size: 15px; margin-top: 8px; }
