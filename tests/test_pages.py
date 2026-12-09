@@ -1283,8 +1283,11 @@ class TestLoadADifferentFile(PageTestCase):
         text = " ".join(item.proto.body for item in app.get("html"))
         self.assertTrue('<code>&quot;UHT-milk&quot;</code>' in text)
         app.radio(key="dataset_details").set_value("Rows left out").run()
-        self.assertTrue("No rows were left out." in
-                        [item.value for item in app.markdown])
+        text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue("No rows were left out." in text)
+        # The mockup's panel (build log entry 292): what the switch shows,
+        # in rows, with no big number.
+        self.assertTrue("<span>Rows left out</span><b>0</b>" in text)
 
     def test_a_reset_afterwards_offers_the_dataset_file_back(self):
         # After the upload, the reset question offers every basket of

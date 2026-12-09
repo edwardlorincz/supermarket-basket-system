@@ -215,6 +215,15 @@ header[data-testid="stHeader"] { background: transparent !important;
 [class*="st-key-bi-box-"] [data-testid="stDownloadButton"] button {
      min-height: 0; padding: 6px 13px; border-radius: 999px;
      border: 1px solid #E6DFD0; background: #FFFFFF; }
+/* As every mockup draws them: "↓ CSV", 32 pixels tall, no icon. */
+[class*="st-key-bi-box-"] [data-testid="stDownloadButton"]
+     button[kind="secondary"] { height: 32px !important;
+     padding: 0 13px !important; gap: 0; }
+[class*="st-key-bi-box-"] [data-testid="stDownloadButton"]
+     button[kind="secondary"] > span:has([data-testid="stIconMaterial"]) {
+     display: none; }
+[class*="st-key-bi-box-"] [data-testid="stDownloadButton"]
+     button[kind="secondary"] p::before { content: "↓ "; }
 [class*="st-key-bi-box-"] [data-testid="stDownloadButton"] button p {
      font-size: 13px; font-weight: 700; color: #5E655F; }
 /* The Lines / Totals switch: one pill, the chosen half in ink. */
@@ -583,12 +592,12 @@ div[role="dialog"]:has(.st-key-bi-finder) > div:nth-child(2) {
 .bi-context b { color: #1F2A24; }
 .bi-context .bi-amber { color: #6B4A0C; }
 .bi-steps { display: flex; align-items: stretch; gap: 8px; }
-.bi-step { flex: 1; background: #FBF6EC; border-radius: 14px;
-     padding: 14px; min-width: 0; }
-.bi-step .bi-k { font-size: 10.5px; }
-.bi-step b { display: block; font-size: 30px; font-weight: 800;
-     color: #1F2A24; margin: 6px 0 4px; line-height: 1; }
-.bi-step p { font-size: 12.5px; color: #5E655F; margin: 0; line-height: 1.4; }
+.bi-step { flex: 1; background: #FBF6EC; border-radius: 18px;
+     padding: 16px; min-width: 0; }
+.bi-step .bi-k { font-size: 11.5px; }
+.bi-step b { display: block; font-size: 34px; font-weight: 700;
+     color: #1F2A24; margin: 6px 0 4px; line-height: 1.2; }
+.bi-step p { font-size: 13px; color: #5E655F; margin: 0; line-height: 1.35; }
 .bi-step.kept { background: #E3F0E5; }
 .bi-step.kept b { color: #1E4D2B; }
 .bi-step.bad b { color: #B3261E; }
@@ -613,7 +622,24 @@ div[role="dialog"]:has(.st-key-bi-finder) > div:nth-child(2) {
 .st-key-bi-box-dataset-ask button { border-radius: 999px; }
 /* The title row's white buttons. */
 .st-key-dataset_load_button button, .st-key-dataset_reset_button button {
-     background: #FFFFFF; border-radius: 999px; }
+     background: #FFFFFF; border-radius: 999px; min-height: 0; height: 40px;
+     padding: 0 16px; }
+.st-key-dataset_load_button button p, .st-key-dataset_reset_button button p {
+     font-size: 14px; font-weight: 700; }
+.st-key-dataset_load_button [data-testid="stIconMaterial"],
+.st-key-dataset_reset_button [data-testid="stIconMaterial"] {
+     font-size: 15px; }
+/* Dataset's switch: each count in a small bubble, as the mockup. */
+.st-key-dataset_details label p span { background: rgba(31,42,36,.08)
+     !important; color: inherit !important; border-radius: 999px;
+     padding: 0 7px; font-size: 12px; margin-left: 4px; }
+.st-key-dataset_details label:has(input:checked) p span {
+     background: rgba(255,255,255,.2) !important; }
+.bi-none { display: flex; align-items: center; gap: 10px; font-size: 14px;
+     color: #1F2A24; margin: 4px 0; }
+.bi-none span { display: inline-flex; width: 26px; height: 26px;
+     border-radius: 50%; background: #E3F0E5; color: #1E4D2B;
+     align-items: center; justify-content: center; font-weight: 800; }
 /* Export (build log entry 270): the report preview as a sheet in two
    columns, the In the file list, and the two AI file cards. */
 .bi-sheet { border: 1px solid #E6DFD0; border-radius: 16px; padding: 18px; }

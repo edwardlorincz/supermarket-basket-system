@@ -572,8 +572,12 @@ class DatasetPage(Page):
                 st.radio("Details", [self.NAMES, self.LEFT_OUT],
                          horizontal=True, key="dataset_details",
                          label_visibility="collapsed",
+                         # The count in a small bubble, as the mockup
+                         # (Streamlit draws :gray-background[...] as a
+                         # span, which the page's style rounds).
                          format_func=lambda option: (
-                             option + "  " + str(counts[option])))
+                             option + " :gray-background["
+                             + str(counts[option]) + "]"))
             table = names
             if chosen == self.LEFT_OUT:
                 table = left_out
@@ -588,7 +592,8 @@ class DatasetPage(Page):
                         st.html('<div class="bi-tablebox">'
                                 + self._names_table(names) + '</div>')
                 elif len(left_out) == 0:
-                    st.write("No rows were left out.")
+                    st.html('<p class="bi-none"><span>✓</span>No rows were '
+                            'left out.</p>')
                 else:
                     st.html('<div class="bi-tablebox">'
                             + self._html_table(left_out, True) + '</div>')
@@ -596,23 +601,24 @@ class DatasetPage(Page):
                 affected = 0
                 for name in names:
                     affected = affected + name["Rows"]
-                side.html(self._panel(
-                    "Item names tidied", self._number(len(names)),
+                side.html(self._intro_panel(
+                    "Item names tidied",
                     "Names are trimmed and put in small letters, so "
                     "\"UHT-milk\" and \"uht-milk\" count as one item.", [
-                        ("Rows affected", self._number(affected))], [],
-                    "The file itself is not changed."))
+                        ("Names changed", self._number(len(names))),
+                        ("Rows affected", self._number(affected))], "", ""))
             else:
-                about = "No row needed fixing: every row was used."
+                about = ("Every row passed the checks, so nothing needs "
+                         "fixing in the file.")
                 if len(left_out) > 0:
                     about = ("Each row is listed with its line number in the "
                              "CSV and the reason. Fix those lines in the "
                              "file and load it again.")
-                side.html(self._panel(
-                    "Rows left out", self._number(len(left_out)), about, [
+                side.html(self._intro_panel(
+                    "Rows left out", about, [
+                        ("Rows left out", self._number(len(left_out))),
                         ("Rows in the file",
-                         self._number(report["rows_in_file"]))], [],
-                    "A row left out is not stored."))
+                         self._number(report["rows_in_file"]))], "", ""))
 
     def _names_table(self, names):
         """Return the names tidied as a table, each name as written."""

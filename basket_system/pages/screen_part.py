@@ -503,8 +503,8 @@ class ScreenPart:
     def _intro_panel(self, heading, intro, rows, small, hint):
         """Return a cream side panel that opens with a bold heading and a
         sentence saying what it counts, then label and value rows, a
-        small grey line under them (small, may be empty) and the hint,
-        as the Item links mockup draws its panels."""
+        small grey line under them (small, may be empty) and the hint
+        (may be empty), as the Item links mockup draws its panels."""
         shown = ('<div class="bi-side"><div class="bi-side-t">' + heading
                  + '</div><p class="bi-intro">' + intro + '</p><hr>')
         for label, value in rows:
@@ -512,6 +512,8 @@ class ScreenPart:
                      + '</span><b>' + value + '</b></div>')
         if small != "":
             shown = shown + '<p class="bi-hint bi-small">' + small + '</p>'
+        if hint == "":
+            return shown + '</div>'
         return shown + '<hr><p class="bi-hint">' + hint + '</p></div>'
 
     def _row_table(self, key, columns, rows, on_click):
