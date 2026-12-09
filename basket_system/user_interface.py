@@ -445,6 +445,80 @@ div[role="dialog"]:has(.st-key-bi-finder) > div:nth-child(2) {
 [data-baseweb="tab-list"] button[aria-selected="true"] p { color: #FFFFFF; }
 [data-baseweb="tab-highlight"], [data-baseweb="tab-border"] {
      display: none; }
+/* Records: the baskets as plain rows (build log entry 267). Columns
+   line up through a grid; only a line under each row; the items as
+   chips; a hidden button over each row makes all of it clickable. */
+.bi-rec { display: grid; grid-template-columns: 1.35fr .7fr 1fr .5fr 3.2fr;
+     gap: 12px; align-items: center; padding: 9px 8px; min-height: 40px;
+     border-bottom: 1px solid #EFE8DA; font-size: 14px; color: #1F2A24;
+     border-radius: 8px; }
+.bi-rec .n { text-align: right; padding-right: 6px; }
+.bi-rec .c i { font-style: normal; display: inline-block; font-size: 12.5px;
+     background: #FBF6EC; border: 1px solid #E6DFD0; border-radius: 999px;
+     padding: 1px 9px; margin: 1px 4px 1px 0; }
+.bi-rec-head { font-size: 12.5px; font-weight: 700; color: #5E655F;
+     border-bottom: 1px solid #E6DFD0; min-height: 0; border-radius: 0; }
+.bi-rec.on { background: #E3F0E5; }
+[class*="st-key-bi-rec-row-"] { position: relative; gap: 0; }
+[class*="st-key-bi-rec-row-"]:hover .bi-rec:not(.on) { background: #FBF8F1; }
+[class*="st-key-rec_open_"] { position: absolute !important; inset: 0;
+     margin: 0; z-index: 1; width: 100% !important; height: 100%; }
+[class*="st-key-rec_open_"] [data-testid="stButton"],
+[class*="st-key-rec_open_"] button { width: 100% !important;
+     height: 100% !important; opacity: 0; cursor: pointer; }
+/* Previous and Next under the table. */
+[class*="st-key-bi-pager-"] { margin-top: 6px; flex-wrap: nowrap; }
+[class*="st-key-bi-pager-"] > div:first-child { flex: 1 1 auto !important; }
+[class*="st-key-bi-pager-"] button { border-radius: 999px; min-height: 0;
+     padding: 5px 14px; }
+/* The chosen basket's ✕: the panel's top right corner. */
+.st-key-bi-basket-panel { position: relative; }
+.st-key-records_close { position: absolute; top: 12px; right: 12px;
+     z-index: 2; width: auto !important; }
+.st-key-records_close button { background: #FFFFFF; border-radius: 50%;
+     width: 30px; height: 30px; min-height: 0; padding: 0; }
+.st-key-records_close button p { display: none; }
+/* The Add / Update form in the side panel (build note 20): white
+   fields on the cream, the ✕ in the top right corner. */
+.st-key-bi-sidebox-form { position: relative; padding: 20px !important; }
+.st-key-form_close { position: absolute; top: 14px; right: 14px; z-index: 2;
+     width: auto !important; }
+.st-key-form_close button { background: #FFFFFF; border-radius: 50%;
+     width: 32px; height: 32px; min-height: 0; padding: 0; }
+.st-key-form_close button p { display: none; }
+.bi-form-t { font-size: 20px !important; margin: 2px 0 4px !important; }
+.st-key-bi-sidebox-form [data-testid="stWidgetLabel"] p,
+.bi-form-l { font-size: 13px; font-weight: 700; color: #1F2A24; }
+.st-key-bi-sidebox-form input,
+.st-key-bi-sidebox-form [data-baseweb="select"] > div,
+.st-key-bi-sidebox-form [data-baseweb="input"] {
+     background: #FFFFFF !important; border-radius: 12px; }
+.st-key-bi-sidebox-form [data-testid="stBaseButton-tertiary"] p {
+     color: #2F6B3F; font-weight: 700; }
+.st-key-bi-sidebox-form [data-testid="stBaseButton-tertiary"] {
+     justify-content: flex-start; padding-left: 0; }
+.st-key-bi-sidebox-form [data-testid="stNumberInput"] {
+     width: 100% !important; background: #FFFFFF; border: 1px solid #E6DFD0;
+     border-radius: 12px; padding: 0 10px; min-height: 40px; }
+.st-key-bi-sidebox-form [data-testid="stNumberInputStepDown"],
+.st-key-bi-sidebox-form [data-testid="stNumberInputStepUp"] {
+     display: none !important; }
+.st-key-bi-sidebox-form [data-testid="stNumberInputField"] {
+     text-align: left; width: 100%; font-weight: 700; }
+.st-key-bi-sidebox-form [data-testid="stBaseButton-primary"],
+.st-key-bi-sidebox-form [data-testid="stBaseButton-secondary"] {
+     border-radius: 999px; padding: 6px 18px; }
+/* Delete: a soft red box in the side panel, Confirm delete in red on one
+   line. */
+.st-key-bi-delete-ask { background: #FCEDE9; border-radius: 14px;
+     padding: 14px; }
+.st-key-bi-delete-ask p { font-size: 14px; color: #1F2A24; margin: 0; }
+.st-key-records_confirm_delete button { background: #B3261E !important;
+     border-color: #B3261E !important; border-radius: 999px;
+     white-space: nowrap; padding: 6px 16px; }
+.st-key-records_confirm_delete button p { white-space: nowrap; }
+.st-key-records_cancel_delete button { border-radius: 999px;
+     background: #FFFFFF; padding: 6px 16px; }
 /* Records: the tables sit straight on the white panel, with no frame. */
 .st-key-bi-box-records [data-testid="stDataFrame"] > div,
 .st-key-bi-box-lines [data-testid="stDataFrame"] > div {

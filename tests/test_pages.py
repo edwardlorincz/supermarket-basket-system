@@ -197,17 +197,35 @@ class PageTestCase(unittest.TestCase):
         return tiles
 
     def select_first_basket(self, app):
-        """Click a cell in the first row of the Records table.
+        """Click the first row of the Records table (its hidden
+        button)."""
+        code = self.repository().find_baskets(Filter())[0]["basket_code"]
+        return [item for item in app.button
+                if item.key == "rec_open_" + code][0].click()
 
-        AppTest cannot click a table, so the click is put where the
-        table keeps it. It lasts one run, so it is put back before each
-        later press of a button in the basket panel.
-        """
-        app.session_state["records_table_0"] = {
-            "selection": {"rows": [], "columns": [],
-                          "cells": [[0, "Contents"]]},
-        }
-        return app
+    def basket_rows(self, app):
+        """Return the Records rows shown, each as its cells' text."""
+        rows = []
+        for item in app.get("html"):
+            body = item.proto.body
+            if body.startswith('<div class="bi-rec') and (
+                    "bi-rec-head" not in body):
+                cells = body.split("<span")[1:]
+                rows.append([cell.split(">", 1)[1].split("</span>")[0]
+                             for cell in cells[:4]])
+        return rows
+
+    def line_rows(self, app):
+        """Return the Basket lines rows shown, each as its cells' text."""
+        for item in app.get("html"):
+            body = item.proto.body
+            if body.startswith('<div class="bi-tablebox">'):
+                rows = []
+                for row in body.split("<tr>")[2:]:
+                    rows.append([cell.split(">", 1)[1].split("</td>")[0]
+                                 for cell in row.split("<td")[1:]])
+                return rows
+        return []
 
 
 class TestEmptiedDatabase(PageTestCase):
@@ -359,10 +377,10 @@ class TestEveryPageDraws(PageTestCase):
                         in captions)
         text = " ".join(item.proto.body for item in app.get("html"))
         self.assertTrue(">Newest baskets first<" in text)
-        # Ten rows at first, newest first; All shows every basket.
-        self.assertEqual(len(app.dataframe[0].value), 10)
-        self.assertEqual(list(app.dataframe[0].value["Date"])[0],
-                         "2015-12-30")
+        # Ten rows at first, newest first.
+        rows = self.basket_rows(app)
+        self.assertEqual(len(rows), 10)
+        self.assertEqual(rows[0][2], "2015-12-30")
 
     def test_dataset(self):
         app = self.open("Dataset")
@@ -1026,15 +1044,20 @@ class TestBasketLines(PageTestCase):
     def test_every_line_of_every_basket(self):
         app = self.lines_view(self.open("Records"))
         self.no_errors(app)
-        table = app.dataframe[0].value
-        self.assertEqual(list(table.columns),
-                         ["Basket", "Member", "Date", "Item", "Quantity"])
-        self.assertEqual(len(table), 10)
         text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue("<th>Basket</th><th>Member</th><th>Date</th>"
+                        "<th>Item</th>" in text.replace(' class="n"', ""))
+        self.assertEqual(len(self.line_rows(app)), 10)
         self.assertTrue('<b>38,765</b>' in text)
+        # At most 100 at once; Next shows the next ones.
         [item for item in app.button
          if item.key == "lines_rows_all"][0].click().run()
-        self.assertEqual(len(app.dataframe[0].value), 38006)
+        self.assertEqual(len(self.line_rows(app)), 100)
+        self.assertTrue("Lines 1 to 100 of 38,006." in
+                        [item.value for item in app.caption])
+        self.button(app, "Next").click().run()
+        self.assertTrue("Lines 101 to 200 of 38,006." in
+                        [item.value for item in app.caption])
         captions = [item.value for item in app.caption]
         self.assertTrue("38,006 basket lines in 14,963 baskets." in captions)
 
@@ -1048,9 +1071,9 @@ class TestBasketLines(PageTestCase):
             lines = lines + len(basket["items"])
         app = self.lines_view(app)
         self.no_errors(app)
-        table = app.dataframe[0].value
-        self.assertEqual(len(table), min(lines, 10))
-        self.assertEqual(set(table["Member"]), {"1808"})
+        rows = self.line_rows(app)
+        self.assertEqual(len(rows), min(lines, 10))
+        self.assertEqual(set(row[1] for row in rows), {"1808"})
         captions = " ".join(item.value for item in app.caption)
         self.assertTrue("Every line of the " + str(len(baskets))
                         + " baskets that pass the filters" in captions)
@@ -1066,14 +1089,54 @@ class TestBasketLines(PageTestCase):
         app = self.lines_view(self.open("Records"))
         app = app.radio(key="records_view").set_value("Baskets").run()
         self.no_errors(app)
-        self.assertEqual(len(app.dataframe[0].value), 10)
+        self.assertEqual(len(self.basket_rows(app)), 10)
         [item for item in app.button
          if item.key == "records_rows_all"][0].click().run()
-        self.assertEqual(len(app.dataframe[0].value), 14963)
+        self.assertEqual(len(self.basket_rows(app)), 100)
 
 
 class TestRecordsActions(PageTestCase):
     """Adding, updating and deleting baskets through the Records page."""
+
+    def html(self, app):
+        """Return everything the page drew with st.html, as one text."""
+        return " ".join(item.proto.body for item in app.get("html"))
+
+    def test_a_clicked_row_is_green_and_the_cross_closes_it(self):
+        app = self.select_first_basket(self.open("Records")).run()
+        self.assertEqual(self.html(app).count('<div class="bi-rec on">'), 1)
+        [item for item in app.button
+         if item.key == "records_close"][0].click().run()
+        self.assertEqual(self.html(app).count('<div class="bi-rec on">'), 0)
+        self.assertTrue(">Baskets<" in self.html(app))
+
+    def test_clicking_the_row_again_goes_back(self):
+        app = self.select_first_basket(self.open("Records")).run()
+        app = self.select_first_basket(app).run()
+        self.assertEqual(self.html(app).count('<div class="bi-rec on">'), 0)
+
+    def test_update_opens_the_form_in_the_side_panel(self):
+        app = self.select_first_basket(self.open("Records")).run()
+        app = self.button(app, "Update").click().run()
+        self.no_errors(app)
+        first = self.repository().find_baskets(Filter())[0]
+        self.assertTrue(">Update basket<" in self.html(app))
+        self.assertEqual(self.widget(app.text_input, "form_", "_member")
+                         .value, str(first["member_number"]))
+        app = self.button(app, "Cancel").click().run()
+        self.assertFalse(">Update basket<" in self.html(app))
+
+    def test_delete_asks_in_the_side_panel(self):
+        app = self.select_first_basket(self.open("Records")).run()
+        app = self.button(app, "Delete").click().run()
+        self.assertTrue("It cannot be undone." in self.html(app))
+        app = self.button(app, "Cancel").click().run()
+        self.assertFalse("It cannot be undone." in self.html(app))
+        self.assertEqual(self.repository().count_baskets(), 14963)
+        app = self.button(app, "Delete").click().run()
+        app = self.button(app, "Confirm delete").click().run()
+        self.no_errors(app)
+        self.assertEqual(self.repository().count_baskets(), 14962)
 
     def test_selecting_a_basket_shows_it(self):
         app = self.select_first_basket(self.open("Records")).run()
@@ -1166,7 +1229,7 @@ class TestRecordsActions(PageTestCase):
         path = os.path.join(self.folder.name, "activity.log")
         os.remove(path)
         os.mkdir(path)
-        app = self.button(app, "Confirm").click().run()
+        app = self.button(app, "Confirm delete").click().run()
         self.assertEqual(self.repository().count_baskets(), 14962)
         self.assertTrue(app.session_state["log_problem"].startswith(
             "The activity log could not be written"))
@@ -1236,8 +1299,9 @@ class TestRecordsActions(PageTestCase):
 
     def test_deleting_a_basket(self):
         app = self.open("Delete pop-up")
-        self.assertTrue("It cannot be undone." in app.markdown[0].value)
-        app = self.button(app, "Confirm").click().run()
+        text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue("It cannot be undone." in text)
+        app = self.button(app, "Confirm delete").click().run()
         self.no_errors(app)
         self.assertEqual(self.repository().count_baskets(), 14962)
 
@@ -1594,7 +1658,7 @@ class TestOtherPageActions(PageTestCase):
 
     def test_a_change_appears_in_the_activity_log(self):
         app = self.open("Delete pop-up")
-        self.button(app, "Confirm").click().run()
+        self.button(app, "Confirm delete").click().run()
         app = self.open("Activity log")
         self.no_errors(app)
         self.assertEqual(self.metrics(app)["Changes to baskets"], "1")
