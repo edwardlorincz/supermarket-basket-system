@@ -298,6 +298,90 @@ header[data-testid="stHeader"] { background: transparent !important;
 .bi-tl small { display: block; font-size: 12px; color: #5E655F; }
 .bi-tl.on { background: #E3F0E5; }
 .bi-tl.on code { color: #1E4D2B; }
+/* The builder's choices: a white box that opens a list with a line
+   under each option. */
+.bi-choice-l { font-size: 13px; font-weight: 600; color: #1F2A24;
+     margin: 0 0 -6px; }
+[class*="st-key-bi-choice-"] button { width: 100%; background: #FFFFFF;
+     border: 1px solid #E6DFD0; border-radius: 12px; min-height: 40px;
+     justify-content: space-between; font-weight: 500; }
+[class*="st-key-bi-choice-"] button { justify-content: space-between
+     !important; padding: 0 12px; }
+[class*="st-key-bi-choice-"] button [data-testid="stMarkdownContainer"] {
+     flex: 1; text-align: left; }
+[class*="st-key-bi-choice-"] button p { font-size: 14px; }
+/* The builder's Rows: a white box, minus, the number and plus. */
+[class*="st-key-bi-box-"] .st-key-qb_rows [data-testid="stNumberInput"] {
+     width: 100% !important; background: #FFFFFF; border: 1px solid #E6DFD0;
+     border-radius: 12px; padding: 5px 6px; }
+[class*="st-key-bi-box-"] .st-key-qb_rows [data-testid="stNumberInputContainer"] {
+     width: 100%; justify-content: space-between; }
+[class*="st-key-bi-box-"] .st-key-qb_rows [data-testid="stNumberInputStepDown"],
+[class*="st-key-bi-box-"] .st-key-qb_rows [data-testid="stNumberInputStepUp"] {
+     background-color: #FBF6EC !important; }
+div[data-testid="stPopoverBody"] { background: #FFFFFF; padding: 6px;
+     border-radius: 14px; border: 1px solid #E6DFD0; min-width: 240px; }
+div[data-testid="stPopoverBody"] [data-testid="stRadio"] [role="radiogroup"] {
+     gap: 2px; }
+div[data-testid="stPopoverBody"] [data-testid="stRadio"] label {
+     padding: 8px 10px; border-radius: 10px; width: 100%; margin: 0; }
+div[data-testid="stPopoverBody"] [data-testid="stRadio"] label > div:first-child {
+     display: none; }
+div[data-testid="stPopoverBody"] [data-testid="stRadio"] label:hover {
+     background: #FBF6EC; }
+div[data-testid="stPopoverBody"] [data-testid="stRadio"] label p {
+     font-weight: 700; color: #1F2A24; font-size: 14px; }
+div[data-testid="stPopoverBody"] [data-testid="stCaptionContainer"] p {
+     font-weight: 400 !important; color: #5E655F !important;
+     font-size: 12.5px !important; }
+div[data-testid="stPopoverBody"] [data-testid="stRadio"] label:has(input:checked) {
+     background: #F4EFE3; }
+div[data-testid="stPopoverBody"] [data-testid="stRadio"] label:has(input:checked) p {
+     color: #2F6B3F; font-weight: 700; }
+/* Find a query: the mockup's search pop-up. A white panel, the search
+   on top over a line, the list on the left as plain rows (the chosen
+   one cream), the preview on the right. */
+div[role="dialog"]:has(.st-key-bi-finder) { background: #FFFFFF;
+     border-radius: 22px; padding-top: 0; }
+div[role="dialog"]:has(.st-key-bi-finder) > div:first-child,
+div[role="dialog"]:has(.st-key-bi-finder) > button[aria-label="Close"] {
+     display: none !important; }
+.st-key-bi-finder { gap: 0; margin: 0 -24px -24px; }
+.st-key-bi-finder [data-testid="stTextInput"] { border-bottom: 1px solid
+     #E6DFD0; padding: 4px 10px 8px; }
+.st-key-bi-finder [data-testid="stTextInput"] [data-baseweb="input"],
+.st-key-bi-finder [data-testid="stTextInput"] [data-baseweb="base-input"] {
+     border: none !important; background: #FFFFFF !important;
+     box-shadow: none !important; font-size: 16px; }
+.st-key-bi-finder [data-testid="stHorizontalBlock"] { gap: 0; }
+.st-key-bi-finder [data-testid="stColumn"]:first-child { padding: 18px 8px
+     8px; border-right: 1px solid #E6DFD0; }
+.st-key-bi-finder [data-testid="stRadio"] > label p { font-size: 12px;
+     font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+     color: #5E655F; padding-left: 12px; }
+.st-key-bi-finder [data-testid="stRadio"] [role="radiogroup"] { gap: 4px; }
+.st-key-bi-finder [data-baseweb="radio"] { padding: 9px 12px;
+     border-radius: 12px; width: 100%; margin: 0; }
+.st-key-bi-finder [data-baseweb="radio"] > div:first-child { display: none; }
+.st-key-bi-finder [data-baseweb="radio"] p { font-weight: 700;
+     font-size: 14.5px; color: #1F2A24; }
+.st-key-bi-finder [data-baseweb="radio"] [data-testid="stCaptionContainer"] p {
+     font-weight: 400; font-size: 13px; color: #5E655F; }
+.st-key-bi-finder [data-baseweb="radio"]:has(input:checked) {
+     background: #F7F1E3; }
+.st-key-bi-finder [data-baseweb="radio"]:hover { background: #FBF6EC; }
+.st-key-bi-finder-preview { padding: 18px 20px 20px; }
+.bi-fp-t { font-size: 17px; font-weight: 800; color: #1F2A24; }
+.bi-fp-s { font-size: 13.5px; color: #5E655F; margin: 2px 0 0; }
+.st-key-bi-finder-preview [data-testid="stCode"] pre { background: #FBF8F1
+     !important; border: 1px solid #E6DFD0; border-radius: 12px; }
+.st-key-bi-finder-preview [data-testid="stCode"] code { color: #1F2A24
+     !important; font-size: 12px; }
+.bi-reads { font-size: 13px; color: #5E655F; }
+.bi-reads code { font-family: ui-monospace, Menlo, monospace;
+     font-size: 12.5px; background: #FBF6EC; border: 1px solid #E6DFD0;
+     border-radius: 999px; padding: 3px 9px; margin-left: 6px;
+     color: #1F2A24; }
 .bi-sum { background: #FFFFFF; border: 1px dashed #E6DFD0;
      border-radius: 12px; padding: 10px 12px; font-size: 13.5px;
      line-height: 1.45; color: #1F2A24; }

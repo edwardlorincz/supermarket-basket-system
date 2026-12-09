@@ -558,9 +558,14 @@ class TestSqlRedesign(PageTestCase):
             "SELECT items.name, COUNT(DISTINCT transactions.id) AS baskets"))
         self.assertTrue("Counts baskets for each item, highest first, "
                         "top 10." in self.html(app))
-        app.selectbox(key="qb_group").select("Total only").run()
-        app.selectbox(key="qb_only").select("One year").run()
-        app.selectbox(key="qb_year").select("2014").run()
+        # Each choice has its line under it, as in the mockup.
+        self.assertEqual(list(app.radio(key="qb_count").proto.captions),
+                         ["How many shopping trips",
+                          "Total quantity, repeats included",
+                          "How many different shoppers"])
+        app.radio(key="qb_group").set_value("Total only").run()
+        app.radio(key="qb_only").set_value("One year").run()
+        app.radio(key="qb_year").set_value("2014").run()
         self.assertTrue(">Built with the query builder<" in self.html(app))
         app = self.button(app, "Run query").click().run()
         self.no_errors(app)
@@ -569,15 +574,15 @@ class TestSqlRedesign(PageTestCase):
     def test_the_builder_says_why_it_cannot_write_a_query(self):
         app = self.open("SQL queries")
         self.button(app, "Build a query").click().run()
-        app.selectbox(key="qb_group").select("Member").run()
-        app.selectbox(key="qb_count").select("Members").run()
+        app.radio(key="qb_group").set_value("Member").run()
+        app.radio(key="qb_count").set_value("Members").run()
         self.assertTrue(app.error[0].value.startswith(
             "Counting members for each member"))
 
     def test_a_long_result_shows_ten_rows_and_all(self):
         app = self.open("Find a query pop-up")
         app.radio(key="sql_pick").set_value("Baskets on each day").run()
-        app = self.button(app, "Use and run").click().run()
+        app = self.button(app, "Use and run ▶").click().run()
         self.no_errors(app)
         text = self.html(app)
         self.assertTrue("10 of 728" in text)
@@ -1339,7 +1344,7 @@ class TestOtherPageActions(PageTestCase):
         Use this query (or Use and run); return the SQL page."""
         app = self.open("Find a query pop-up")
         app.radio(key="sql_pick").set_value(name).run()
-        label = "Use and run" if run else "Use this query"
+        label = "Use and run ▶" if run else "Use this query"
         return self.button(app, label).click().run()
 
     def has_result(self, app):

@@ -228,9 +228,10 @@ class SqlPage(Page):
 
     def _open_finder(self):
         """Open the Find a query pop-up."""
-        @st.dialog("Find a query", width="large")
+        @st.dialog("Find a query", width="medium")
         def finder():
-            self._find_pop_up()
+            with st.container(key="bi-finder"):
+                self._find_pop_up()
         finder()
 
     def _find_pop_up(self):
@@ -238,7 +239,8 @@ class SqlPage(Page):
         of the one picked with "Use this query" and "Use and run"."""
         search = st.text_input(
             "Search", placeholder="Search ready-made queries, e.g. milk or "
-            "members", key="sql_find", label_visibility="collapsed")
+            "members", key="sql_find", label_visibility="collapsed",
+            icon=":material/search:")
         words = search.lower().strip()
         names = []
         for name in self.EXAMPLE_QUERIES:
@@ -250,7 +252,7 @@ class SqlPage(Page):
             st.info("No ready-made query matches. Try another word, or "
                     "build one.")
             return
-        listed, preview = st.columns([1, 1.4], gap="large")
+        listed, preview = st.columns([1, 1.75], gap=None)
         heading = "Popular"
         if words != "":
             heading = (str(len(names)) + " of "
@@ -260,19 +262,19 @@ class SqlPage(Page):
             captions=[self.EXAMPLE_ABOUT[name] for name in names])
         if picked is None:
             picked = names[0]
-        with preview:
-            st.html('<div class="bi-side-t">' + self._name(picked) + '</div>'
-                    '<p class="bi-hint">' + self.EXAMPLE_ABOUT[picked]
+        with preview.container(key="bi-finder-preview"):
+            st.html('<div class="bi-fp-t">' + self._name(picked) + '</div>'
+                    '<p class="bi-fp-s">' + self.EXAMPLE_ABOUT[picked]
                     + '</p>')
-            st.code(self.EXAMPLE_QUERIES[picked], language="sql")
-            st.caption("Reads: " + ", ".join(
-                self._tables_read(self.EXAMPLE_QUERIES[picked])))
+            st.code(self.EXAMPLE_QUERIES[picked], language=None)
+            st.html('<div class="bi-reads">Reads: ' + "".join(
+                '<code>' + table + '</code>' for table in
+                self._tables_read(self.EXAMPLE_QUERIES[picked])) + '</div>')
             with st.container(horizontal=True):
                 if st.button("Use this query", type="primary",
                              key="sql_use"):
                     self._use_example(picked, False)
-                if st.button("Use and run", icon=":material/play_arrow:",
-                             key="sql_use_run"):
+                if st.button("Use and run ▶", key="sql_use_run"):
                     self._use_example(picked, True)
 
     def _use_example(self, name, run):
@@ -293,6 +295,24 @@ class SqlPage(Page):
         if building:
             self._apply_build()
 
+    # What each of the builder's choices means, shown under it in its
+    # list (the mockup's wording).
+    CHOICE_ABOUT = {
+        "Baskets": "How many shopping trips",
+        "Items bought": "Total quantity, repeats included",
+        "Members": "How many different shoppers",
+        "Item": "One row per item",
+        "Member": "One row per member",
+        "Day": "One row per day",
+        "Total only": "A single number",
+        "One item": "Baskets with that item",
+        "One member": "That member's baskets",
+        "One year": "2014 or 2015",
+        "Highest first": "Biggest numbers at the top",
+        "Lowest first": "Smallest numbers at the top",
+        "In order": "Ignore the count when sorting",
+    }
+
     def _builder_panel(self):
         """Show the builder's choices in the side panel. Each change
         writes the query into the box at once."""
@@ -300,30 +320,33 @@ class SqlPage(Page):
             st.html('<div class="bi-side"><div class="bi-side-t">Build a '
                     'query</div></div>')
             first, second = st.columns(2)
-            first.selectbox("Count", list(QueryBuilder.COUNTS),
-                            key="qb_count", on_change=self._apply_build)
-            second.selectbox("For each", list(QueryBuilder.GROUPS),
-                             key="qb_group", on_change=self._apply_build)
+            with first:
+                self._choice("Count", "qb_count", list(QueryBuilder.COUNTS))
+            with second:
+                self._choice("For each", "qb_group",
+                             list(QueryBuilder.GROUPS))
             only, value = st.columns(2)
-            chosen = only.selectbox("Only include", QueryBuilder.ONLY,
-                                    key="qb_only",
-                                    on_change=self._apply_build)
+            with only:
+                chosen = self._choice("Only include", "qb_only",
+                                      QueryBuilder.ONLY)
             with value:
                 self._builder_value(chosen)
             group = st.session_state.get("qb_group", "Item")
             if QueryBuilder.GROUPS[group] is not None:
                 sort, rows = st.columns(2)
-                sorts = QueryBuilder.SORTS
-                sort.selectbox(
-                    "Sort", sorts, key="qb_sort",
-                    format_func=lambda option: (
-                        self._builder.order_name(group)
-                        if option == "In order" else option),
-                    on_change=self._apply_build)
-                rows.number_input("Rows to show", min_value=1,
-                                  max_value=QueryBuilder.MOST_ROWS,
-                                  value=self.FIRST_ROWS, step=1,
-                                  key="qb_rows", on_change=self._apply_build)
+                with sort:
+                    self._choice("Sort", "qb_sort", QueryBuilder.SORTS,
+                                 lambda option: (
+                                     self._builder.order_name(group)
+                                     if option == "In order" else option))
+                with rows:
+                    st.html('<div class="bi-choice-l">Rows</div>')
+                    st.number_input("Rows", min_value=1,
+                                    max_value=QueryBuilder.MOST_ROWS,
+                                    value=self.FIRST_ROWS, step=1,
+                                    key="qb_rows",
+                                    label_visibility="collapsed",
+                                    on_change=self._apply_build)
             problem = st.session_state.get("sql_build_problem")
             if problem is not None:
                 st.error(self._plain(problem))
@@ -334,22 +357,54 @@ class SqlPage(Page):
                         + '</div>')
             st.caption("The query box updates as you choose.")
 
+    def _choice(self, label, key, options, shown=str, about=None):
+        """Show one of the builder's choices as the mockup draws it: a
+        box with the chosen option that opens a list, each option with a
+        short line under it saying what it means. Returns the option
+        chosen. (Streamlit's own drop-down list has no room for the
+        line, so the list is a radio inside a pop-out.)"""
+        if about is None:
+            about = self.CHOICE_ABOUT
+        chosen = st.session_state.get(key, options[0])
+        if chosen not in options:
+            chosen = options[0]
+            st.session_state[key] = chosen
+        st.html('<div class="bi-choice-l">' + label + '</div>')
+        with st.container(key="bi-choice-" + key):
+            with st.popover(shown(chosen), width="stretch"):
+                st.radio(label, options, key=key, format_func=shown,
+                         captions=[about.get(option, "")
+                                   for option in options],
+                         label_visibility="collapsed",
+                         on_change=self._apply_build)
+        return st.session_state.get(key, chosen)
+
     def _builder_value(self, chosen):
         """Show the box for the item, member or year to include."""
         if chosen == "One item":
+            st.html('<div class="bi-choice-l">Which item?</div>')
             st.selectbox("Which item?", self._item_names(), index=None,
-                         placeholder="Which item?", key="qb_item",
+                         placeholder="Choose an item", key="qb_item",
+                         label_visibility="collapsed",
                          on_change=self._apply_build)
         elif chosen == "One member":
+            st.html('<div class="bi-choice-l">Which member?</div>')
             st.text_input("Which member?", placeholder="1000 to 9999",
-                          key="qb_member", on_change=self._apply_build)
+                          key="qb_member", label_visibility="collapsed",
+                          on_change=self._apply_build)
         elif chosen == "One year":
-            st.selectbox("Which year?", self._years(), index=None,
-                         placeholder="Which year?", key="qb_year",
-                         on_change=self._apply_build)
+            years = self._years()
+            if len(years) == 0:
+                return
+            about = {}
+            for year in years:
+                about[year] = self._count(years[year], "basket")
+            self._choice("Which year?", "qb_year", list(years), about=about)
         else:
+            st.html('<div class="bi-choice-l">Value</div>')
             st.text_input("Value", value="", disabled=True,
-                          placeholder="–", key="qb_none")
+                          placeholder="–", key="qb_none",
+                          label_visibility="collapsed")
 
     def _builder_choices(self):
         """Return the builder's choices, in the order QueryBuilder takes
@@ -362,6 +417,13 @@ class SqlPage(Page):
             value = st.session_state.get("qb_member")
         elif only == "One year":
             value = st.session_state.get("qb_year")
+            if value is None:
+                # The first year until another is chosen, so the query
+                # is written as soon as One year is picked.
+                years = list(self._years())
+                if len(years) > 0:
+                    value = years[0]
+                    st.session_state["qb_year"] = value
         return (st.session_state.get("qb_count", "Baskets"),
                 st.session_state.get("qb_group", "Item"), only, value,
                 st.session_state.get("qb_sort", "Highest first"),
@@ -391,16 +453,17 @@ class SqlPage(Page):
         return [row[0] for row in result["rows"]]
 
     def _years(self):
-        """Return the years that have baskets, for the builder."""
+        """Return the years that have baskets, each with how many
+        baskets it has, in order, for the builder."""
         try:
             result = self._basket_repository.run_select(
-                "SELECT date FROM transactions GROUP BY date")
+                "SELECT date, COUNT(*) AS baskets FROM transactions "
+                "GROUP BY date ORDER BY date")
         except (BasketRepositoryError, DatabaseManagerError):
-            return []
-        years = []
-        for row in result["rows"]:
-            if row[0][:4] not in years:
-                years.append(row[0][:4])
+            return {}
+        years = {}
+        for date, baskets in result["rows"]:
+            years[date[:4]] = years.get(date[:4], 0) + baskets
         return years
 
     # The result
