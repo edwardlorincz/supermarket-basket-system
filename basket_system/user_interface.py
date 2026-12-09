@@ -753,14 +753,15 @@ div[data-testid="stPopoverBody"]:has([class*="st-key-bi-log-tick-"])
    the funnel in black) and no arrow; the green main buttons are pills. */
 button[data-testid="stBaseButton-primary"],
 [data-testid="stDownloadButton"] button[kind="primary"] {
-     border-radius: 999px !important; padding: 10px 18px !important; }
+     border-radius: 999px !important; padding: 0 18px !important;
+     height: 40px; min-height: 40px !important; }
 button[data-testid="stBaseButton-primary"] p,
 [data-testid="stDownloadButton"] button[kind="primary"] p {
      font-weight: 700 !important; font-size: 14px; }
 [data-testid="stPopoverButton"]:has([data-testid="stIconMaterial"]) {
      background: #FFFFFF !important; border: 1px solid #E6DFD0 !important;
-     border-radius: 999px !important; padding: 8px 15px !important;
-     min-height: 0 !important; gap: 8px; }
+     border-radius: 999px !important; padding: 0 16px !important;
+     height: 40px; min-height: 40px !important; gap: 7px !important; }
 [data-testid="stPopoverButton"]:has([data-testid="stIconMaterial"]) p {
      font-weight: 700 !important; font-size: 13.5px; }
 [data-testid="stPopoverButton"]:has([data-testid="stIconMaterial"])
@@ -769,6 +770,13 @@ button[data-testid="stBaseButton-primary"] p,
      no-repeat; margin-right: 0 !important; }
 [data-testid="stPopoverButton"]:has([data-testid="stIconMaterial"])
      > div:last-child:not(:has(p)) { display: none; }
+/* The funnel's holder: only as wide as the funnel, so it sits 7 px from
+   the word, as in the mockup. */
+[data-testid="stPopoverButton"]:has([data-testid="stIconMaterial"])
+     > span:first-child, [data-testid="stPopoverButton"]:has(
+     [data-testid="stIconMaterial"]) span:has(> [data-testid="stIconMaterial"])
+     { width: 13px !important; min-width: 0 !important;
+     margin: 0 !important; }
 /* Records: the tables sit straight on the white panel, with no frame. */
 .st-key-bi-box-records [data-testid="stDataFrame"] > div,
 .st-key-bi-box-lines [data-testid="stDataFrame"] > div {
