@@ -207,8 +207,20 @@ header[data-testid="stHeader"] { background: transparent !important;
 /* The logo: big enough to read the name. */
 [data-testid="stHeaderLogo"] { height: 40px !important; width: auto !important;
      max-width: none !important; }
-/* A section's controls: one row of pills at the right. */
-[class*="st-key-bi-controls-"] { gap: 8px; flex-wrap: nowrap; }
+/* A section's controls: one row of pills in the top right corner, each
+   only as wide as it needs, 8 px apart. */
+[class*="st-key-bi-controls-"] { gap: 8px; flex-wrap: nowrap;
+     justify-content: flex-end; }
+[class*="st-key-bi-controls-"] > div { width: auto !important;
+     flex: 0 0 auto !important; }
+/* The number in Rows to show sits on the pill's cream, not on white. */
+[class*="st-key-bi-box-"] [data-testid="stNumberInputContainer"] *,
+[class*="st-key-bi-box-"] [data-testid="stNumberInputContainer"] {
+     background-color: transparent !important; box-shadow: none !important;
+     border-color: transparent !important; }
+[class*="st-key-bi-box-"] [data-testid="stNumberInputStepDown"],
+[class*="st-key-bi-box-"] [data-testid="stNumberInputStepUp"] {
+     background-color: #FFFFFF !important; }
 /* A page's main button sits at the right end of the title row. */
 .st-key-bi-header-action { align-items: flex-end; }
 """

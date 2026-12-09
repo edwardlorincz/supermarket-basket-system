@@ -819,7 +819,7 @@ class OverviewPage(Page):
         links to, and return the two columns on the right for its
         controls."""
         label = dict(self.SECTIONS)[anchor]
-        head, right = st.columns([3, 2], vertical_alignment="center")
+        head, right = st.columns([3, 2], vertical_alignment="top")
         head.html('<div class="bi-sec-head" id="bi-' + anchor + '">'
                   '<div class="bi-k">' + label + '</div><h2>'
                   + self._name(title) + '</h2></div>')
