@@ -133,8 +133,7 @@ class ScreenPart:
         if pages is None:
             st.caption(label)
             return
-        st.page_link(pages[title], label=label,
-                     icon=":material/arrow_forward:")
+        st.page_link(pages[title], label=label + " →")
 
     def _show_chart(self, chart):
         """Show a chart across the width of its column."""
@@ -260,11 +259,31 @@ class ScreenPart:
         if len(rows) > 0:
             shown = shown + '<hr>'
             for label, value in rows:
-                shown = (shown + '<div class="bi-row"><span>' + label
-                         + '</span><b>' + value + '</b></div>')
+                # A row with no value starts a group, such as "Most often
+                # bought with"; an empty one draws a line.
+                if value is None and label == "":
+                    shown = shown + '<hr>'
+                elif value is None:
+                    shown = shown + '<div class="bi-sub">' + label + '</div>'
+                else:
+                    shown = (shown + '<div class="bi-row"><span>' + label
+                             + '</span><b>' + value + '</b></div>')
         for note in notes:
             shown = shown + '<hr><p>' + note + '</p>'
         return shown + '<hr><p class="bi-hint">' + hint + '</p></div>'
+
+    def _side_with_buttons(self, key, panel, buttons):
+        """Show a side panel with buttons inside it (build note 13): the
+        panel's text, then the buttons drawn by buttons (a function),
+        then the panel's grey hint last. A panel drawn as HTML cannot
+        hold buttons, so the cream box is a Streamlit container, found by
+        its key ("bi-sidebox-..."), with the text above and below the
+        buttons."""
+        body, hint = panel.split('<hr><p class="bi-hint">')
+        with st.container(key="bi-sidebox-" + key, gap="small"):
+            st.html(body + '</div>')
+            buttons()
+            st.html('<div class="bi-side"><hr><p class="bi-hint">' + hint)
 
     def _name(self, text):
         """Return an item name or other text made safe to put in HTML,

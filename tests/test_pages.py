@@ -461,7 +461,15 @@ class TestStatisticsRedesign(PageTestCase):
         self.no_errors(app)
         text = self.html(app)
         self.assertTrue("1 of 167" in text)
-        self.assertTrue("Most often bought with other vegetables 222" in text)
+        # The three items it is most often bought with, as rows, and
+        # the buttons inside the same cream box (build log entry 260).
+        self.assertTrue('<div class="bi-sub">Most often bought with</div>'
+                        '<div class="bi-row"><span>other vegetables</span>'
+                        '<b>222</b></div>' in text)
+        self.assertEqual(
+            [item.label for item in app.button
+             if item.label.startswith("Filter the page by")],
+            ["Filter the page by whole milk"])
         self.button(app, "Filter the page by whole milk").click().run()
         self.assertEqual(app.session_state["filter"].item, "whole milk")
         captions = " ".join(item.value for item in app.caption)

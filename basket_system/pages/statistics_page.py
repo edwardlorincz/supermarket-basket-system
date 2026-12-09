@@ -274,9 +274,10 @@ class StatisticsPage(Page):
             if chosen is None:
                 st.html(overall)
                 return
-            st.html(self._item_profile(chosen, basket_filter, totals))
-            self._filter_button(chosen, item=chosen)
-            self._page_link("Item links", "Open in Item links")
+            self._side_with_buttons(
+                chart, self._item_profile(chosen, basket_filter, totals),
+                lambda: (self._filter_button(chosen, item=chosen),
+                         self._page_link("Item links", "Open in Item links")))
 
     def _items_side(self, rows, listed, totals, basket_filter, which):
         """Return the side panel for a whole item list."""
@@ -318,23 +319,23 @@ class StatisticsPage(Page):
         together = []
         for entry in self._algorithm_service.all_items(with_item):
             if entry["item"] != item and len(together) < 3:
-                together.append(self._name(entry["item"]) + " "
-                                + self._number(entry["baskets"]))
+                together.append((self._name(entry["item"]),
+                                 self._number(entry["baskets"])))
         rows = [("Rank", str(place + 1) + " of "
                  + self._number(len(everything))),
                 ("Members who bought it", self._number(buyers))]
         if buyers > 0:
             rows.append(("Bought it again", self._number(again) + " · "
                          + self._percent(again, buyers, 0)))
-        notes = []
         if len(together) > 0:
-            notes.append("Most often bought with " + ", ".join(together)
-                         + ".")
+            rows.append(("", None))
+            rows.append(("Most often bought with", None))
+            rows = rows + together
         return self._panel(
             self._name(item), self._number(row["baskets"]),
             "baskets, " + self._visualisation_service.share_text(row["share"])
-            + " of " + self._the_baskets(basket_filter), rows, notes,
-            "Click the bar again to go back.")
+            + " of " + self._the_baskets(basket_filter), rows, [],
+            "Click the bar again to see all items.")
 
     def _how_the_ranking_works(self, result):
         """Explain the search tree and draw its top levels, using the
@@ -467,10 +468,11 @@ class StatisticsPage(Page):
                          "ordered by items bought, then by number."],
                         "Click a bar to see that member."))
                 else:
-                    st.html(self._member_profile(int(chosen), basket_filter,
-                                                 totals))
-                    self._filter_button("member " + chosen,
-                                        member_number=int(chosen))
+                    self._side_with_buttons(
+                        "members", self._member_profile(int(chosen),
+                                                        basket_filter, totals),
+                        lambda: self._filter_button(
+                            "member " + chosen, member_number=int(chosen)))
             self._table(table)
 
         per_member = self._basket_analytics.baskets_per_member(basket_filter)
@@ -558,9 +560,10 @@ class StatisticsPage(Page):
                          "item in two or more of these baskets."],
                         "Click a bar to see that item."))
                 else:
-                    st.html(self._item_profile(chosen, basket_filter,
-                                               totals))
-                    self._filter_button(chosen, item=chosen)
+                    self._side_with_buttons(
+                        "repeat", self._item_profile(chosen, basket_filter,
+                                                     totals),
+                        lambda: self._filter_button(chosen, item=chosen))
             self._table(table)
 
     def _member_profile(self, member_number, basket_filter, totals):
@@ -593,7 +596,7 @@ class StatisticsPage(Page):
                 ("First basket", days[0]["date"]),
                 ("Last basket", days[-1]["date"])],
             ["Buys most often: " + ", ".join(favourites) + "."],
-            "Click the bar again to go back.")
+            "Click the bar again to see all members.")
 
     def _per_member_side(self, per_member, chosen, totals):
         """Return the side panel for baskets per member."""
@@ -621,7 +624,7 @@ class StatisticsPage(Page):
             + " of all members",
             [("Baskets from them",
               self._number(row["members"] * row["baskets"]))],
-            [], "Click the bar again to go back.")
+            [], "Click the bar again to see them all.")
 
     # The Baskets tab
 
@@ -667,10 +670,12 @@ class StatisticsPage(Page):
                          "holds."], "Click a bar to see that size."))
                 else:
                     size = int(chosen)
-                    st.html(self._size_profile(size, summary, basket_filter))
-                    self._filter_button(str(size) + "-item baskets",
-                                        smallest_basket=size,
-                                        largest_basket=size)
+                    self._side_with_buttons(
+                        "sizes", self._size_profile(size, summary,
+                                                    basket_filter),
+                        lambda: self._filter_button(
+                            str(size) + "-item baskets",
+                            smallest_basket=size, largest_basket=size))
             self._table(table)
 
     def _size_profile(self, size, summary, basket_filter):
@@ -696,7 +701,7 @@ class StatisticsPage(Page):
                 ("Rank", str(ordered.index(row["baskets"]) + 1) + " of "
                  + str(len(ordered)))],
             ["Most common items in them: " + ", ".join(common) + "."],
-            "Click the bar again to go back.")
+            "Click the bar again to see all sizes.")
 
     # The Activity tab
 
@@ -726,11 +731,15 @@ class StatisticsPage(Page):
                                 .overview_months_chart(months, chosen),
                                 "months", self.STORE)
             with side_column:
-                st.html(self._months_side(months, chosen, basket_filter))
-                if chosen is not None:
-                    self._filter_button(
-                        self._when(chosen), month=int(chosen[5:7]),
-                        year=int(chosen[:4]))
+                panel = self._months_side(months, chosen, basket_filter)
+                if chosen is None:
+                    st.html(panel)
+                else:
+                    self._side_with_buttons(
+                        "months", panel,
+                        lambda: self._filter_button(
+                            self._when(chosen), month=int(chosen[5:7]),
+                            year=int(chosen[:4])))
             self._table(table)
 
         comparison = self._basket_analytics.compare_years(basket_filter)
@@ -830,7 +839,7 @@ class StatisticsPage(Page):
                 baskets = row["baskets"]
         if baskets == 0:
             return self._panel(self._when(chosen), "0", "baskets", [], [],
-                               "Click the bar again to go back.")
+                               "Click the bar again to see all months.")
         ordered = sorted([row["baskets"] for row in filled], reverse=True)
         with_month = self._with(basket_filter, month=int(chosen[5:7]),
                                 year=int(chosen[:4]))
@@ -856,7 +865,7 @@ class StatisticsPage(Page):
             "baskets, " + self._against(baskets - average)
             + " the monthly average of " + self._number(average), rows,
             ["Top items: " + ", ".join(top) + "."],
-            "Click the bar again to go back.")
+            "Click the bar again to see all months.")
 
     def _years_side(self, comparison):
         """Return the side panel for the years compared."""

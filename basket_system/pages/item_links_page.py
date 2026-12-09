@@ -212,16 +212,18 @@ class ItemLinksPage(Page):
                                  "it well above chance in "
                                  + str(self._settings.link_minimum)
                                  + " or more baskets."]
-                    st.html(self._panel(
+                    self._side_with_buttons("connected", self._panel(
                         self._name(chosen), str(row["strong_links"]),
                         self._word(row["strong_links"], "strong link"), [
                             ("Baskets", self._number(row["baskets"])),
                             ("Bought with",
                              self._count(row["links"], "item")),
                             ("Rank", str(place + 1) + " of "
-                             + self._number(len(connected)))] + strongest,
-                        notes, "Click the bar again to go back."))
-                    self._see_links_button(chosen)
+                             + self._number(len(connected)))]
+                        + ([("", None), ("Strongest links", None)]
+                           + strongest if len(strongest) > 0 else []),
+                        notes, "Click the bar again to see all items."),
+                        lambda: self._see_links_button(chosen))
             self._table(table)
             st.caption("Counted over strong links only: over every link "
                        "the best-sellers would simply come first. Bought "
@@ -279,7 +281,7 @@ class ItemLinksPage(Page):
                     pair = [entry for entry in shown
                             if entry["first"] + " + " + entry["second"]
                             == chosen][0]
-                    st.html(self._panel(
+                    self._side_with_buttons("pairs", self._panel(
                         self._name(chosen), self._number(pair["together"]),
                         "baskets together", [
                             ("Of all baskets",
@@ -291,9 +293,10 @@ class ItemLinksPage(Page):
                              str(pair["confidence second to first"]) + "%"),
                             ("Lift", str(pair["lift"]))],
                         [self._lift_words(pair["lift"])],
-                        "Click the bar again to go back."))
-                    self._see_links_button(pair["first"])
-                    self._see_links_button(pair["second"], "secondary")
+                        "Click the bar again to see all pairs."),
+                        lambda: (self._see_links_button(pair["first"]),
+                                 self._see_links_button(pair["second"],
+                                                        "secondary")))
             self._table(table)
             st.caption("Lift above 1: bought together more often than "
                        "chance; below 1: less often.")

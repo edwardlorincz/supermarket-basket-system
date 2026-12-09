@@ -259,6 +259,24 @@ header[data-testid="stHeader"] { background: transparent !important;
      min-height: 44px; padding-left: 8px; }
 .st-key-links_move [data-baseweb="select"] > div { min-height: 36px;
      border-width: 1px; }
+/* A side panel holding buttons: the cream box is a container. */
+[class*="st-key-bi-sidebox-"] { background: #FBF6EC; border-radius: 20px;
+     padding: 18px; }
+[class*="st-key-bi-sidebox-"] .bi-side { background: none; padding: 0; }
+[class*="st-key-bi-sidebox-"] [data-testid="stBaseButton-primary"],
+[class*="st-key-bi-sidebox-"] [data-testid="stBaseButton-secondary"] {
+     border-radius: 999px; min-height: 0; padding: 8px 12px; }
+[class*="st-key-bi-sidebox-"] button p { font-size: 13px; font-weight: 700; }
+[class*="st-key-bi-sidebox-"] [data-testid="stPageLink"] a {
+     justify-content: center; }
+[class*="st-key-bi-sidebox-"] [data-testid="stPageLink"] p {
+     color: #2F6B3F; font-size: 13px; font-weight: 700; }
+.bi-sub { color: #5E655F; padding: 0 0 4px; }
+/* A link to another page inside a section: text and arrow only, no
+   page icon in front. */
+[class*="st-key-bi-"] [data-testid="stPageLink"] [data-testid="stIconMaterial"],
+[class*="st-key-bi-"] [data-testid="stPageLink"] [data-testid="stIconEmoji"]
+     { display: none; }
 .bi-item { font-size: 48px; font-weight: 800; letter-spacing: -.04em;
      line-height: 1.05; color: #1F2A24; margin-top: 4px; }
 .bi-facts { color: #5E655F; font-size: 15px; margin-top: 8px; }

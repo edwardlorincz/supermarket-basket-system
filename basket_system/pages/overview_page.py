@@ -376,7 +376,7 @@ class OverviewPage(Page):
              ("Members who bought it", self._number(members) + " ("
               + self._percent(members, totals["members"], 0) + ")")],
             [self._capital(gap) + "."],
-            "Click the bar again to go back.")
+            "Click the bar again to see all items.")
 
     def _busiest_month(self, facts):
         """Baskets in every month."""
@@ -440,7 +440,7 @@ class OverviewPage(Page):
         if baskets == 0:
             # A month with no basket: there is nothing more to say.
             return self._panel(name(chosen), "0", "baskets", [], [],
-                               "Click the bar again to go back.")
+                               "Click the bar again to see all months.")
         ordered = sorted([row["baskets"] for row in months], reverse=True)
         members = self._basket_analytics.filter_totals(Filter(
             year=int(chosen[:4]), month=int(chosen[5:7])))["members"]
@@ -457,7 +457,7 @@ class OverviewPage(Page):
             [("Rank", str(ordered.index(baskets) + 1) + " of "
               + str(len(months))),
              ("Members who shopped", self._number(members))],
-            notes, "Click the bar again to go back.")
+            notes, "Click the bar again to see all months.")
 
     def _year_on_year(self, facts):
         """Each year's baskets month by month, or their totals."""
@@ -614,7 +614,7 @@ class OverviewPage(Page):
                 ("Basket lines in them", self._number(lines) + " ("
                  + self._percent(lines, facts["totals"]["basket_lines"])
                  + ")")],
-            notes, "Click the bar again to go back.")
+            notes, "Click the bar again to see all sizes.")
 
     def _strongest_link(self, facts):
         """The strongest trusted link, drawn as two circles."""
@@ -809,7 +809,7 @@ class OverviewPage(Page):
                 ("Most baskets by one member", self._number(most))],
             ["About 1 in " + str(max(1, round(100 / rate)))
              + " of its buyers bought it again."],
-            "Click the bar again to go back.")
+            "Click the bar again to see all items.")
 
     # How a section is laid out
 
