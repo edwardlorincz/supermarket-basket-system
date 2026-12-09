@@ -615,7 +615,7 @@ div[role="dialog"]:has(.st-key-bi-finder) > div:nth-child(2) {
 [class*="st-key-bi-export-tick-"] > div:first-child { flex: 1 1 auto
      !important; }
 [class*="st-key-bi-export-tick-"] p { font-size: 13.5px; }
-[class*="st-key-bi-export-group-"] { margin-top: 6px; }
+[class*="st-key-bi-export-group-"] { margin-top: 0; }
 .st-key-bi-export-top { flex-wrap: nowrap; }
 .st-key-bi-export-top > div { width: auto !important; flex: 0 0 auto
      !important; }
@@ -625,10 +625,28 @@ div[role="dialog"]:has(.st-key-bi-finder) > div:nth-child(2) {
      font-weight: 700; color: #2F6B3F; }
 [class*="st-key-bi-export-group-"] button,
 .st-key-bi-export-top button { min-height: 0; padding: 0; }
+/* The Export Filters list, roomy like the log's (build log entry 273):
+   a line under the top row, each group heading and section on its own
+   airy row, the row count at the right edge, level with the name. */
 div[data-testid="stPopoverBody"]:has([class*="st-key-bi-export-tick-"]) {
-     width: 330px; max-height: 420px; overflow-y: auto; }
+     width: 370px; max-height: 460px; overflow-y: auto; padding: 6px 0 8px;
+     border-radius: 14px; }
 div[data-testid="stPopoverBody"]:has([class*="st-key-bi-export-tick-"])
-     [data-testid="stVerticalBlock"] { gap: 4px; }
+     [data-testid="stVerticalBlock"] { gap: 0; }
+.st-key-bi-export-top { padding: 8px 16px 10px;
+     border-bottom: 1px solid #EFE8DA; margin-bottom: 2px; }
+.st-key-bi-export-top p { font-size: 13px; white-space: nowrap; }
+[class*="st-key-bi-export-group-"] { padding: 10px 16px 4px; }
+[class*="st-key-bi-export-tick-"] { padding: 8px 16px; }
+[class*="st-key-bi-export-tick-"]:hover { background: #FBF6EC; }
+[class*="st-key-bi-export-tick-"] label p { font-size: 14.5px !important;
+     color: #1F2A24; }
+[class*="st-key-bi-export-tick-"] > div:last-child,
+[class*="st-key-bi-export-tick-"] > div:last-child > div {
+     width: auto !important; flex: 0 0 auto !important;
+     height: auto !important; min-height: 24px; }
+[class*="st-key-bi-export-tick-"] [data-testid="stCaptionContainer"] p {
+     font-size: 12.5px; margin: 0; line-height: 24px; }
 .st-key-bi-export-chips button { border-radius: 999px; min-height: 0;
      padding: 4px 12px; background: #FFFFFF; }
 .st-key-bi-export-chips button p { font-size: 13px; }
