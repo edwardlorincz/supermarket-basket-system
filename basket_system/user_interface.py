@@ -478,6 +478,15 @@ div[role="dialog"]:has(.st-key-bi-finder) > div:nth-child(2) {
 .st-key-records_close button { background: #FFFFFF; border-radius: 50%;
      width: 30px; height: 30px; min-height: 0; padding: 0; }
 .st-key-records_close button p { display: none; }
+/* The round crosses: the ✕ in the middle (its gap for the hidden text
+   taken away). */
+.st-key-records_close button, .st-key-form_close button {
+     display: flex; align-items: center; justify-content: center; }
+.st-key-records_close button span, .st-key-form_close button span {
+     margin: 0 !important; }
+.st-key-records_close button [data-testid="stMarkdownContainer"],
+.st-key-form_close button [data-testid="stMarkdownContainer"] {
+     display: none; }
 /* The Add / Update form in the side panel (build note 20): white
    fields on the cream, the ✕ in the top right corner. */
 .st-key-bi-sidebox-form { position: relative; padding: 20px !important; }
