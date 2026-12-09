@@ -841,6 +841,21 @@ button[data-testid="stBaseButton-primary"] [data-testid="stIconMaterial"],
 /* The Records panel 12 px under the switch and search, as the mockup. */
 .st-key-bi-records-row { margin-bottom: -9px !important; }
 .bi-rec-head > span { line-height: 16px; }
+/* Sorting by a heading (build log entry 291): the arrow after each one,
+   the one in use in dark ink, and a button that cannot be seen over each
+   heading that sorts. */
+.bi-rec-head i { font-style: normal; margin-left: 4px; color: #9A9384;
+     font-size: 11px; }
+.bi-rec-head .on, .bi-rec-head .on i { color: #1F2A24; }
+.st-key-bi-rec-headbox { position: relative; }
+.st-key-bi-rec-sorts { position: absolute !important; inset: 0;
+     display: grid !important; overflow: hidden;
+     grid-template-columns: 158fr 94fr 104fr 73fr 408fr; z-index: 1; }
+.st-key-bi-rec-sorts button p { font-size: 0; }
+.st-key-bi-rec-sorts > div, .st-key-bi-rec-sorts button {
+     width: 100% !important; height: 100% !important; min-height: 0; }
+.st-key-bi-rec-sorts button { opacity: 0; cursor: pointer; }
+.bi-context { line-height: 17px; }
 [data-testid="stHorizontalBlock"]:has(h1) [data-testid="stHorizontalBlock"] {
      gap: 8px !important; }
 /* Two pill sizes, as the mockup (build log entries 280 and 283). On the

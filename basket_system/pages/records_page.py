@@ -187,8 +187,10 @@ class RecordsPage(Page):
     # The Baskets view
 
     def _show_baskets(self, baskets):
-        """Show one row per basket, newest first, with the side panel
-        explaining the view or showing the basket clicked."""
+        """Show one row per basket, newest first or in the order of the
+        heading clicked, with the side panel explaining the view or
+        showing the basket clicked."""
+        baskets = self._sorted(baskets)
         rows = []
         for basket in baskets:
             rows.append({
@@ -200,7 +202,8 @@ class RecordsPage(Page):
             })
         current = st.session_state["filter"]
         label = "Baskets"
-        heading = "Newest baskets first"
+        column, down = st.session_state.get("records_sort", ("Date", True))
+        heading = self.SORT_TITLES[(column, down)]
         if not current.is_empty():
             label = "Filtered baskets"
             heading = self._capital("baskets " + self._what(current))
@@ -247,6 +250,48 @@ class RecordsPage(Page):
     MOST_ROWS = 100
     COLUMNS = ["Basket", "Member", "Date", "Items", "Contents"]
 
+    # The headings that sort the table when clicked (build log entry
+    # 291), as the mockup, and what each sorts by. The table starts in
+    # the repository's order: newest date first, then member number.
+    SORTS = {
+        "Basket": lambda basket: basket["basket_code"],
+        "Member": lambda basket: basket["member_number"],
+        "Date": lambda basket: basket["date"],
+        "Items": lambda basket: len(basket["items"]),
+    }
+
+    # The table's title for each order.
+    SORT_TITLES = {
+        ("Date", True): "Newest baskets first",
+        ("Date", False): "Oldest baskets first",
+        ("Basket", False): "Baskets by code, A to Z",
+        ("Basket", True): "Baskets by code, Z to A",
+        ("Member", False): "Baskets by member, lowest number first",
+        ("Member", True): "Baskets by member, highest number first",
+        ("Items", False): "Smallest baskets first",
+        ("Items", True): "Largest baskets first",
+    }
+
+    def _sort(self, column):
+        """Sort by column, or turn the order round if it is sorted by it
+        already (each heading's callback). A new column starts in
+        ascending order, except Date, which starts newest first; the
+        table goes back to its first page."""
+        old, down = st.session_state.get("records_sort", ("Date", True))
+        if column == old:
+            st.session_state["records_sort"] = (column, not down)
+        else:
+            st.session_state["records_sort"] = (column, column == "Date")
+        st.session_state.pop("records_rows_start", None)
+
+    def _sorted(self, baskets):
+        """Return the baskets in the order chosen. Python's sort keeps
+        baskets with the same value in their order (newest first)."""
+        column, down = st.session_state.get("records_sort", ("Date", True))
+        if column == "Date" and down:
+            return baskets
+        return sorted(baskets, key=self.SORTS[column], reverse=down)
+
     def _chosen_code(self):
         """Return the code of the basket chosen in this table, or None.
 
@@ -278,8 +323,32 @@ class RecordsPage(Page):
 
     def _draw_rows(self, baskets, start, chosen):
         """Draw the heading and the rows (see _basket_rows)."""
-        st.html('<div class="bi-rec bi-rec-head">' + "".join(
-            '<span>' + name + '</span>' for name in self.COLUMNS) + '</div>')
+        column, down = st.session_state.get("records_sort", ("Date", True))
+        heads = ""
+        for name in self.COLUMNS:
+            if name not in self.SORTS:
+                heads = heads + '<span>' + name + '</span>'
+                continue
+            mark = "↕"
+            place = ""
+            if name == column:
+                mark = "↓" if down else "↑"
+                place = "on"
+            if name == "Items":
+                place = place + " n"
+            heads = (heads + '<span class="' + place.strip() + '">' + name
+                     + '<i>' + mark + '</i></span>')
+        # The headings, with a button that cannot be seen over each one
+        # that can sort the table.
+        with st.container(gap=None, key="bi-rec-headbox"):
+            st.html('<div class="bi-rec bi-rec-head">' + heads + '</div>')
+            with st.container(horizontal=True, gap=None,
+                              key="bi-rec-sorts"):
+                for name in self.COLUMNS:
+                    if name in self.SORTS:
+                        st.button("Sort by " + name.lower(),
+                                  key="records_sort_" + name.lower(),
+                                  on_click=self._sort, args=(name,))
         for number in range(len(baskets)):
             basket = baskets[number]
             code = basket["basket_code"]
@@ -321,7 +390,8 @@ class RecordsPage(Page):
                           gap="small", key="bi-pager-" + key):
             st.caption(what + " " + self._number(start + 1) + " to "
                        + self._number(last) + " of " + self._number(total)
-                       + ". Click anywhere on a basket to see its items."
+                       + ". Click a heading to sort, or anywhere on a "
+                       "basket to see its items."
                        if what == "Baskets" else
                        what + " " + self._number(start + 1) + " to "
                        + self._number(last) + " of "

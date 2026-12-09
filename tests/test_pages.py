@@ -1372,6 +1372,23 @@ class TestBasketLines(PageTestCase):
 class TestRecordsActions(PageTestCase):
     """Adding, updating and deleting baskets through the Records page."""
 
+    def test_a_heading_sorts_the_baskets(self):
+        # Build log entry 291: clicking a heading sorts the table, and a
+        # second click turns the order round, as the mockup.
+        app = self.open("Records")
+        self.assertEqual(self.basket_rows(app)[0][2], "2015-12-30")
+        self.button(app, "Sort by items").click().run()
+        self.no_errors(app)
+        sizes = [int(row[3]) for row in self.basket_rows(app)]
+        self.assertEqual(sizes, sorted(sizes))
+        self.assertTrue(">Smallest baskets first<" in " ".join(
+            item.proto.body for item in app.get("html")))
+        self.button(app, "Sort by items").click().run()
+        self.assertEqual(self.basket_rows(app)[0][:4],
+                         ["1780_2015-07-12", "1780", "2015-07-12", "10"])
+        self.button(app, "Sort by member").click().run()
+        self.assertEqual(self.basket_rows(app)[0][1], "1000")
+
     def html(self, app):
         """Return everything the page drew with st.html, as one text."""
         return " ".join(item.proto.body for item in app.get("html"))
