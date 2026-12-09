@@ -782,6 +782,43 @@ button[data-testid="stBaseButton-primary"] [data-testid="stIconMaterial"],
      [data-testid="stIconMaterial"]) span:has(> [data-testid="stIconMaterial"])
      { width: 13px !important; min-width: 0 !important;
      margin: 0 !important; }
+/* One size for every pill (build log entry 280): each wider cream or
+   white pill (switches, tabs, Rows to show, the basket range, CSV and the
+   search boxes) is 40 px tall with 4 px inside, so the green pill or round
+   button in it is 32 px and touches neither edge more than the other. */
+[data-baseweb="tab-list"],
+.st-key-records_view [role="radiogroup"],
+.st-key-log_period [role="radiogroup"],
+.st-key-dataset_details [role="radiogroup"],
+[class*="st-key-bi-box-"] [data-testid="stRadio"] [role="radiogroup"] {
+     height: 40px !important; padding: 4px !important;
+     box-sizing: border-box; align-items: stretch !important; }
+[data-baseweb="tab-list"] button,
+.st-key-records_view [role="radiogroup"] > label,
+.st-key-log_period [role="radiogroup"] > label,
+.st-key-dataset_details [role="radiogroup"] > label,
+[class*="st-key-bi-box-"] [data-testid="stRadio"] [role="radiogroup"] > label {
+     height: 32px !important; min-height: 0 !important; display: flex;
+     align-items: center; padding-top: 0 !important;
+     padding-bottom: 0 !important; box-sizing: border-box; }
+[data-baseweb="tab-list"] { margin-bottom: 14px; }
+[class*="st-key-bi-rows-"] [data-testid="stNumberInput"],
+.st-key-bi-range {
+     height: 40px !important; box-sizing: border-box;
+     padding-top: 4px !important; padding-bottom: 4px !important;
+     align-items: center; }
+[class*="st-key-bi-rows-"] [data-testid="stNumberInputStepDown"],
+[class*="st-key-bi-rows-"] [data-testid="stNumberInputStepUp"] {
+     width: 32px !important; height: 32px !important; }
+[class*="st-key-bi-rows-"] [data-testid="stBaseButton-tertiary"] {
+     height: 32px !important; min-height: 0 !important; }
+[class*="st-key-bi-controls-"] [data-testid="stDownloadButton"] button {
+     height: 40px !important; min-height: 0 !important;
+     padding: 0 15px !important; }
+.st-key-records_search [data-baseweb="select"] > div,
+.st-key-links_search [data-baseweb="select"] > div {
+     height: 40px !important; min-height: 40px !important;
+     box-sizing: border-box; }
 /* Records: the tables sit straight on the white panel, with no frame. */
 .st-key-bi-box-records [data-testid="stDataFrame"] > div,
 .st-key-bi-box-lines [data-testid="stDataFrame"] > div {
