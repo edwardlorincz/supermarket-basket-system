@@ -93,18 +93,23 @@ h1 { font-size: 56px !important; letter-spacing: -0.035em;
 .bi-cards { display: grid; grid-template-columns: repeat(3, 1fr);
      gap: 14px; margin-top: 18px; }
 .bi-card { display: flex; flex-direction: column; background: #FFFFFF;
-     border: 1px solid #E6DFD0; border-radius: 22px; padding: 18px 20px;
+     border: 1px solid #E6DFD0; border-radius: 28px;
+     padding: 22px 22px 18px; min-height: 207px; box-sizing: border-box;
      text-decoration: none !important; color: #1F2A24 !important;
      transition: border-color .2s, transform .2s; }
 .bi-card:hover { border-color: #2F6B3F; transform: translateY(-2px); }
 .bi-k { font-size: 12px; font-weight: 700; letter-spacing: .08em;
      text-transform: uppercase; color: #5E655F; }
 [data-testid="stMetricValue"] div { font-weight: 800; letter-spacing: -.02em; }
-.bi-big { font-size: 40px; font-weight: 800; letter-spacing: -.03em;
-     margin: 6px 0 4px; line-height: 1.1; }
-.bi-say { color: #5E655F; font-size: 14px; line-height: 1.4; flex: 1; }
-.bi-go { margin-top: 10px; font-size: 13px; font-weight: 700;
-     color: #2F6B3F; }
+/* The finding cards' sizes, as the mockup (build log entry 285). */
+.bi-big { font-size: 62px; font-weight: 800; letter-spacing: -.04em;
+     margin: 14px 0 0; line-height: .95; color: #1F2A24; }
+.bi-say { color: #1F2A24; font-size: 16px; font-weight: 600;
+     line-height: 20px; margin-top: 8px; flex: 1; }
+.bi-go { margin-top: 11px; font-size: 13px; font-weight: 700;
+     color: #5E655F; }
+.bi-card:hover .bi-go { text-decoration: underline; }
+.bi-card .bi-k { line-height: 14px; letter-spacing: .08em; }
 .bi-sec-head { scroll-margin-top: 90px; }
 .bi-sec-head .bi-k { line-height: 14px; }
 .bi-sec-head h2 { margin: 3px 0 0; padding: 0; font-size: 26px;
