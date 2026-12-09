@@ -412,13 +412,13 @@ class TestEveryPageDraws(PageTestCase):
     def test_export_offers_the_data_for_ai_tools(self):
         app = self.open("Export")
         self.no_errors(app)
-        headings = [item.value for item in app.subheader]
-        self.assertTrue("Data for AI tools" in headings)
-        labels = []
+        text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue(">Every basket, ready for AI tools<" in text)
+        helps = []
         for button in app.get("download_button"):
-            labels.append(button.proto.label)
-        self.assertTrue("Baskets as lists (CSV)" in labels)
-        self.assertTrue("Baskets as a table (CSV)" in labels)
+            helps.append(button.proto.help)
+        self.assertTrue("Baskets as lists (CSV)" in helps)
+        self.assertTrue("Baskets as a table (CSV)" in helps)
 
     def test_activity_log(self):
         app = self.open("Activity log")
@@ -640,6 +640,79 @@ class TestSqlRedesign(PageTestCase):
         self.button(app, "Clear").click().run()
         self.assertEqual(app.text_area(key="sql_text").value, "")
         self.assertTrue(">Write a SELECT query<" in self.html(app))
+
+
+class TestExportSections(PageTestCase):
+    """The Export page's section filter (build log entry 270, a new
+    feature): sections left out of the Excel file, their chips, and one
+    section offered as CSV."""
+
+    def html(self, app):
+        """Return everything the page drew with st.html, as one text."""
+        return " ".join(item.proto.body for item in app.get("html"))
+
+    def excel_label(self, app):
+        """Return the label of the Download Excel button."""
+        for item in app.get("download_button"):
+            if item.proto.label.startswith("Download Excel"):
+                return item.proto.label
+        return None
+
+    def test_every_section_at_first(self):
+        app = self.open("Export")
+        self.no_errors(app)
+        self.assertEqual(self.excel_label(app), "Download Excel · 11 sheets")
+        self.assertTrue(">Full report<" in self.html(app))
+        self.assertTrue("<b>11 of 11</b>" in self.html(app))
+
+    def test_unticking_leaves_a_section_out(self):
+        app = self.open("Export")
+        app.checkbox(key="export_tick_Items").uncheck().run()
+        self.no_errors(app)
+        self.assertEqual(self.excel_label(app), "Download Excel · 10 sheets")
+        self.assertTrue(">Full report without 1 section<" in self.html(app))
+        self.assertFalse('href="#bi-sec-3"' in self.html(app))
+        chip = [item for item in app.button
+                if item.key == "export_chip_Items"][0]
+        self.assertEqual(chip.label, "Without Items")
+        chip.click().run()
+        self.assertEqual(self.excel_label(app), "Download Excel · 11 sheets")
+        self.assertTrue(app.checkbox(key="export_tick_Items").value)
+
+    def test_remove_group_and_clear_filters(self):
+        app = self.open("Export")
+        [item for item in app.button
+         if item.key == "export_remove_links"][0].click().run()
+        self.assertEqual(self.excel_label(app), "Download Excel · 9 sheets")
+        [item for item in app.button
+         if item.key == "export_chips_clear"][0].click().run()
+        self.assertEqual(self.excel_label(app), "Download Excel · 11 sheets")
+
+    def test_one_section_is_offered_as_csv(self):
+        app = self.open("Export")
+        # Every section but Most connected items left out.
+        app.session_state["export_left_out"] = [
+            "Totals", "Key findings", "Items", "Most active members",
+            "Baskets per member", "Basket sizes", "Baskets per month",
+            "Years compared", "Repeat purchases", "Item associations"]
+        app = app.run()
+        self.no_errors(app)
+        labels = [item.proto.label for item in app.get("download_button")]
+        self.assertTrue("Download it as CSV" in labels)
+        self.assertEqual(self.excel_label(app), "Download Excel · 1 sheet")
+
+    def test_nothing_chosen_makes_no_file(self):
+        app = self.open("Export")
+        app.session_state["export_left_out"] = [
+            "Totals", "Key findings", "Items", "Most active members",
+            "Baskets per member", "Basket sizes", "Baskets per month",
+            "Years compared", "Repeat purchases", "Item associations",
+            "Most connected items"]
+        app = app.run()
+        self.no_errors(app)
+        self.assertEqual(self.excel_label(app), None)
+        self.assertTrue(app.info[0].value.startswith(
+            "Every section is left out."))
 
 
 class TestOverview(PageTestCase):
