@@ -788,7 +788,7 @@ class TestActivityLogRedesign(PageTestCase):
     def test_the_timeline_is_grouped_by_day(self):
         app = self.open("Activity log")
         self.no_errors(app)
-        self.assertTrue('<div class="bi-log-day"><b>Today</b>'
+        self.assertTrue('<div class="bi-log-day">Today <small>'
                         in self.html(app))
         self.assertEqual([row[1] for row in self.rows(app)],
                          ["Dataset loaded"])

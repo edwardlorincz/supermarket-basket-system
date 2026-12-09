@@ -330,10 +330,10 @@ class ActivityLogPage(Page):
             days[-1][1].append(entry)
         with st.container(gap=None, key="bi-log-table"):
             for day, entries in days:
-                st.html('<div class="bi-log-day"><b>' + self._day_name(day)
-                        + '</b>' + str(day.day) + day.strftime(" %B %Y")
+                st.html('<div class="bi-log-day">' + self._day_name(day)
+                        + ' <small>' + str(day.day) + day.strftime(" %B %Y")
                         + ' · ' + self._entries(len(entries))
-                        + '</div>')
+                        + '</small></div>')
                 for entry in entries:
                     key = self._key(entry)
                     mark = ""

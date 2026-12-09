@@ -748,15 +748,24 @@ div[data-testid="stPopoverBody"]:has([class*="st-key-bi-export-tick-"])
 /* Activity log (build log entry 271): the day headings, the rows (each
    clickable through a hidden button, as on Records), the period switch
    and search, and the chosen entry's panel. */
-.bi-log-day { font-size: 11.5px; color: #5E655F; margin: 14px 0 4px;
-     padding-bottom: 4px; border-bottom: 1px solid #E6DFD0; }
-.bi-log-day b { text-transform: uppercase; letter-spacing: .06em;
-     font-size: 11px; color: #1F2A24; margin-right: 8px; }
-.bi-log { display: grid; grid-template-columns: 52px 150px 1fr; gap: 10px;
-     align-items: center; padding: 6px 8px; font-size: 13.5px;
-     color: #1F2A24; border-radius: 8px; min-height: 32px; }
+/* As the mockup (build log entry 294): each day's name in capitals with
+   its date and a line running to the right; rows 35 pixels tall. */
+.bi-log-day { display: flex; align-items: center; gap: 12px;
+     margin: 18px 0 6px; font-weight: 800; font-size: 12px;
+     letter-spacing: .08em; text-transform: uppercase; color: #5E655F; }
+.bi-log-day::after { content: ""; flex: 1; height: 1px;
+     background: #E6DFD0; }
+.bi-log-day small { font-weight: 600; letter-spacing: 0;
+     text-transform: none; font-size: 12px; color: #9A9384; }
+[data-testid="stElementContainer"]:first-child .bi-log-day {
+     margin-top: -2px; }
+.bi-log { display: grid; grid-template-columns: 64px 160px 1fr; gap: 10px;
+     align-items: center; padding: 9px 6px; font-size: 14px;
+     color: #1F2A24; border-radius: 12px; min-height: 35px;
+     line-height: 17px; }
 .bi-log span:first-child { color: #5E655F; font-size: 13px; }
-.bi-log b { font-weight: 700; }
+.bi-log b { font-weight: 650; }
+.bi-log .d { color: #5E655F; }
 .bi-log .d { white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
      min-width: 0; }
 .bi-log code { font-family: ui-monospace, Menlo, monospace;
