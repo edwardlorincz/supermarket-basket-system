@@ -11,6 +11,7 @@ through the screen (build log entry 182).
 """
 
 import os
+import re
 import sqlite3
 import tempfile
 import unittest
@@ -195,6 +196,16 @@ class PageTestCase(unittest.TestCase):
         for item in app.metric:
             tiles[item.label] = item.value
         return tiles
+
+    def steps(self, app):
+        """Return the Dataset page's four steps as {label: value}."""
+        found = {}
+        for item in app.get("html"):
+            for label, value in re.findall(
+                    r'data-label="([^"]+)"><div class="bi-k">[^<]*</div>'
+                    r'<b>([^<]+)</b>', item.proto.body):
+                found[label] = value
+        return found
 
     def select_first_basket(self, app):
         """Click the first row of the Records table (its hidden
@@ -386,9 +397,11 @@ class TestEveryPageDraws(PageTestCase):
         app = self.open("Dataset")
         self.no_errors(app)
         self.assertTrue("Dataset" in app.title[0].value)
-        tiles = self.metrics(app)
+        tiles = self.steps(app)
         self.assertEqual(tiles["Rows in the file"], "38,765")
         self.assertEqual(tiles["Basket lines kept"], "38,006")
+        # No green message on a normal visit (build note 23).
+        self.assertEqual([item.value for item in app.success], [])
 
     def test_export(self):
         app = self.open("Export")
@@ -882,9 +895,13 @@ class TestLoadADifferentFile(PageTestCase):
     def test_the_section_is_on_the_dataset_page(self):
         app = self.open("Dataset")
         self.no_errors(app)
-        headings = [item.value for item in app.subheader]
-        self.assertTrue("Load a different file" in headings)
+        self.assertEqual(len(app.get("file_uploader")), 0)
+        app = self.button(app, "Load a different file").click().run()
+        text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue(">Choose a CSV file<" in text)
         self.assertEqual(len(app.get("file_uploader")), 1)
+        app = self.button(app, "Cancel").click().run()
+        self.assertEqual(len(app.get("file_uploader")), 0)
 
     def test_the_pop_up_says_what_the_file_holds(self):
         self.write_upload(self.GOOD_FILE)
@@ -894,13 +911,14 @@ class TestLoadADifferentFile(PageTestCase):
         # 5 rows: the bad date is left out, the second bread merged.
         self.assertTrue("my-baskets.csv: 5 rows read, 1 left out, 1 "
                         "repeat merged, 3 basket lines kept." in said)
-        self.button(app, "Confirm")
+        self.button(app, "Load this file")
         # Nothing changes until Confirm.
         self.assertEqual(self.repository().count_baskets(), 14963)
 
     def test_confirm_replaces_the_baskets_with_the_file(self):
         self.write_upload(self.GOOD_FILE)
-        app = self.button(self.open("Upload pop-up"), "Confirm").click()
+        app = self.button(self.open("Upload pop-up"),
+                          "Load this file").click()
         app.run()
         baskets = self.repository().find_baskets(Filter())
         codes = []
@@ -919,7 +937,8 @@ class TestLoadADifferentFile(PageTestCase):
 
     def test_the_same_file_again_changes_nothing(self):
         self.write_upload(self.GOOD_FILE)
-        self.button(self.open("Upload pop-up"), "Confirm").click().run()
+        self.button(self.open("Upload pop-up"),
+                    "Load this file").click().run()
         app = self.open("Upload pop-up")
         said = " ".join(item.value for item in app.markdown)
         self.assertTrue("The database already matches this file." in said)
@@ -927,7 +946,8 @@ class TestLoadADifferentFile(PageTestCase):
     def test_the_upload_note_when_the_dataset_file_is_missing(self):
         # With no report below, the note does not point to one.
         self.write_upload(self.GOOD_FILE)
-        self.button(self.open("Upload pop-up"), "Confirm").click().run()
+        self.button(self.open("Upload pop-up"),
+                    "Load this file").click().run()
         app = self.open("Dataset")
         app.session_state["cleaning_report"] = None
         app = app.run()
@@ -938,7 +958,8 @@ class TestLoadADifferentFile(PageTestCase):
 
     def test_a_new_session_after_an_upload_says_so(self):
         self.write_upload(self.GOOD_FILE)
-        self.button(self.open("Upload pop-up"), "Confirm").click().run()
+        self.button(self.open("Upload pop-up"),
+                    "Load this file").click().run()
         app = self.open("Dataset")
         self.no_errors(app)
         said = [shown(item.value) for item in app.info]
@@ -949,7 +970,8 @@ class TestLoadADifferentFile(PageTestCase):
 
     def test_item_links_on_a_tiny_database_does_not_blame_filters(self):
         self.write_upload(self.GOOD_FILE)
-        self.button(self.open("Upload pop-up"), "Confirm").click().run()
+        self.button(self.open("Upload pop-up"),
+                    "Load this file").click().run()
         app = self.open("Item links")
         self.no_errors(app)
         self.assertEqual([item.value for item in app.info], [
@@ -975,7 +997,8 @@ class TestLoadADifferentFile(PageTestCase):
         # is changed to the dataset file's own name, as if the upload
         # had carried it. The note must still appear in a new session.
         self.write_upload(self.GOOD_FILE)
-        self.button(self.open("Upload pop-up"), "Confirm").click().run()
+        self.button(self.open("Upload pop-up"),
+                    "Load this file").click().run()
         log = os.path.join(self.folder.name, "activity.log")
         with open(log, encoding="utf-8") as file:
             text = file.read()
@@ -998,7 +1021,7 @@ class TestLoadADifferentFile(PageTestCase):
         self.assertEqual(errors,
                          ["Dataset file has no column called Member_number"])
         labels = [item.label for item in app.button]
-        self.assertFalse("Confirm" in labels)
+        self.assertFalse("Load this file" in labels)
         self.assertEqual(self.repository().count_baskets(), 14963)
 
     def test_a_file_with_no_usable_row_is_refused(self):
@@ -1010,15 +1033,42 @@ class TestLoadADifferentFile(PageTestCase):
                          ["No row of my-baskets.csv could be used (1 row "
                           "read)."])
         labels = [item.label for item in app.button]
-        self.assertFalse("Confirm" in labels)
+        self.assertFalse("Load this file" in labels)
         self.assertEqual(self.repository().count_baskets(), 14963)
 
-    def test_a_reset_afterwards_offers_the_dataset_file_back(self):
-        # AppTest cannot press a button inside the reset pop-up (see
-        # test_the_reset_warning_appears), so the warning is checked:
-        # after the upload it offers every basket of the dataset file.
+    def test_confirm_reset_resets_and_says_so_once(self):
         self.write_upload(self.GOOD_FILE)
-        self.button(self.open("Upload pop-up"), "Confirm").click().run()
+        self.button(self.open("Upload pop-up"),
+                    "Load this file").click().run()
+        app = self.open("Dataset")
+        app = self.button(app, "Reset to dataset file").click().run()
+        app = self.button(app, "Confirm reset").click().run()
+        self.no_errors(app)
+        self.assertEqual(self.repository().count_baskets(), 14963)
+        self.assertEqual([item.value for item in app.success], [
+            "The database was reset to the dataset file and cleaned just "
+            "now. Every row was used."])
+        # Once only: the next visit has no green message.
+        app = app.run()
+        self.assertEqual([item.value for item in app.success], [])
+
+    def test_details_open_on_names_when_no_row_is_left_out(self):
+        app = self.open("Dataset")
+        self.assertEqual(app.radio(key="dataset_details").value,
+                         "Item names tidied")
+        text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue('<code>&quot;UHT-milk&quot;</code>' in text)
+        app.radio(key="dataset_details").set_value("Rows left out").run()
+        self.assertTrue("No rows were left out." in
+                        [item.value for item in app.markdown])
+
+    def test_a_reset_afterwards_offers_the_dataset_file_back(self):
+        # After the upload, the reset question offers every basket of
+        # the dataset file back (pressing Confirm reset is tested in
+        # test_confirm_reset_resets_and_says_so_once).
+        self.write_upload(self.GOOD_FILE)
+        self.button(self.open("Upload pop-up"),
+                    "Load this file").click().run()
         self.assertEqual(self.repository().count_baskets(), 2)
         app = self.open("Dataset")
         app = self.button(app, "Reset to dataset file").click().run()
@@ -1026,7 +1076,7 @@ class TestLoadADifferentFile(PageTestCase):
         said = " ".join(item.value for item in app.markdown)
         self.assertTrue("are in the file but not in the database. They "
                         "will be added." in said)
-        self.button(app, "Confirm")
+        self.button(app, "Confirm reset")
 
 
 class TestBasketLines(PageTestCase):
@@ -1650,9 +1700,9 @@ class TestOtherPageActions(PageTestCase):
         app = self.button(app, "Reset to dataset file").click().run()
         self.no_errors(app)
         said = [item.value for item in app.markdown]
-        self.assertTrue("This resets the database to the dataset file."
-                        in said)
-        self.button(app, "Confirm")
+        self.assertTrue("This loads the dataset file again and undoes any "
+                        "baskets added, changed or deleted since." in said)
+        self.button(app, "Confirm reset")
         # Nothing is replaced until the reset is confirmed.
         self.assertEqual(self.repository().count_baskets(), 14963)
 
@@ -1702,7 +1752,7 @@ class TestNothingUsable(PageTestCase):
         self.assertEqual([item.value for item in app.exception], [])
         self.assertEqual([shown(item.value) for item in app.error],
                          [self.SAID])
-        tiles = self.metrics(app)
+        tiles = self.steps(app)
         self.assertEqual(tiles["Rows in the file"], "38,765")
         self.assertEqual(tiles["Rows left out"], "38,765")
         self.assertEqual(tiles["Basket lines kept"], "0")

@@ -34,13 +34,14 @@ class DatasetPage(Page):
 
     TITLE = "Dataset"
 
+    # How the data is cleaned: the start of each rule (bold) and the rest.
     CLEANING_RULES = [
-        "Bad rows are left out and listed with their line number.",
-        "Item names are trimmed and put in small letters.",
-        "Repeated rows are counted as quantity, not thrown away: the "
-        "file has no quantity column, so the same item twice in a "
-        "basket is read as bought twice, and no row is lost.",
-        "Dates are stored year first, so they sort in order.",
+        ("Bad rows", "are left out and listed with their line number."),
+        ("Item names", "are trimmed and put in small letters."),
+        ("Repeats", "count as quantity, not thrown away: the file has no "
+         "quantity column, so the same item twice in a basket means bought "
+         "twice."),
+        ("Dates", "are stored year first, so they sort in order."),
     ]
 
     # How many basket codes of each kind the reset pop-up lists.
@@ -122,6 +123,10 @@ class DatasetPage(Page):
             self._log(
                 ActivityLogger.DATABASE_RESET, self._load_detail(records)
             )
+            if len(records) > 0:
+                st.session_state["just_loaded"] = (
+                    "The database was reset to the dataset file and "
+                    "cleaned just now." + self._every_row_said())
             # The reset happened, but it left nothing: say why.
             if len(records) == 0 and self._data_loader.rows_read > 0:
                 st.session_state["problem"] = self._nothing_usable()
@@ -129,6 +134,14 @@ class DatasetPage(Page):
                 DatabaseManagerError) as error:
             st.session_state["problem"] = str(error)
             self._log(ActivityLogger.LOAD_FAILED, str(error))
+
+    def _every_row_said(self):
+        """Return " Every row was used." when the report shown left no
+        row out, otherwise nothing (the amber message says the rest)."""
+        report = st.session_state["cleaning_report"]
+        if report is not None and len(report["rows_left_out"]) == 0:
+            return " Every row was used."
+        return ""
 
     def _nothing_usable(self):
         """Return the message for a dataset file that has rows, none of
@@ -221,29 +234,43 @@ class DatasetPage(Page):
                 raise DataLoadError(str(error).replace(path, file_name))
 
     def draw(self):
-        """Show what cleaning the dataset file found, the Reset button,
-        and the way to load a different file."""
+        """Show what cleaning the dataset file found, and the two ways to
+        change the data: Load a different file and Reset to dataset file.
+
+        Redesigned in build log entry 269 from the agreed mockup (build
+        notes 23 and 24). Look only: loading, resetting and cleaning work
+        as before. Both buttons sit in the title row; each asks first in
+        a white panel at the top of the page.
+        """
         file_name = os.path.basename(self._settings.dataset_path)
         report = st.session_state["cleaning_report"]
         # After a file is loaded from the page, the report is that file's.
         if report is not None:
             file_name = report["file"]
 
-        # The title on the left and the button on the right, in one row.
         with st.container(
             horizontal=True,
             horizontal_alignment="distribute",
             vertical_alignment="center",
         ):
             st.title(self._page_title("Dataset"), width="content")
-            if st.button(
-                "Reset to dataset file",
-                type="primary",
-                icon=":material/refresh:",
-                width="content",
-            ):
-                self._ask_before_resetting()
-        st.caption(self._plain(file_name) + " · " + self._last_loaded())
+            with st.container(horizontal=True, horizontal_alignment="right",
+                              vertical_alignment="center", gap="small"):
+                st.button("Load a different file", icon=":material/upload:",
+                          width="content", key="dataset_load_button",
+                          on_click=self._open_panel, args=("load",))
+                st.button("Reset to dataset file", icon=":material/refresh:",
+                          width="content", key="dataset_reset_button",
+                          on_click=self._open_panel, args=("reset",))
+        st.html(self._context_line(file_name, report))
+
+        panel = st.session_state.get("dataset_panel")
+        if panel == "reset":
+            with st.container(border=True, key="bi-box-dataset-ask"):
+                self._reset_pop_up()
+        elif panel == "load":
+            with st.container(border=True, key="bi-box-dataset-ask"):
+                self._load_a_different_file()
 
         if st.session_state["problem"] is not None:
             st.error(self._plain(st.session_state["problem"]))
@@ -255,31 +282,46 @@ class DatasetPage(Page):
                 "file could not be read. Baskets already in the database "
                 "are not affected."
             )
-            self._load_a_different_file()
             return
 
         self._show_verdict(report)
-        with st.container(border=True):
-            self._show_totals(report)
-        with st.container(border=True):
-            self._show_names_tidied(report)
-        with st.container(border=True):
-            self._show_rows_left_out(report)
+        self._show_totals(report)
+        self._show_details(report)
 
-        with st.expander("How the data is cleaned"):
-            st.write(
-                "Cleaning is automatic. It runs every time the dataset "
-                "is loaded."
-            )
-            for rule in self.CLEANING_RULES:
-                st.markdown("- " + rule)
-        self._load_a_different_file()
+    def _open_panel(self, panel):
+        """Open the Load or Reset question at the top of the page (the
+        title row buttons' callback); pressing it again closes it."""
+        if st.session_state.get("dataset_panel") == panel:
+            panel = None
+        st.session_state["dataset_panel"] = panel
+
+    def _close_panel(self):
+        """Close the question (Cancel's callback)."""
+        st.session_state["dataset_panel"] = None
+
+    def _context_line(self, file_name, report):
+        """Return the line under the title: the file, when it was last
+        loaded, and whether every row was used (build note 23)."""
+        line = ('<p class="bi-context"><b>' + self._name(file_name)
+                + '</b> · ' + self._name(self._last_loaded()))
+        if report is not None:
+            left_out = len(report["rows_left_out"])
+            if left_out == 0:
+                line = line + " · every row used"
+            else:
+                line = (line + ' · <b class="bi-amber">'
+                        + self._count(left_out, "row") + " left out</b>")
+        return line + "</p>"
 
     def _load_a_different_file(self):
-        """Offer to load a different CSV file once, in place of the
-        baskets in the database."""
-        with st.container(border=True):
-            st.subheader("Load a different file")
+        """Ask for a different CSV file and, once one is chosen, say what
+        loading it would do (in the white panel at the top)."""
+        upload = st.session_state.get("dataset_upload")
+        if upload is not None:
+            self._upload_pop_up(upload.name, upload.getvalue())
+            # The chooser stays below, so another file can be picked.
+        else:
+            self._ask_head("Load a different file", "Choose a CSV file")
             st.write(
                 "A CSV file with the same three columns (Member_number, "
                 "Date, itemDescription) is cleaned in the same way and, "
@@ -288,17 +330,22 @@ class DatasetPage(Page):
                 "to " + os.path.basename(self._settings.dataset_path)
                 + "."
             )
-            upload = st.file_uploader("CSV file", type=["csv"],
-                                      key="dataset_upload")
-            if upload is not None and st.button(
-                "Load this file", icon=":material/upload:"
-            ):
-                ask = st.dialog("Load a different file")(
-                    self._upload_pop_up)
-                ask(upload.name, upload.getvalue())
+        st.file_uploader("CSV file", type=["csv"], key="dataset_upload",
+                         label_visibility="collapsed")
+        if upload is None:
+            st.button("Cancel", key="dataset_load_cancel",
+                      on_click=self._close_panel)
+
+    def _ask_head(self, label, title):
+        """Draw the question panel's grey label and title."""
+        st.html('<div class="bi-sec-head"><div class="bi-k">' + label
+                + '</div><h2>' + self._name(title) + '</h2></div>')
 
     def _upload_pop_up(self, file_name, content):
-        """Say what loading the file will do; load it only on Confirm."""
+        """Say what loading the file will do; load it only when Load this
+        file is pressed."""
+        self._ask_head("Load a different file",
+                       "Replace every basket with " + file_name + "?")
         try:
             records, report = self._check_upload(file_name, content)
             differences = self._basket_repository.differences_from(records)
@@ -306,8 +353,8 @@ class DatasetPage(Page):
                 DatabaseManagerError) as error:
             st.error(self._plain(str(error)))
             st.write("The file cannot be loaded, so nothing will change.")
-            if st.button("Close", width="stretch"):
-                st.rerun()
+            st.button("Close", key="dataset_load_close",
+                      on_click=self._close_panel)
             return
         shown_name = self._plain(file_name)
         if len(records) == 0:
@@ -316,8 +363,8 @@ class DatasetPage(Page):
                 + self._count(report["rows_in_file"], "row") + " read)."
             )
             st.write("The file cannot be loaded, so nothing will change.")
-            if st.button("Close", width="stretch"):
-                st.rerun()
+            st.button("Close", key="dataset_load_close",
+                      on_click=self._close_panel)
             return
 
         st.write(
@@ -327,7 +374,10 @@ class DatasetPage(Page):
             + self._count(report["repeats_merged"], "repeat") + " merged, "
             + self._count(report["records_kept"], "basket line") + " kept."
         )
-        st.write("Loading it replaces every basket in the database.")
+        st.write("It will be cleaned the same way, then replace every basket "
+                 "in the database. The file is not kept: Reset to dataset "
+                 "file goes back to "
+                 + os.path.basename(self._settings.dataset_path) + ".")
         if (len(differences["to_remove"]) + len(differences["to_replace"])
                 + len(differences["to_add"]) == 0):
             st.write("The database already matches this file. Loading it "
@@ -344,12 +394,15 @@ class DatasetPage(Page):
             differences["to_add"], "in the file but not in the database",
             "will be added",
         )
-        confirm_column, cancel_column = st.columns(2)
-        if confirm_column.button("Confirm", type="primary", width="stretch"):
+        with st.container(horizontal=True, gap="small"):
+            load = st.button("Load this file", type="primary",
+                             key="dataset_load_confirm")
+            st.button("Cancel", key="dataset_load_no",
+                      on_click=self._close_panel)
+        if load:
             self._load_upload(records, report)
+            st.session_state["dataset_panel"] = None
             st.session_state["table_version"] += 1
-            st.rerun()
-        if cancel_column.button("Cancel", width="stretch"):
             st.rerun()
 
     def _load_upload(self, records, report):
@@ -371,6 +424,9 @@ class DatasetPage(Page):
         self._log(ActivityLogger.DATASET_LOADED,
                   self._number(len(records)) + " basket lines from "
                   + report["file"] + self.UPLOADED_MARK)
+        st.session_state["just_loaded"] = (
+            report["file"] + " was loaded and cleaned just now."
+            + self._every_row_said())
 
     def _say_if_an_upload_is_loaded(self, report):
         """Say so when the baskets came from an uploaded file but the
@@ -414,94 +470,187 @@ class DatasetPage(Page):
         return "Last loaded: " + self._shown_time(when)
 
     def _show_verdict(self, report):
-        """Say in one line whether every row of the file was used."""
+        """Say what just happened, once, straight after a load or reset
+        (build note 23); and, on every visit, that rows were left out,
+        since they still need fixing in the file."""
+        just = st.session_state.get("just_loaded")
+        if just is not None:
+            st.session_state["just_loaded"] = None
+            st.success(just, icon=":material/check_circle:")
         left_out = len(report["rows_left_out"])
-        if left_out == 0:
-            st.success(
-                "The dataset is clean. Every row was used.",
-                icon=":material/check_circle:",
-            )
-        elif left_out == 1:
+        if left_out == 1:
             st.warning(
                 "1 row was left out and needs fixing in the file. It is "
                 "listed below.",
                 icon=":material/warning:",
             )
-        else:
+        elif left_out > 1:
             st.warning(
                 self._number(left_out) + " rows were left out and need "
                 "fixing in the file. They are listed below.",
                 icon=":material/warning:",
             )
 
+    # The four steps, each a cream box, the kept one light green.
+    STEPS = [
+        ("Rows in the file", "Every line read from the CSV."),
+        ("Rows left out", None),
+        ("Repeats merged",
+         "The same item twice in a basket, kept as a quantity."),
+        ("Basket lines kept", "Stored in the database."),
+    ]
+
     def _show_totals(self, report):
-        """Show the four totals and the line that proves they add up."""
-        st.subheader("What cleaning the file found")
+        """Show the four totals as steps, the line that proves they add
+        up, and how the data is cleaned beside them."""
+        left_out = len(report["rows_left_out"])
+        values = [report["rows_in_file"], left_out,
+                  report["repeats_merged"], report["records_kept"]]
+        totals = []
+        for number in range(len(self.STEPS)):
+            totals.append({"Step": self.STEPS[number][0],
+                           "Count": values[number]})
+        with st.container(border=True, key="bi-box-cleaning"):
+            controls = self._box_head("cleaning", "Cleaning report",
+                                      "What cleaning the file found")
+            with controls[0]:
+                self._download_button(totals, "cleaning report", False,
+                                      "CSV")
+            steps_column, side = self._chart_and_side()
+            steps = '<div class="bi-steps">'
+            for number in range(len(self.STEPS)):
+                label, about = self.STEPS[number]
+                mark = ""
+                if label == "Rows left out":
+                    about = "None needed fixing."
+                    if left_out > 0:
+                        about = "Listed below with their line number."
+                        mark = " bad"
+                if label == "Basket lines kept":
+                    mark = " kept"
+                if number > 0:
+                    steps = steps + '<span class="bi-arrow">→</span>'
+                steps = (steps + '<div class="bi-step' + mark
+                         + '" data-label="' + label + '"><div class="bi-k">'
+                         + label + '</div><b>' + self._number(values[number])
+                         + '</b><p>' + about + '</p></div>')
+            steps = steps + '</div>'
+            proof = ('<p class="bi-proof"><b>'
+                     + self._number(report["records_kept"]) + '</b> kept + <b>'
+                     + self._number(report["repeats_merged"])
+                     + '</b> merged + <b>' + self._number(left_out)
+                     + '</b> left out = <b>'
+                     + self._number(report["rows_in_file"]) + '</b> rows ✓ '
+                     'every row is accounted for</p>')
+            steps_column.html(steps + proof)
+            rules = ('<div class="bi-side"><div class="bi-side-t">How the '
+                     'data is cleaned</div><ol class="bi-rules">')
+            for start, rest in self.CLEANING_RULES:
+                rules = rules + '<li><b>' + start + '</b> ' + rest + '</li>'
+            side.html(rules + '</ol><hr><p class="bi-hint">Cleaning is '
+                      'automatic. It runs every time a file is loaded.</p>'
+                      '</div>')
 
-        rows_in_file = self._number(report["rows_in_file"])
-        left_out = self._number(len(report["rows_left_out"]))
-        merged = self._number(report["repeats_merged"])
-        kept = self._number(report["records_kept"])
+    # The two lists under the totals.
+    NAMES = "Item names tidied"
+    LEFT_OUT = "Rows left out"
 
-        columns = st.columns(4)
-        columns[0].metric("Rows in the file", rows_in_file, border=True)
-        columns[1].metric("Rows left out", left_out, border=True)
-        columns[2].metric("Repeats merged", merged, border=True)
-        columns[3].metric("Basket lines kept", kept, border=True)
+    def _show_details(self, report):
+        """Show the names tidied or the rows left out, chosen with a small
+        switch; it opens on the rows left out when there are any."""
+        names = report["names_tidied"]
+        left_out = report["rows_left_out"]
+        counts = {self.NAMES: len(names), self.LEFT_OUT: len(left_out)}
+        if "dataset_details" not in st.session_state:
+            st.session_state["dataset_details"] = self.NAMES
+            if len(left_out) > 0:
+                st.session_state["dataset_details"] = self.LEFT_OUT
+        chosen = st.session_state["dataset_details"]
+        with st.container(border=True, key="bi-box-details"):
+            controls = self._box_head("details", "Details", chosen, (2, 3))
+            with controls[0]:
+                st.radio("Details", [self.NAMES, self.LEFT_OUT],
+                         horizontal=True, key="dataset_details",
+                         label_visibility="collapsed",
+                         format_func=lambda option: (
+                             option + "  " + str(counts[option])))
+            table = names
+            if chosen == self.LEFT_OUT:
+                table = left_out
+            with controls[1]:
+                self._download_button(table, chosen.lower(), False, "CSV")
+            left, side = self._chart_and_side()
+            with left:
+                if chosen == self.NAMES:
+                    if len(names) == 0:
+                        st.write("No item names needed tidying.")
+                    else:
+                        st.html('<div class="bi-tablebox">'
+                                + self._names_table(names) + '</div>')
+                elif len(left_out) == 0:
+                    st.write("No rows were left out.")
+                else:
+                    st.html('<div class="bi-tablebox">'
+                            + self._html_table(left_out, True) + '</div>')
+            if chosen == self.NAMES:
+                affected = 0
+                for name in names:
+                    affected = affected + name["Rows"]
+                side.html(self._panel(
+                    "Item names tidied", self._number(len(names)),
+                    "Names are trimmed and put in small letters, so "
+                    "\"UHT-milk\" and \"uht-milk\" count as one item.", [
+                        ("Rows affected", self._number(affected))], [],
+                    "The file itself is not changed."))
+            else:
+                about = "No row needed fixing: every row was used."
+                if len(left_out) > 0:
+                    about = ("Each row is listed with its line number in the "
+                             "CSV and the reason. Fix those lines in the "
+                             "file and load it again.")
+                side.html(self._panel(
+                    "Rows left out", self._number(len(left_out)), about, [
+                        ("Rows in the file",
+                         self._number(report["rows_in_file"]))], [],
+                    "A row left out is not stored."))
 
-        st.caption(
-            kept + " kept + " + merged + " merged + " + left_out
-            + " left out = "
-            + self._count(report["rows_in_file"], "row")
-        )
-
-    def _show_names_tidied(self, report):
-        """List the item names that were changed, and how many rows each."""
-        st.subheader("Item names tidied")
-        if len(report["names_tidied"]) == 0:
-            st.write("No item names needed tidying.")
-        else:
-            st.dataframe(
-                report["names_tidied"], hide_index=True, width="stretch"
-            )
-
-    def _show_rows_left_out(self, report):
-        """List each row that was not used, with its line and the reason."""
-        st.subheader("Rows left out")
-        if len(report["rows_left_out"]) == 0:
-            st.write("No rows were left out.")
-        else:
-            st.dataframe(
-                report["rows_left_out"], hide_index=True, width="stretch"
-            )
-
-    def _ask_before_resetting(self):
-        """Open the pop-up that asks the user to confirm a reset."""
-        ask = st.dialog("Reset to dataset file")(self._reset_pop_up)
-        ask()
+    def _names_table(self, names):
+        """Return the names tidied as a table, each name as written."""
+        shown = ('<table class="bi-table"><tr><th>In the file</th>'
+                 '<th>Stored as</th><th class="n">Rows</th></tr>')
+        for name in names:
+            shown = (shown + '<tr><td><code>' + self._name(name["In the file"])
+                     + '</code></td><td><code>'
+                     + self._name(name["Stored as"]) + '</code></td>'
+                     '<td class="n">' + self._number(name["Rows"])
+                     + '</td></tr>')
+        return shown + '</table>'
 
     def _reset_pop_up(self):
-        """Say exactly what a reset will do; reset only on Confirm."""
+        """Say exactly what a reset will do; reset only when Confirm reset
+        is pressed (in the white panel at the top)."""
+        dataset_name = os.path.basename(self._settings.dataset_path)
+        self._ask_head("Reset to dataset file",
+                       "Reset the database to " + dataset_name + "?")
         try:
             # Only read here: the page's report changes on Confirm, so
             # Cancel leaves it describing what is in the database.
-            records = self._clean_file(
-                self._data_loader,
-                os.path.basename(self._settings.dataset_path))[0]
+            records = self._clean_file(self._data_loader, dataset_name)[0]
             differences = self._basket_repository.differences_from(records)
         except (DataLoadError, BasketRepositoryError,
                 DatabaseManagerError) as error:
             st.error(self._plain(str(error)))
             st.write("The database cannot be reset, so nothing will change.")
-            if st.button("Close", width="stretch"):
-                st.rerun()
+            st.button("Close", key="dataset_reset_close",
+                      on_click=self._close_panel)
             return
 
         to_remove = differences["to_remove"]
         to_replace = differences["to_replace"]
         to_add = differences["to_add"]
 
-        st.write("This resets the database to the dataset file.")
+        st.write("This loads the dataset file again and undoes any baskets "
+                 "added, changed or deleted since.")
         if len(to_remove) + len(to_replace) + len(to_add) == 0:
             st.write(
                 "The database already matches the dataset file. "
@@ -518,13 +667,15 @@ class DatasetPage(Page):
         self._show_codes(
             to_add, "in the file but not in the database", "will be added"
         )
-
-        confirm_column, cancel_column = st.columns(2)
-        if confirm_column.button("Confirm", type="primary", width="stretch"):
+        with st.container(horizontal=True, gap="small"):
+            reset = st.button("Confirm reset", type="primary",
+                              key="dataset_reset_confirm")
+            st.button("Cancel", key="dataset_reset_no",
+                      on_click=self._close_panel)
+        if reset:
             self._reset_to_dataset_file()
+            st.session_state["dataset_panel"] = None
             st.session_state["table_version"] += 1
-            st.rerun()
-        if cancel_column.button("Cancel", width="stretch"):
             st.rerun()
 
     def _show_codes(self, codes, where, what_happens):

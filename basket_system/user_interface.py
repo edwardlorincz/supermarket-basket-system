@@ -528,6 +528,44 @@ div[role="dialog"]:has(.st-key-bi-finder) > div:nth-child(2) {
 .st-key-records_confirm_delete button p { white-space: nowrap; }
 .st-key-records_cancel_delete button { border-radius: 999px;
      background: #FFFFFF; padding: 6px 16px; }
+/* Dataset (build log entry 269): the line under the title, the four
+   steps with arrows, the proof line, the numbered rules, the Details
+   switch and the question panel at the top. */
+.bi-context { font-size: 13px; color: #5E655F; margin: 0 0 4px; }
+.bi-context b { color: #1F2A24; }
+.bi-context .bi-amber { color: #6B4A0C; }
+.bi-steps { display: flex; align-items: stretch; gap: 8px; }
+.bi-step { flex: 1; background: #FBF6EC; border-radius: 14px;
+     padding: 14px; min-width: 0; }
+.bi-step .bi-k { font-size: 10.5px; }
+.bi-step b { display: block; font-size: 30px; font-weight: 800;
+     color: #1F2A24; margin: 6px 0 4px; line-height: 1; }
+.bi-step p { font-size: 12.5px; color: #5E655F; margin: 0; line-height: 1.4; }
+.bi-step.kept { background: #E3F0E5; }
+.bi-step.kept b { color: #1E4D2B; }
+.bi-step.bad b { color: #B3261E; }
+.bi-arrow { align-self: center; color: #5E655F; font-size: 15px; }
+.bi-proof { font-size: 13px; color: #1F2A24; border-top: 1px solid #E6DFD0;
+     padding-top: 10px; margin-top: 14px; }
+.bi-rules { padding: 0; margin: 10px 0 0; list-style: none;
+     counter-reset: rule; }
+.bi-rules li { counter-increment: rule; position: relative;
+     padding-left: 30px; margin-bottom: 12px; font-size: 13.5px;
+     line-height: 1.45; color: #1F2A24; }
+.bi-rules li::before { content: counter(rule); position: absolute; left: 0;
+     top: 0; width: 20px; height: 20px; border-radius: 50%;
+     background: #2F6B3F; color: #FFFFFF; font-size: 11px; font-weight: 800;
+     display: flex; align-items: center; justify-content: center; }
+.bi-tablebox code { font-family: ui-monospace, Menlo, monospace;
+     font-size: 12.5px; background: #FBF6EC; border: 1px solid #E6DFD0;
+     border-radius: 6px; padding: 1px 6px; color: #1F2A24; }
+.st-key-bi-box-dataset-ask p { font-size: 14px; }
+.st-key-dataset_reset_confirm button { background: #B3261E !important;
+     border-color: #B3261E !important; }
+.st-key-bi-box-dataset-ask button { border-radius: 999px; }
+/* The title row's white buttons. */
+.st-key-dataset_load_button button, .st-key-dataset_reset_button button {
+     background: #FFFFFF; border-radius: 999px; }
 /* Records: the tables sit straight on the white panel, with no frame. */
 .st-key-bi-box-records [data-testid="stDataFrame"] > div,
 .st-key-bi-box-lines [data-testid="stDataFrame"] > div {
@@ -537,11 +575,24 @@ div[role="dialog"]:has(.st-key-bi-finder) > div:nth-child(2) {
 /* Records: the Baskets / Basket lines switch drawn like the tabs, and
    the search box on the right. */
 .st-key-bi-records-row { margin-bottom: 4px; }
+.st-key-dataset_details [role="radiogroup"] { background: #FBF6EC;
+     border-radius: 999px; padding: 3px; gap: 0; flex-wrap: nowrap; }
+.st-key-dataset_details [role="radiogroup"] > label { margin: 0;
+     padding: 5px 13px; border-radius: 999px; cursor: pointer; }
+.st-key-dataset_details [role="radiogroup"] > label > div:last-child {
+     padding: 0; margin: 0; }
+.st-key-dataset_details [role="radiogroup"] > label p { font-weight: 700;
+     color: #5E655F; font-size: 12.5px; margin: 0; white-space: pre; }
+.st-key-dataset_details [role="radiogroup"] > label:has(input:checked) {
+     background: #2F6B3F !important; }
+.st-key-dataset_details [role="radiogroup"] > label:has(input:checked) p {
+     color: #FFFFFF; }
 .st-key-records_view [role="radiogroup"] { background: #FFFFFF;
      border-radius: 999px; padding: 4px; gap: 0; flex-wrap: nowrap; }
 .st-key-records_view [role="radiogroup"] > label { margin: 0;
      padding: 9px 20px; border-radius: 999px; cursor: pointer; }
-.st-key-records_view [role="radiogroup"] > label > div:first-child {
+.st-key-records_view [role="radiogroup"] > label > div:first-child,
+.st-key-dataset_details [role="radiogroup"] > label > div:first-child {
      display: none; }
 .st-key-records_view [role="radiogroup"] > label > div:last-child {
      padding: 0; margin: 0; }
