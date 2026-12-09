@@ -632,6 +632,69 @@ div[data-testid="stPopoverBody"]:has([class*="st-key-bi-export-tick-"])
 .st-key-bi-export-chips button { border-radius: 999px; min-height: 0;
      padding: 4px 12px; background: #FFFFFF; }
 .st-key-bi-export-chips button p { font-size: 13px; }
+/* Activity log (build log entry 271): the day headings, the rows (each
+   clickable through a hidden button, as on Records), the period switch
+   and search, and the chosen entry's panel. */
+.bi-log-day { font-size: 11.5px; color: #5E655F; margin: 14px 0 4px;
+     padding-bottom: 4px; border-bottom: 1px solid #E6DFD0; }
+.bi-log-day b { text-transform: uppercase; letter-spacing: .06em;
+     font-size: 11px; color: #1F2A24; margin-right: 8px; }
+.bi-log { display: grid; grid-template-columns: 52px 150px 1fr; gap: 10px;
+     align-items: center; padding: 6px 8px; font-size: 13.5px;
+     color: #1F2A24; border-radius: 8px; min-height: 32px; }
+.bi-log span:first-child { color: #5E655F; font-size: 13px; }
+.bi-log b { font-weight: 700; }
+.bi-log .d { white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+     min-width: 0; }
+.bi-log code { font-family: ui-monospace, Menlo, monospace;
+     font-size: 12.5px; background: none; padding: 0; color: #1F2A24; }
+.bi-log.failed b { color: #B3261E; }
+.bi-log.on { background: #E3F0E5; }
+[class*="st-key-bi-log-row-"] { position: relative; gap: 0; }
+[class*="st-key-bi-log-row-"]:hover .bi-log:not(.on) { background: #FBF8F1; }
+[class*="st-key-log_open_"] { position: absolute !important; inset: 0;
+     margin: 0; z-index: 1; width: 100% !important; height: 100%; }
+[class*="st-key-log_open_"] [data-testid="stButton"],
+[class*="st-key-log_open_"] button { width: 100% !important;
+     height: 100% !important; opacity: 0; cursor: pointer; }
+.st-key-log_period [role="radiogroup"] { background: #FBF6EC;
+     border-radius: 999px; padding: 3px; gap: 0; flex-wrap: nowrap; }
+.st-key-log_period [role="radiogroup"] > label { margin: 0;
+     padding: 5px 12px; border-radius: 999px; cursor: pointer; }
+.st-key-log_period [role="radiogroup"] > label > div:first-child {
+     display: none; }
+.st-key-log_period [role="radiogroup"] > label > div:last-child {
+     padding: 0; margin: 0; }
+.st-key-log_period [role="radiogroup"] > label p { font-weight: 700;
+     color: #5E655F; font-size: 12.5px; margin: 0; white-space: nowrap; }
+.st-key-log_period [role="radiogroup"] > label:has(input:checked) {
+     background: #2F6B3F !important; }
+.st-key-log_period [role="radiogroup"] > label:has(input:checked) p {
+     color: #FFFFFF; }
+.st-key-log_search [data-baseweb="input"] { background: #FBF6EC !important;
+     border-radius: 999px; border: none; }
+.st-key-log_search input { background: transparent !important;
+     font-size: 13px; }
+.st-key-bi-log-entry { position: relative; }
+.st-key-log_close { position: absolute; top: 12px; right: 12px;
+     z-index: 2; width: auto !important; }
+.st-key-log_close button { background: #FFFFFF; border-radius: 50%;
+     width: 30px; height: 30px; min-height: 0; padding: 0; display: flex;
+     align-items: center; justify-content: center; }
+.st-key-log_close button span { margin: 0 !important; }
+.st-key-log_close button [data-testid="stMarkdownContainer"] {
+     display: none; }
+.bi-query { white-space: pre-wrap; word-break: break-word; }
+.bi-detail { font-size: 13px; word-break: break-word; }
+[class*="st-key-bi-log-tick-"] { flex-wrap: nowrap; }
+[class*="st-key-bi-log-tick-"] > div:first-child { flex: 1 1 auto
+     !important; }
+.st-key-bi-log-top { flex-wrap: nowrap; }
+.st-key-bi-log-top > div { width: auto !important; flex: 0 0 auto
+     !important; }
+.st-key-bi-log-top button p { font-size: 12px !important; font-weight: 700;
+     color: #2F6B3F; }
+.st-key-bi-log-top button { min-height: 0; padding: 0; }
 /* Records: the tables sit straight on the white panel, with no frame. */
 .st-key-bi-box-records [data-testid="stDataFrame"] > div,
 .st-key-bi-box-lines [data-testid="stDataFrame"] > div {

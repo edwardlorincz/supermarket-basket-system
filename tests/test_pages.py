@@ -197,6 +197,16 @@ class PageTestCase(unittest.TestCase):
             tiles[item.label] = item.value
         return tiles
 
+    def log_counts(self, app):
+        """Return the Activity log side panel's counts as {kind: value}."""
+        found = {}
+        for item in app.get("html"):
+            for label, value in re.findall(
+                    r'data-kind="([^"]+)"><span>[^<]*</span><b>([^<]+)</b>',
+                    item.proto.body):
+                found[label] = value
+        return found
+
     def steps(self, app):
         """Return the Dataset page's four steps as {label: value}."""
         found = {}
@@ -425,7 +435,7 @@ class TestEveryPageDraws(PageTestCase):
         self.no_errors(app)
         self.assertTrue("Activity log" in app.title[0].value)
         # The first start loaded the dataset, and the log says so.
-        self.assertEqual(self.metrics(app)["Loads and resets"], "1")
+        self.assertEqual(self.log_counts(app)["Loads and resets"], "1")
 
 
 class TestStatisticsRedesign(PageTestCase):
@@ -713,6 +723,103 @@ class TestExportSections(PageTestCase):
         self.assertEqual(self.excel_label(app), None)
         self.assertTrue(app.info[0].value.startswith(
             "Every section is left out."))
+
+
+class TestActivityLogRedesign(PageTestCase):
+    """The redesigned Activity log (build log entry 271): the timeline by
+    day, the kinds filter, the period switch and search (both new, and
+    declared), and an entry shown in full."""
+
+    def html(self, app):
+        """Return everything the page drew with st.html, as one text."""
+        return " ".join(item.proto.body for item in app.get("html"))
+
+    def write_log(self, lines):
+        """Put these lines (time, action, detail) after the log's own."""
+        path = os.path.join(self.folder.name, "activity.log")
+        with open(path, "a", encoding="utf-8") as file:
+            for when, action, detail in lines:
+                file.write(when + " | " + action + " | " + detail + "\n")
+
+    def rows(self, app):
+        """Return the timeline's rows: (time, action)."""
+        return re.findall(r'<div class="bi-log[^"]*"><span>([^<]+)</span>'
+                          r'<b>([^<]+)</b>', self.html(app))
+
+    def test_the_timeline_is_grouped_by_day(self):
+        app = self.open("Activity log")
+        self.no_errors(app)
+        self.assertTrue('<div class="bi-log-day"><b>Today</b>'
+                        in self.html(app))
+        self.assertEqual([row[1] for row in self.rows(app)],
+                         ["Dataset loaded"])
+        self.assertTrue("<b>1</b> entry in the last 30 days" in
+                        self.html(app))
+
+    def test_the_period_switch_and_all_time(self):
+        self.open("Overview")
+        self.write_log([("2020-01-02 10:00:00", "Exported", "old.csv")])
+        app = self.open("Activity log")
+        # The 2020 line is newest in the file but outside 30 days.
+        self.assertFalse("old.csv" in self.html(app))
+        app.radio(key="log_period").set_value("All time").run()
+        self.assertTrue("old.csv" in self.html(app))
+        self.assertTrue(">Everything logged<" in self.html(app))
+
+    def test_an_empty_period_offers_all_time(self):
+        self.open("Overview")
+        path = os.path.join(self.folder.name, "activity.log")
+        with open(path, "w", encoding="utf-8") as file:
+            file.write("2020-01-02 10:00:00 | Exported | old.csv\n")
+        app = self.open("Activity log")
+        app.radio(key="log_period").set_value("Last 7 days").run()
+        self.assertTrue("Nothing was logged in the last 7 days." in
+                        [item.value for item in app.markdown])
+        app = self.button(app, "Show all time").click().run()
+        self.assertTrue("old.csv" in self.html(app))
+
+    def test_kinds_and_search_narrow_the_list(self):
+        self.open("Overview")
+        self.write_log([
+            (date.today().strftime("%Y-%m-%d") + " 09:00:00",
+             "SQL query run", "SELECT 1 FROM items (1 row)"),
+            (date.today().strftime("%Y-%m-%d") + " 09:05:00",
+             "Exported", "items.csv"),
+        ])
+        app = self.open("Activity log")
+        app.checkbox(key="log_tick_SQL queries").check().run()
+        self.assertEqual([row[1] for row in self.rows(app)],
+                         ["SQL query run"])
+        self.assertTrue("Showing only <b>1</b> of the 3 entries in the last "
+                        "30 days: SQL queries." in self.html(app))
+        [item for item in app.button
+         if item.key == "log_chip_SQL queries"][0].click().run()
+        app.text_input(key="log_search").input("items.csv").run()
+        self.assertEqual([row[1] for row in self.rows(app)], ["Exported"])
+        [item for item in app.button
+         if item.key == "log_chip_search"][0].click().run()
+        self.assertEqual(len(self.rows(app)), 3)
+
+    def test_an_entry_is_shown_in_full(self):
+        self.open("Overview")
+        query = ("SELECT items.name, COUNT(*) AS baskets FROM basket_items "
+                 "INNER JOIN items ON items.id = basket_items.item_id "
+                 "GROUP BY items.name ORDER BY baskets DESC LIMIT 10")
+        self.write_log([(date.today().strftime("%Y-%m-%d") + " 09:00:07",
+                         "SQL query run", query + " (10 rows)")])
+        app = self.open("Activity log")
+        [item for item in app.button
+         if item.key == "log_open_0"][0].click().run()
+        self.no_errors(app)
+        text = self.html(app)
+        self.assertTrue('<div class="bi-log on">' in text)
+        self.assertTrue(":07</b>" in text)
+        self.assertTrue("<span>Rows returned</span><b>10</b>" in text)
+        self.assertTrue("\nINNER JOIN items" in text)
+        self.assertTrue("LIMIT 10</pre>" in text)
+        [item for item in app.button
+         if item.key == "log_close"][0].click().run()
+        self.assertTrue(">What is logged<" in self.html(app))
 
 
 class TestOverview(PageTestCase):
@@ -1784,7 +1891,7 @@ class TestOtherPageActions(PageTestCase):
         self.button(app, "Confirm delete").click().run()
         app = self.open("Activity log")
         self.no_errors(app)
-        self.assertEqual(self.metrics(app)["Changes to baskets"], "1")
+        self.assertEqual(self.log_counts(app)["Changes to baskets"], "1")
 
 
 class TestNothingUsable(PageTestCase):
