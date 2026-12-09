@@ -1,0 +1,39 @@
+Test coverage: 803 tests (python -m coverage run --source=basket_system -m unittest discover -s tests -t .), 9 December 2026
+
+Name                                       Stmts   Miss  Cover
+--------------------------------------------------------------
+basket_system/__init__.py                      0      0   100%
+basket_system/activity_logger.py              56      0   100%
+basket_system/algorithm_service.py           213      0   100%
+basket_system/basket_analytics.py            130      0   100%
+basket_system/basket_repository.py           227      0   100%
+basket_system/basket_store.py                 13      0   100%
+basket_system/data_cleaner.py                 73      0   100%
+basket_system/data_loader.py                  49      0   100%
+basket_system/database_manager.py             80      0   100%
+basket_system/filter.py                      120      0   100%
+basket_system/input_validator.py             104      0   100%
+basket_system/item_graph.py                   36      0   100%
+basket_system/observer.py                      4      0   100%
+basket_system/pages/__init__.py                0      0   100%
+basket_system/pages/activity_log_page.py     271     19    93%
+basket_system/pages/basket_form.py           157     20    87%
+basket_system/pages/dataset_page.py          349     31    91%
+basket_system/pages/export_page.py           213     13    94%
+basket_system/pages/filters_bar.py           117      9    92%
+basket_system/pages/item_links_page.py       279     15    95%
+basket_system/pages/overview_page.py         488     24    95%
+basket_system/pages/page.py                    9      0   100%
+basket_system/pages/records_page.py          328     13    96%
+basket_system/pages/screen_part.py           319     27    92%
+basket_system/pages/sql_page.py              321     30    91%
+basket_system/pages/statistics_page.py       584     28    95%
+basket_system/query_builder.py                84      3    96%
+basket_system/report_exporter.py             169      0   100%
+basket_system/search_tree.py                  93      0   100%
+basket_system/settings.py                     81      0   100%
+basket_system/statistics_queries.py           70      0   100%
+basket_system/user_interface.py               97     39    60%
+basket_system/visualisation_service.py       259     16    94%
+--------------------------------------------------------------
+TOTAL                                       5393    287    95%

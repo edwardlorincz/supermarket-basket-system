@@ -154,7 +154,10 @@ python -m coverage report
 ```
 
 `--source=basket_system` measures the program's own classes. Without it
-the report stops at a temporary file the page tests make.
+the report stops at a temporary file the page tests make. The last run
+(9 December 2026) covered 95% of the program's lines, and 100% of every
+class outside the pages; the report is saved as
+`deliverables/coverage-report.txt`.
 
 ## Timing evidence
 
@@ -166,6 +169,18 @@ its chart as `deliverables/timing-chart.png` and everything it prints as
 
 ```bash
 python timing.py
+```
+
+## Scaling evidence
+
+`scaling.py` times each stage of the program itself (cleaning, storing,
+reading, an SQL summary, the search tree, the item graph and the
+breadth-first search) on 1, 2, 5 and 10 copies of the dataset, up to
+387,650 rows. It saves `deliverables/scaling-chart.png` and
+`deliverables/scaling-results.txt`, and takes about a minute:
+
+```bash
+python scaling.py
 ```
 
 ## Recommender evidence
@@ -214,12 +229,13 @@ checks that the saved files match what the script makes now.
 |---|---|
 | `main.py` | Starts the program: makes the objects and starts the interface |
 | `basket_system/` | One file per class or small family of classes: nineteen files for the data, database, analysis and router (the two that write SQL about baskets, `BasketRepository` and `StatisticsQueries`, share the `BasketStore` base class), and `pages/` with the eight page classes, their `Page` and `ScreenPart` bases, `FiltersBar` and `BasketForm` |
-| `tests/` | One test file for each data, database and analysis class (`BasketStore` is tested with `StatisticsQueries`, and `Observer` through the classes that use it), `test_pages.py` for the router and every page, and one each for `timing.py`, `recommender_test.py` and `export_deliverables.py` |
+| `tests/` | One test file for each data, database and analysis class (`BasketStore` is tested with `StatisticsQueries`, and `Observer` through the classes that use it), `test_pages.py` for the router and every page, and one each for `timing.py`, `scaling.py`, `recommender_test.py` and `export_deliverables.py` |
 | `data/` | The dataset CSV, and the database the program makes |
 | `logs/` | The activity log, made the first time the program runs |
 | `static/` | The font Bricolage Grotesque (with its licence; Fraunces and Space Grotesk from the first design are kept with theirs) and the logo, so the program needs no internet |
 | `settings.ini`, `.streamlit/` | The two settings files |
 | `requirements.txt` | The packages to install, with their versions |
 | `timing.py` | The timing script |
+| `scaling.py` | The scaling script: the whole program on more data |
 | `recommender_test.py` | The recommender test script |
 | `export_deliverables.py`, `deliverables/` | The script that makes the deliverable files, and those files (with the timing and recommender charts) |
