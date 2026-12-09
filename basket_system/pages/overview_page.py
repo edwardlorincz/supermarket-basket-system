@@ -55,6 +55,11 @@ class OverviewPage(Page):
     # rule (build note 10).
     FEW_BASKETS = 10
 
+    # Small whole numbers in words, as the mockup writes them ("two in
+    # every three", "hold exactly two items").
+    WORDS = ["zero", "one", "two", "three", "four", "five", "six",
+             "seven", "eight", "nine", "ten"]
+
     # The (?) hints on the two counts of records.
     RECORDS_HINT = ("Every item bought, counting a repeat in the same "
                     "basket again. Matches the rows in the dataset file.")
@@ -102,7 +107,7 @@ class OverviewPage(Page):
         title_column, button_column = st.columns(
             [3, 1], vertical_alignment="center")
         title_column.title(self._page_title("Overview"))
-        with button_column:
+        with button_column.container(key="bi-header-action"):
             self._findings_button(facts["findings"])
         st.html(self._cards(facts))
         self._totals(totals)
@@ -213,9 +218,9 @@ class OverviewPage(Page):
         """Return the usual basket size and sentence."""
         usual = facts["usual"]
         return (self._size(usual["size"]),
-                self._number(usual["baskets"]) + " baskets ("
-                + str(usual["share"]) + "% of all) hold exactly "
-                + self._size(usual["size"]) + ".")
+                self._number(usual["baskets"]) + " baskets, "
+                + self._fraction(usual["share"]) + ", hold exactly "
+                + self._size_words(usual["size"]) + ".")
 
     def _strongest_link_card(self, facts):
         """Return the strongest link's lift and sentence, or a note
@@ -275,7 +280,8 @@ class OverviewPage(Page):
                 table.append({"Item": row["item"], "Baskets": row["baskets"],
                               "% of baskets": share})
             with controls[1]:
-                self._download_button(table, "most purchased items", False)
+                self._download_button(table, "most purchased items", False,
+                                      "CSV")
             chosen = self._chosen("most", [row["item"] for row in shown])
             chart_column, side_column = self._chart_and_side()
             with chart_column:
@@ -302,12 +308,13 @@ class OverviewPage(Page):
                 heading, self._number(reach),
                 held + ", " + self._percent(reach, totals["baskets"])
                 + " of all", [],
-                ["These are " + self._percent(len(shown), totals["items"], 0)
-                 + " of the " + self._number(totals["items"]) + " items. "
-                 + self._name(self._capital(top["item"]))
+                ["Only " + self._percent(len(shown), totals["items"], 0)
+                 + " of the " + self._number(totals["items"])
+                 + " items, yet they reach "
+                 + self._fraction(reach * 100 / totals["baskets"])
+                 + " baskets. " + self._name(self._capital(top["item"]))
                  + " leads, in about 1 in "
-                 + str(round(totals["baskets"] / top["baskets"]))
-                 + " baskets."],
+                 + str(round(totals["baskets"] / top["baskets"])) + "."],
                 "Click a bar to see that item.")
         place = [row["item"] for row in facts["items"]].index(chosen)
         item = facts["items"][place]
@@ -346,7 +353,8 @@ class OverviewPage(Page):
                 table.append({"Month": self._report_exporter.month_name(
                     row["month"]), "Baskets": row["baskets"]})
             with controls[1]:
-                self._download_button(table, "baskets per month", False)
+                self._download_button(table, "baskets per month", False,
+                                      "CSV")
             chosen = self._chosen("busy", [row["month"] for row in months])
             chart_column, side_column = self._chart_and_side()
             with chart_column:
@@ -470,9 +478,16 @@ class OverviewPage(Page):
         first = comparison["years"][0]
         last = comparison["years"][-1]
         rows = []
+        colours = VisualisationService.COLOURS
         for year in comparison["years"]:
-            rows.append((year, self._number(comparison["totals"][year])
-                         + " baskets"))
+            colour = colours["earlier_year"]
+            if year == first:
+                colour = colours["bars"]
+            elif year == last:
+                colour = colours["second"]
+            rows.append(('<b style="color:' + colour + '">— ' + year
+                         + '</b>', self._number(
+                             comparison["totals"][year]) + " baskets"))
         widest = None
         for row in comparison["months"]:
             if first in row["baskets"] and last in row["baskets"]:
@@ -482,11 +497,13 @@ class OverviewPage(Page):
         notes = []
         if widest is not None:
             row = widest[1]
-            notes.append("The widest gap was " + row["month"] + ": "
-                         + self._number(row["baskets"][first]) + " in "
-                         + first + " against "
-                         + self._number(row["baskets"][last]) + " in "
-                         + last + ".")
+            moved = "down to"
+            if row["baskets"][last] > row["baskets"][first]:
+                moved = "up to"
+            notes.append("The widest gap was <b>" + row["month"] + "</b>: "
+                         + self._number(row["baskets"][first]) + " "
+                         + moved + " " + self._number(row["baskets"][last])
+                         + ".")
         return self._panel(
             "Change in baskets",
             self._change(comparison["totals"][first],
@@ -507,7 +524,7 @@ class OverviewPage(Page):
                               "% of baskets": self._visualisation_service
                               .share_text(row["share"])})
             with controls[1]:
-                self._download_button(table, "basket sizes", False)
+                self._download_button(table, "basket sizes", False, "CSV")
             chosen = self._chosen(
                 "size", [str(row["size"]) for row in sizes["per_size"]])
             chart_column, side_column = self._chart_and_side()
@@ -698,7 +715,8 @@ class OverviewPage(Page):
                 table.append({"Item": row["item"],
                               "Members who bought it again": row["members"]})
             with controls[1]:
-                self._download_button(table, "items bought again", False)
+                self._download_button(table, "items bought again", False,
+                                      "CSV")
             chosen = self._chosen("repeat", [row["item"] for row in shown])
             chart_column, side_column = self._chart_and_side()
             with chart_column:
@@ -845,6 +863,30 @@ class OverviewPage(Page):
         if size == 1:
             return "1 item"
         return str(size) + " items"
+
+    def _size_words(self, size):
+        """Return a basket size in words: "one item", "two items", or
+        the number for sizes above ten."""
+        if size == 1:
+            return "one item"
+        if size <= 10:
+            return self.WORDS[size] + " items"
+        return str(size) + " items"
+
+    def _fraction(self, share):
+        """Return a percentage as a simple fraction in words where one is
+        close (within 2 points), such as 66.9 as "two in every three" or
+        16.7 as "one in six"; otherwise the percentage itself."""
+        for whole in range(2, 11):
+            part = round(share * whole / 100)
+            if part >= 1 and abs(share - part * 100 / whole) <= 2:
+                if part == whole:
+                    return "all"
+                if part == 1:
+                    return "one in " + self.WORDS[whole]
+                return (self.WORDS[part] + " in every "
+                        + self.WORDS[whole])
+        return str(round(share, 1)) + "%"
 
     def _percent(self, part, whole, places=1):
         """Return part as a percentage of whole, such as "65.4%"."""

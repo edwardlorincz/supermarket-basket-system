@@ -396,8 +396,8 @@ class TestOverview(PageTestCase):
         for said in ["1 in 6", "Whole milk is in 2,363 of 14,963 baskets.",
                      "711", "baskets in May 2014, the busiest month",
                      "−12.5%", "7,981 baskets in 2014 fell to 6,982 in "
-                     "2015.", "2 items", "10,012 baskets (66.9% of all) "
-                     "hold exactly 2 items.", "14.7×", "Seasonal products "
+                     "2015.", "2 items", "10,012 baskets, two in every three, "
+                     "hold exactly two items.", "14.7×", "Seasonal products "
                      "and soups go together", "459", "members bought "
                      "whole milk again in a later basket."]:
             self.assertTrue(said in text, said)
@@ -417,6 +417,10 @@ class TestOverview(PageTestCase):
         app = self.open("Overview")
         text = self.html(app)
         self.assertTrue("Top 10 most purchased items" in text)
+        self.assertTrue("Only 6% of the 167 items, yet they reach two in "
+                        "every three baskets." in text)
+        self.assertTrue("The widest gap was <b>October</b>: 697 down to "
+                        "569." in text)
         self.assertTrue("9,788" in text)
         self.assertTrue("Monthly average" in text)
         self.assertTrue("May 2014 · 711" in text)

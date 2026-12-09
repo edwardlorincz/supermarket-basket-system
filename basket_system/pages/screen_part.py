@@ -89,17 +89,19 @@ class ScreenPart:
         st.session_state["table_version"] += 1
         st.rerun()
 
-    def _download_button(self, table, name, filtered):
+    def _download_button(self, table, name, filtered, label="Download CSV"):
         """Show a Download CSV button that saves table, as on screen.
 
         name says what the table is; when filtered is True, the filters
         applied are added to the file's name, such as
-        "most-purchased-member-2552.csv". Each download is logged.
+        "most-purchased-member-2552.csv". label is the button's text; the
+        redesigned pages use the short "CSV" (build note 13). Each
+        download is logged.
         """
         file_name = self._file_name(name, filtered) + "." + CsvFormat.extension
         content = self._report_exporter.export({name: table}, CsvFormat())
         if st.download_button(
-            "Download CSV", content, file_name=file_name,
+            label, content, file_name=file_name,
             mime=CsvFormat.mime_type, icon=":material/download:",
             key="download_" + file_name,
         ):

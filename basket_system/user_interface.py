@@ -66,7 +66,7 @@ class UserInterface:
     # under the 60 px top bar.
     TITLE_SPACING = (
         '[data-testid="stMainBlockContainer"] '
-        "{ padding-top: 5rem !important; }"
+        "{ padding-top: 6.5rem !important; }"
     )
 
     # How a menu's icon is drawn before its name: in the icon font
@@ -121,6 +121,83 @@ h1 { font-size: 56px !important; letter-spacing: -0.035em;
 .bi-row b { text-align: right; }
 .bi-hint { font-size: 12.5px; }
 .bi-circles { width: 100%; height: auto; display: block; }
+
+/* The page: 1240 px wide at most, in the middle, as in the mockups. */
+[data-testid="stMainBlockContainer"] { max-width: 1240px;
+     padding-left: 28px !important; padding-right: 28px !important;
+     margin: 0 auto; }
+
+/* The top bar: a white floating bar with rounded corners holding the
+   logo on the left and the menus on the right. The current page sits
+   in a soft cream pill. */
+header[data-testid="stHeader"] { background: transparent !important;
+     height: 80px; }
+[data-testid="stToolbar"] { height: 80px; }
+[data-testid="stToolbar"] > div { max-width: 1184px; height: 54px;
+     margin: 14px auto 0; box-sizing: border-box; background: #FFFFFF;
+     border: 1px solid #EFE8DA; border-radius: 22px;
+     box-shadow: 0 14px 30px -20px rgba(31, 42, 36, .35);
+     padding: 0 10px 0 12px; display: flex; align-items: center; }
+[data-testid="stToolbar"] .rc-overflow { justify-content: flex-end; }
+[data-testid="stTopNavLink"], [data-testid="stTopNavSection"] {
+     border-radius: 999px !important; padding: 7px 14px !important;
+     font-weight: 600; color: #5E655F !important; }
+[data-testid="stTopNavLink"]:hover, [data-testid="stTopNavSection"]:hover
+     { background: transparent !important; color: #1F2A24 !important; }
+[data-testid="stTopNavLink"][aria-current="page"] {
+     background: #F1ECE2 !important; color: #1F2A24 !important; }
+
+/* Controls in a section's heading sit on the right, as pills. */
+[class*="st-key-bi-box-"] [data-testid="stHorizontalBlock"]:first-child
+     [data-testid="stColumn"]:not(:first-child)
+     [data-testid="stVerticalBlock"] { align-items: flex-end; }
+/* Rows to show: the label, minus, the number and plus in one pill. */
+[class*="st-key-bi-box-"] [data-testid="stNumberInput"] {
+     display: flex; align-items: center; gap: 4px;
+     width: fit-content !important; margin-left: auto;
+     background: #FBF8F1; border-radius: 999px; padding: 3px 4px 3px 12px; }
+[class*="st-key-bi-box-"] [data-testid="stNumberInput"] label {
+     margin: 0; min-height: 0; }
+[class*="st-key-bi-box-"] [data-testid="stNumberInput"] label p {
+     font-size: 13px; font-weight: 700; color: #5E655F; white-space: nowrap; }
+[class*="st-key-bi-box-"] [data-testid="stNumberInputContainer"] {
+     display: flex; flex-direction: row; align-items: center; gap: 2px;
+     background: transparent; border: 0; height: auto; width: auto; }
+[class*="st-key-bi-box-"] [data-testid="stNumberInputContainer"] > div:first-child
+     { width: 34px; order: 2; }
+[class*="st-key-bi-box-"] [data-testid="stNumberInputField"] {
+     text-align: center; font-weight: 800; padding: 0; background: transparent;
+     width: 34px; }
+[class*="st-key-bi-box-"] [data-testid="stNumberInputContainer"] > div:last-child
+     { display: contents; }
+[class*="st-key-bi-box-"] [data-testid="stNumberInputStepDown"],
+[class*="st-key-bi-box-"] [data-testid="stNumberInputStepUp"] {
+     width: 28px; height: 28px; border-radius: 50%; background: #FFFFFF;
+     border: 0; color: #1F2A24; }
+[class*="st-key-bi-box-"] [data-testid="stNumberInputStepDown"] { order: 1; }
+[class*="st-key-bi-box-"] [data-testid="stNumberInputStepUp"] { order: 3; }
+/* The CSV buttons: small white pills. */
+[class*="st-key-bi-box-"] [data-testid="stDownloadButton"] button {
+     min-height: 0; padding: 6px 13px; border-radius: 999px;
+     border: 1px solid #E6DFD0; background: #FFFFFF; }
+[class*="st-key-bi-box-"] [data-testid="stDownloadButton"] button p {
+     font-size: 13px; font-weight: 700; color: #5E655F; }
+/* The Lines / Totals switch: one pill, the chosen half in ink. */
+[class*="st-key-bi-box-"] [data-testid="stRadio"] [role="radiogroup"] {
+     background: #FBF8F1; border-radius: 999px; padding: 3px; gap: 0;
+     flex-wrap: nowrap; }
+[class*="st-key-bi-box-"] [data-testid="stRadio"] [role="radiogroup"] > label {
+     margin: 0; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+[class*="st-key-bi-box-"] [data-testid="stRadio"] [role="radiogroup"] > label > div:first-child
+     { display: none; }
+[class*="st-key-bi-box-"] [data-testid="stRadio"] [role="radiogroup"] > label p {
+     font-size: 13px; font-weight: 700; color: #5E655F; }
+[class*="st-key-bi-box-"] [data-testid="stRadio"] [role="radiogroup"] > label:has(input:checked)
+     { background: #1F2A24; }
+[class*="st-key-bi-box-"] [data-testid="stRadio"] [role="radiogroup"] > label:has(input:checked) p
+     { color: #FFFFFF; }
+/* A page's main button sits at the right end of the title row. */
+.st-key-bi-header-action { align-items: flex-end; }
 """
 
     def __init__(self, settings, data_loader, input_validator, data_cleaner,
