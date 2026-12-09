@@ -449,6 +449,37 @@ class TestOverview(PageTestCase):
         self.assertTrue("1 of 10 sizes" in text)
         self.assertTrue("Came back for it" in text)
 
+    def click(self, app, chart, label):
+        """Put a click on one of the Overview's charts where Streamlit
+        keeps it (AppTest cannot click a chart), and run the page."""
+        version = app.session_state["overview_versions"].get(chart, 0)
+        app.session_state["overview_" + chart + "_" + str(version)] = {
+            "selection": {"click": [{"Label": label}]}}
+        return app.run()
+
+    def test_a_click_chooses_a_bar_and_a_second_click_goes_back(self):
+        app = self.open("Overview")
+        self.click(app, "most", "soda")
+        self.no_errors(app)
+        self.assertEqual(app.session_state["overview_chosen"]["most"], "soda")
+        self.assertTrue("4 of 167" in self.html(app))
+        self.click(app, "most", "soda")
+        self.assertIsNone(app.session_state["overview_chosen"]["most"])
+        self.assertTrue("Top 10 most purchased items" in self.html(app))
+
+    def test_the_figures_are_kept_until_the_baskets_change(self):
+        app = self.open("Overview")
+        kept = app.session_state["overview_facts"]
+        self.click(app, "busy", "2014-05")
+        self.assertIs(app.session_state["overview_facts"][1], kept[1])
+        # A change to the baskets gives new totals, so they are read again.
+        self.repository().replace_all_baskets([
+            {"member_number": 1000, "date": "2015-03-01", "item": "soda",
+             "quantity": 1}])
+        app.run()
+        self.assertEqual(
+            app.session_state["overview_facts"][1]["totals"]["baskets"], 1)
+
     def test_the_years_can_be_shown_as_totals(self):
         app = self.open("Overview")
         app.radio(key="overview_year_view").set_value("Totals").run()

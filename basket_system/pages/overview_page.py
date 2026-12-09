@@ -21,10 +21,13 @@ import math
 
 import streamlit as st
 
-from basket_system.activity_logger import ActivityLogger
+from basket_system.activity_logger import ActivityLogger, ActivityLoggerError
 from basket_system.algorithm_service import AlgorithmServiceError
 from basket_system.basket_analytics import BasketAnalytics
-from basket_system.basket_repository import BasketRepositoryError
+from basket_system.basket_repository import (
+    BasketRepository,
+    BasketRepositoryError,
+)
 from basket_system.database_manager import DatabaseManagerError
 from basket_system.filter import Filter
 from basket_system.pages.page import Page
@@ -54,6 +57,14 @@ class OverviewPage(Page):
     # A link resting on fewer baskets than this is called a lead, not a
     # rule (build note 10).
     FEW_BASKETS = 10
+
+    # The activity log's names for a change to the baskets; the newest
+    # one tells the page its kept figures may be old (see _facts).
+    CHANGES = [
+        BasketRepository.BASKET_ADDED, BasketRepository.BASKET_UPDATED,
+        BasketRepository.BASKET_DELETED, ActivityLogger.DATASET_LOADED,
+        ActivityLogger.DATABASE_RESET,
+    ]
 
     # Small whole numbers in words, as the mockup writes them ("two in
     # every three", "hold exactly two items").
@@ -121,7 +132,31 @@ class OverviewPage(Page):
     # Gathering the figures
 
     def _facts(self, everything, totals):
-        """Return everything the page shows, read once per drawing."""
+        """Return everything the page shows.
+
+        Reading it all takes about a second, mostly building the item
+        graph for the strongest link, so it is kept between redraws: a
+        click on a bar only redraws the page. It is read again when the
+        totals change or the activity log has a newer change to the
+        baskets (an add, update, delete, load or reset), so the page
+        never shows old figures.
+        """
+        latest = None
+        try:
+            latest = self._activity_logger.last_time(self.CHANGES)
+        except ActivityLoggerError:
+            # Without the log, the totals alone decide.
+            latest = None
+        fingerprint = (tuple(totals.values()), latest)
+        kept = st.session_state.get("overview_facts")
+        if kept is not None and kept[0] == fingerprint:
+            return kept[1]
+        facts = self._read_facts(everything, totals)
+        st.session_state["overview_facts"] = (fingerprint, facts)
+        return facts
+
+    def _read_facts(self, everything, totals):
+        """Read everything the page shows from the database."""
         return {
             "totals": totals,
             "items": self._algorithm_service.all_items(everything),
@@ -268,7 +303,8 @@ class OverviewPage(Page):
             with controls[0]:
                 rows = st.number_input(
                     "Rows to show", min_value=1, max_value=self.MOST_ROWS,
-                    value=self.PURCHASED_ROWS, step=1, key="overview_rows")
+                    value=self.PURCHASED_ROWS, step=1, key="overview_rows",
+                    width=230)
             shown = facts["items"][:rows]
             chart_rows = []
             table = []
@@ -442,7 +478,8 @@ class OverviewPage(Page):
                 # tool cannot run a page again with one on it.
                 view = st.radio(
                     "Show", ["Lines", "Totals"], horizontal=True,
-                    key="overview_year_view", label_visibility="collapsed")
+                    key="overview_year_view", label_visibility="collapsed",
+                    width="content")
             chart_column, side_column = self._chart_and_side()
             with chart_column:
                 if view == "Totals":
@@ -705,7 +742,7 @@ class OverviewPage(Page):
                     "Rows to show", min_value=1,
                     max_value=len(repeats["items"]),
                     value=min(self.REPEATED_ROWS, len(repeats["items"])),
-                    step=1, key="overview_repeat_rows")
+                    step=1, key="overview_repeat_rows", width=230)
             shown = repeats["items"][:rows]
             chart_rows = []
             table = []
@@ -782,21 +819,44 @@ class OverviewPage(Page):
         links to, and return the two columns on the right for its
         controls."""
         label = dict(self.SECTIONS)[anchor]
-        head, first, second = st.columns([5, 2, 1.4],
-                                         vertical_alignment="bottom")
+        head, right = st.columns([3, 2], vertical_alignment="center")
         head.html('<div class="bi-sec-head" id="bi-' + anchor + '">'
                   '<div class="bi-k">' + label + '</div><h2>'
                   + self._name(title) + '</h2></div>')
-        return [first, second]
+        # One row of pills at the right end, drawn in the order the
+        # section adds them (Rows to show first, then CSV).
+        controls = right.container(horizontal=True,
+                                   horizontal_alignment="right",
+                                   vertical_alignment="center",
+                                   key="bi-controls-" + anchor)
+        return [controls, controls]
 
     def _chart_and_side(self):
         """Return the chart's column and the side panel's column."""
         return st.columns([3, 1], gap="large")
 
     def _chosen(self, chart, labels):
-        """Return the label of the bar chosen on chart, or None. A
-        choice no longer on the chart (fewer rows shown, or other
-        baskets loaded) is forgotten."""
+        """Return the label of the bar chosen on chart, or None.
+
+        A click on the chart is applied here, before the chart is drawn,
+        so a click redraws the page once: Streamlit keeps the chart's
+        last click under its key. Clicking the chosen bar again goes back
+        to none. The chart then gets a new key, so the same click is not
+        applied twice. A choice no longer on the chart (fewer rows shown,
+        or other baskets loaded) is forgotten."""
+        versions = st.session_state["overview_versions"]
+        key = "overview_" + chart + "_" + str(versions.get(chart, 0))
+        if key in st.session_state:
+            clicked = st.session_state[key]["selection"].get(
+                VisualisationService.CLICK, [])
+            if len(clicked) > 0:
+                label = str(clicked[0]["Label"])
+                chosen_now = st.session_state["overview_chosen"]
+                if chosen_now.get(chart) == label:
+                    chosen_now[chart] = None
+                else:
+                    chosen_now[chart] = label
+                versions[chart] = versions.get(chart, 0) + 1
         chosen = st.session_state["overview_chosen"].get(chart)
         if chosen not in labels:
             st.session_state["overview_chosen"][chart] = None
@@ -804,25 +864,12 @@ class OverviewPage(Page):
         return chosen
 
     def _clickable(self, chart, name):
-        """Show a chart whose bars can be clicked. A click chooses that
-        bar, or goes back to none if it was already chosen. Streamlit
-        remembers a chart's last click, so the chart is given a new key
-        after each one, as on the Statistics page."""
+        """Show a chart whose bars can be clicked; the click is applied
+        by _chosen on the next run."""
         versions = st.session_state["overview_versions"]
         key = "overview_" + name + "_" + str(versions.get(name, 0))
-        event = st.altair_chart(chart, use_container_width=True,
-                                on_select="rerun", key=key)
-        clicked = event["selection"][VisualisationService.CLICK]
-        if len(clicked) == 0:
-            return
-        label = str(clicked[0]["Label"])
-        chosen = st.session_state["overview_chosen"]
-        if chosen.get(name) == label:
-            chosen[name] = None
-        else:
-            chosen[name] = label
-        versions[name] = versions.get(name, 0) + 1
-        st.rerun()
+        st.altair_chart(chart, use_container_width=True, on_select="rerun",
+                        key=key)
 
     def _panel(self, heading, big, after, rows, notes, hint):
         """Return a cream side panel: a heading, one big number and what

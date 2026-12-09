@@ -339,11 +339,13 @@ class VisualisationService:
             data.append({"Year": year, "Baskets": total,
                          "Number": format(total, ",")})
         base = alt.Chart(alt.Data(values=data)).encode(
-            x=alt.X("Year:N", title=None, axis=alt.Axis(labelAngle=0)),
-            y=alt.Y("Baskets:Q", axis=None),
+            x=alt.X("Year:N", title=None, axis=alt.Axis(
+                labelAngle=0, labelFontSize=13, labelFontWeight="bold")),
+            y=alt.Y("Baskets:Q", axis=self._count_axis(None),
+                    scale=alt.Scale(nice=True)),
         )
         bars = base.mark_bar(
-            cornerRadiusTopLeft=6, cornerRadiusTopRight=6, size=90,
+            cornerRadiusTopLeft=8, cornerRadiusTopRight=8, size=70,
         ).encode(
             color=alt.Color("Year:N", legend=None, scale=alt.Scale(
                 domain=comparison["years"],
@@ -351,10 +353,11 @@ class VisualisationService:
             tooltip=["Year:N", "Baskets:Q"],
         )
         numbers = base.mark_text(
-            dy=-8, fontSize=13, fontWeight="bold",
+            dy=-10, fontSize=14, fontWeight="bold",
             color=self.COLOURS["label"],
         ).encode(text="Number:N")
-        return self._finish(alt.layer(bars, numbers), self.HEIGHT)
+        chart = alt.layer(bars, numbers).properties(width=420)
+        return self._finish(chart, self.HEIGHT)
 
     def _shown(self, label, selected):
         """Return how strongly a bar is drawn: fully when nothing is

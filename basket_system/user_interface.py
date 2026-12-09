@@ -85,7 +85,8 @@ class UserInterface:
     # found by the key each page gives them, which starts "bi-box-".
     LOOK = """
 h1 { font-size: 56px !important; letter-spacing: -0.035em;
-     line-height: 1.05 !important; font-weight: 800 !important; }
+     line-height: 1.05 !important; font-weight: 700 !important;
+     padding: 0 !important; }
 [class*="st-key-bi-box-"] { background: #FFFFFF; border-radius: 26px;
      padding: 20px 22px; }
 [data-testid="stMetric"] { background: #FFFFFF; border-radius: 22px; }
@@ -98,7 +99,8 @@ h1 { font-size: 56px !important; letter-spacing: -0.035em;
 .bi-card:hover { border-color: #2F6B3F; transform: translateY(-2px); }
 .bi-k { font-size: 12px; font-weight: 700; letter-spacing: .08em;
      text-transform: uppercase; color: #5E655F; }
-.bi-big { font-size: 40px; font-weight: 800; letter-spacing: -.03em;
+[data-testid="stMetricValue"] div { font-weight: 700; }
+.bi-big { font-size: 40px; font-weight: 700; letter-spacing: -.03em;
      margin: 6px 0 4px; line-height: 1.1; }
 .bi-say { color: #5E655F; font-size: 14px; line-height: 1.4; flex: 1; }
 .bi-go { margin-top: 10px; font-size: 13px; font-weight: 700;
@@ -154,7 +156,7 @@ header[data-testid="stHeader"] { background: transparent !important;
 /* Rows to show: the label, minus, the number and plus in one pill. */
 [class*="st-key-bi-box-"] [data-testid="stNumberInput"] {
      display: flex; align-items: center; gap: 4px;
-     width: fit-content !important; margin-left: auto;
+     width: fit-content !important;
      background: #FBF8F1; border-radius: 999px; padding: 3px 4px 3px 12px; }
 [class*="st-key-bi-box-"] [data-testid="stNumberInput"] label {
      margin: 0; min-height: 0; }
@@ -187,7 +189,13 @@ header[data-testid="stHeader"] { background: transparent !important;
      background: #FBF8F1; border-radius: 999px; padding: 3px; gap: 0;
      flex-wrap: nowrap; }
 [class*="st-key-bi-box-"] [data-testid="stRadio"] [role="radiogroup"] > label {
-     margin: 0; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+     margin: 0; padding: 5px 14px 7px; border-radius: 999px; cursor: pointer;
+     display: flex; align-items: center; justify-content: center;
+     gap: 0; min-height: 0; }
+[class*="st-key-bi-box-"] [data-testid="stRadio"] [role="radiogroup"] > label > div:last-child
+     { padding: 0; margin: 0; }
+[class*="st-key-bi-box-"] [data-testid="stRadio"] [role="radiogroup"] > label p
+     { margin: 0; line-height: 1.2; }
 [class*="st-key-bi-box-"] [data-testid="stRadio"] [role="radiogroup"] > label > div:first-child
      { display: none; }
 [class*="st-key-bi-box-"] [data-testid="stRadio"] [role="radiogroup"] > label p {
@@ -196,6 +204,11 @@ header[data-testid="stHeader"] { background: transparent !important;
      { background: #1F2A24; }
 [class*="st-key-bi-box-"] [data-testid="stRadio"] [role="radiogroup"] > label:has(input:checked) p
      { color: #FFFFFF; }
+/* The logo: big enough to read the name. */
+[data-testid="stHeaderLogo"] { height: 40px !important; width: auto !important;
+     max-width: none !important; }
+/* A section's controls: one row of pills at the right. */
+[class*="st-key-bi-controls-"] { gap: 8px; flex-wrap: nowrap; }
 /* A page's main button sits at the right end of the title row. */
 .st-key-bi-header-action { align-items: flex-end; }
 """
