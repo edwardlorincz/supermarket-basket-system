@@ -135,6 +135,12 @@ h1 { font-size: 56px !important; letter-spacing: -0.035em;
 /* The cream page (the theme's background is white, for the tables). */
 .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
      background: #FBF6EC; }
+/* The scrollbar takes room on the right of the page's scrolling area,
+   which pushed the boxes about 5 px left of the top bar (which spans the
+   whole window). The same room is kept on the left too, so the boxes and
+   the bar share one middle line whatever the scrollbar's width (build
+   log entry 286). */
+[data-testid="stMain"] { scrollbar-gutter: stable both-edges; }
 /* The page: 1240 px wide at most, in the middle, as in the mockups. */
 [data-testid="stMainBlockContainer"] { max-width: 1240px;
      padding-left: 28px !important; padding-right: 28px !important;
