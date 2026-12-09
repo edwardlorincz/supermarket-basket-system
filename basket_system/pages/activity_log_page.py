@@ -138,7 +138,7 @@ class ActivityLogPage(Page):
         label = "Filters"
         if len(chosen) > 0:
             label = "Filters · " + str(len(chosen))
-        with st.popover(label, icon=":material/filter_list:"):
+        with st.popover(label, icon=":material/filter_alt:"):
             with st.container(horizontal=True,
                               horizontal_alignment="distribute",
                               vertical_alignment="center",

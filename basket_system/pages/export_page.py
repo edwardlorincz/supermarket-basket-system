@@ -102,7 +102,7 @@ class ExportPage(Page):
     def _filters(self, sections):
         """Show the Filters button: a list of the sections, in groups,
         each ticked while it is in the file."""
-        with st.popover("Filters", icon=":material/filter_list:"):
+        with st.popover("Filters", icon=":material/filter_alt:"):
             with st.container(horizontal=True,
                               horizontal_alignment="distribute",
                               vertical_alignment="center",

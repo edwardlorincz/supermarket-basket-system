@@ -81,7 +81,7 @@ class FiltersBar(ScreenPart):
 
         # A form, so the choices are sent together when a button is
         # pressed and not one at a time as they are typed.
-        with st.popover(label, icon=":material/filter_list:"), \
+        with st.popover(label, icon=":material/filter_alt:"), \
                 st.form(key + "form", border=False):
             first_row = st.columns(4)
             member_text = first_row[0].text_input(
