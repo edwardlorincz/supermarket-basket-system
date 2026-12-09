@@ -45,9 +45,9 @@ class UserInterface:
     # Each menu's icon, also from the Material icons. Streamlit's top bar
     # has no setting for a menu's icon, so _page_style draws them.
     MENU_ICONS = {
-        "Analyse": "query_stats",
+        "Analyse": "search",
         "Manage data": "edit_note",
-        "Output": "output",
+        "Output": "open_in_new",
     }
 
     # The page shown when the program opens.
@@ -143,8 +143,8 @@ header[data-testid="stHeader"] { background: transparent !important;
 [data-testid="stToolbar"] { height: 80px; }
 [data-testid="stToolbar"] > div { max-width: 1184px; height: 50px;
      margin: 12px auto 0; box-sizing: border-box; background: #FFFFFF;
-     border: 1px solid #EFE8DA; border-radius: 22px;
-     box-shadow: 0 14px 30px -20px rgba(31, 42, 36, .35);
+     border: none; border-radius: 999px;
+     box-shadow: 0 1px 0 rgba(0, 0, 0, .04), 0 6px 24px -12px rgba(0, 0, 0, .18);
      padding: 0 10px 0 0; display: flex; align-items: center; }
 [data-testid="stToolbar"] .rc-overflow { justify-content: flex-end;
      padding: 0 !important; }
@@ -162,9 +162,10 @@ header[data-testid="stHeader"] { background: transparent !important;
      font-size: 15px !important; width: 15px; }
 [data-testid="stTopNavLink"][aria-current="page"] span {
      color: #1F2A24 !important; }
-[data-testid="stTopNavSection"] svg { width: 14px !important;
-     height: 14px !important; }
-[data-testid="stTopNavSection"] > div { margin-left: 2px !important; }
+[data-testid="stTopNavSection"] svg { width: 12px !important;
+     height: 12px !important; }
+[data-testid="stTopNavSection"] > div { margin-left: 0 !important;
+     width: 12px !important; }
 [data-testid="stTopNavLink"]:hover, [data-testid="stTopNavSection"]:hover
      { background: transparent !important; color: #1F2A24 !important; }
 [data-testid="stTopNavLink"][aria-current="page"] {
@@ -226,7 +227,7 @@ header[data-testid="stHeader"] { background: transparent !important;
 [class*="st-key-bi-box-"] [data-testid="stRadio"] [role="radiogroup"] > label:has(input:checked) p
      { color: #FFFFFF; }
 /* The logo: big enough to read the name. */
-[data-testid="stHeaderLogo"] { height: 40px !important; width: auto !important;
+[data-testid="stHeaderLogo"] { height: 34px !important; width: auto !important;
      max-width: none !important; }
 /* A section's controls: one row of pills in the top right corner, each
    only as wide as it needs, 8 px apart. */
