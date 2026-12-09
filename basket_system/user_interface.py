@@ -819,6 +819,26 @@ button[data-testid="stBaseButton-primary"] [data-testid="stIconMaterial"],
 .st-key-links_search [data-baseweb="select"] > div {
      height: 40px !important; min-height: 40px !important;
      box-sizing: border-box; }
+/* The Item links and Records searches, as the mockup (build log entry
+   281): the magnifier inside on the left, the hint in a darker grey and
+   semibold, and no arrow on the right (the list still opens on a click). */
+.st-key-links_search [data-baseweb="select"] > div,
+.st-key-records_search [data-baseweb="select"] > div {
+     padding-left: 40px !important; cursor: text;
+     background: #FFFFFF url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235E655F' stroke-width='2.6' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") 15px center / 15px 15px
+     no-repeat !important; }
+.st-key-links_search [data-baseweb="select"] > div > div:last-child,
+.st-key-records_search [data-baseweb="select"] > div > div:last-child {
+     display: none !important; }
+.st-key-links_search [data-baseweb="select"] > div > div:first-child,
+.st-key-records_search [data-baseweb="select"] > div > div:first-child {
+     padding-left: 0 !important; }
+.st-key-links_search [data-baseweb="select"] > div > div:first-child > div,
+.st-key-records_search [data-baseweb="select"] > div > div:first-child > div {
+     color: #5E655F !important; font-weight: 600; font-size: 14.5px; }
+.st-key-links_search [data-baseweb="select"] input,
+.st-key-records_search [data-baseweb="select"] input {
+     color: #1F2A24 !important; font-weight: 600; }
 /* Records: the tables sit straight on the white panel, with no frame. */
 .st-key-bi-box-records [data-testid="stDataFrame"] > div,
 .st-key-bi-box-lines [data-testid="stDataFrame"] > div {
