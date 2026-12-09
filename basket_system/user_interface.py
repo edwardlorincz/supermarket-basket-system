@@ -240,6 +240,33 @@ header[data-testid="stHeader"] { background: transparent !important;
 .st-key-items_fewest [data-testid="stNumberInputField"],
 .st-key-items_most [data-testid="stNumberInputField"] {
      background: #FFFFFF !important; border-radius: 999px; }
+/* Rows to show: the stepper and "All n" in one cream pill. */
+[class*="st-key-bi-rows-"] { background: #FBF8F1; border-radius: 999px;
+     padding: 3px 4px 3px 0; width: fit-content !important; flex: 0 0 auto;
+     gap: 4px; }
+[class*="st-key-bi-rows-"] > div { width: auto !important; flex: 0 0 auto; }
+[class*="st-key-bi-rows-"] [data-testid="stNumberInput"] { background:
+     transparent; padding-right: 0; }
+[class*="st-key-bi-controls-"] [class*="st-key-bi-rows-"] [data-testid="stBaseButton-tertiary"]
+     { border: 0; padding: 5px 10px; }
+/* The number between minus and plus, in the middle of the pill. */
+[class*="st-key-bi-box-"] [data-testid="stNumberInputField"] {
+     height: 28px; line-height: 28px; padding-top: 0 !important;
+     padding-bottom: 0 !important; }
+[class*="st-key-bi-box-"] [data-testid="stNumberInputContainer"] > div:first-child,
+[class*="st-key-bi-box-"] [data-testid="stNumberInputContainer"] > div:first-child > div
+     { height: 28px; display: flex; align-items: center; }
+/* Tables as the mockup draws them: plain, on the white section. */
+.bi-tablebox { margin-top: 6px; border-top: 1px solid #E6DFD0;
+     padding-top: 8px; }
+.bi-halves { display: grid; grid-template-columns: 1fr 1fr; gap: 36px;
+     align-items: start; }
+.bi-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.bi-table th { text-align: left; color: #5E655F; font-size: 12px;
+     font-weight: 700; padding: 7px 6px; border-bottom: 1px solid #E6DFD0; }
+.bi-table td { padding: 7px 6px; border-bottom: 1px solid #E6DFD0;
+     color: #1F2A24; font-variant-numeric: tabular-nums; }
+.bi-table .n { text-align: right; }
 .st-key-bi-range { background: #FBF8F1; border-radius: 999px;
      padding: 3px 6px 3px 12px; width: fit-content !important;
      flex: 0 0 auto; gap: 6px; }

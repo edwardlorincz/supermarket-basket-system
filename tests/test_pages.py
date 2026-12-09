@@ -389,6 +389,23 @@ class TestStatisticsRedesign(PageTestCase):
         """Return everything the page drew with st.html, as one text."""
         return " ".join(item.proto.body for item in app.get("html"))
 
+    def first_table_rows(self, app):
+        """Return the lines of the page's first table, as lists of cells
+        (the tables are drawn as HTML, as in the mockup)."""
+        for item in app.get("html"):
+            body = item.proto.body
+            if body.startswith('<div class="bi-tablebox">'):
+                lines = []
+                for line in body.split("<tr>")[1:]:
+                    if "<th" in line:
+                        continue
+                    cells = []
+                    for cell in line.split("<td")[1:]:
+                        cells.append(cell.split(">", 1)[1].split("</td>")[0])
+                    lines.append(cells)
+                return lines
+        return []
+
     def click(self, app, chart, label):
         """Put a click on one of the page's charts where Streamlit keeps
         it (AppTest cannot click a chart), and run the page."""
@@ -413,8 +430,10 @@ class TestStatisticsRedesign(PageTestCase):
         app = self.open("Statistics")
         app.number_input(key="items_rows").set_value(30).run()
         self.no_errors(app)
-        self.assertEqual(len(app.dataframe[0].value)
-                         + len(app.dataframe[1].value), 30)
+        lines = self.first_table_rows(app)
+        self.assertEqual(len(lines), 30)
+        # Plain table, numbers with commas.
+        self.assertEqual(lines[0][:2], ["whole milk", "2,363"])
 
     def test_all_shows_every_item(self):
         app = self.open("Statistics")
@@ -1252,7 +1271,8 @@ class TestOtherPageActions(PageTestCase):
         self.no_errors(app)
         text = self.html(app)
         self.assertTrue("of 3 items" in text)
-        items = list(app.dataframe[0].value["Item"])
+        items = [line[0] for line in
+                 TestStatisticsRedesign.first_table_rows(self, app)]
         self.assertEqual(len(items), 3)
         self.assertFalse("kitchen utensil" in items)
 

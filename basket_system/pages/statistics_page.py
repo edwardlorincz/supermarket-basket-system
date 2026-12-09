@@ -51,9 +51,6 @@ class StatisticsPage(Page):
     # a section stays short (build note 13).
     HALF = 12
 
-    # Each table line, and its heading, is drawn 35 pixels tall.
-    LINE_HEIGHT = 35
-
     def draw(self):
         """Show the four Statistics tabs for the baskets that pass the
         filters. The filters are the same ones the Records page uses."""
@@ -120,7 +117,7 @@ class StatisticsPage(Page):
             title = "Most purchased items"
             if item is not None:
                 title = "Bought with " + item
-            controls = self._box_head("items-most", "Items", title)
+            controls = self._box_head("items-most", "Items", title, (2, 5))
             with controls[0]:
                 rows = self._rows_control("items_rows", max(listed, 1))
                 self._range_control()
@@ -842,12 +839,15 @@ class StatisticsPage(Page):
             # Fewer rows than before, after a filter: the box would refuse
             # its own number.
             st.session_state[key] = available
-        rows = st.number_input("Rows to show", min_value=1,
-                               max_value=available, value=start, step=1,
-                               key=key, width=230)
-        st.button("All " + self._number(available), key=key + "_all",
-                  on_click=self._set_rows, args=(key, available),
-                  type="tertiary")
+        # One cream pill: Rows to show − n + and All n (the mockup).
+        with st.container(horizontal=True, vertical_alignment="center",
+                          key="bi-rows-" + key, gap="small"):
+            rows = st.number_input("Rows to show", min_value=1,
+                                   max_value=available, value=start, step=1,
+                                   key=key, width=200)
+            st.button("All " + self._number(available), key=key + "_all",
+                      on_click=self._set_rows, args=(key, available),
+                      type="tertiary")
         return rows
 
     def _set_rows(self, key, rows):
@@ -910,33 +910,54 @@ class StatisticsPage(Page):
             choices[name] = changes[name]
         return Filter(**choices)
 
+    # Columns whose numbers are names, not amounts: shown without commas.
+    NAME_COLUMNS = ["Member", "Different items"]
+
     def _table(self, table):
-        """Show a table under its chart with every line and no inner
-        scrolling; a long one is split into two halves side by side."""
+        """Show a table under its chart as the mockup draws it: a plain
+        table on the white section, grey headings over a line, numbers
+        on the right with commas, every line and no inner scrolling. A
+        long one is split into two halves side by side. The CSV button
+        above it saves the same rows."""
         if len(table) == 0:
             return
-        # Numbers with commas, such as 2,363.
-        formats = {}
-        for heading in table[0]:
-            if isinstance(table[0][heading], int) and heading not in [
-                    "Member", "Different items", "Baskets per member"]:
-                formats[heading] = st.column_config.NumberColumn(
-                    format="localized")
         if len(table) <= self.HALF:
-            st.dataframe(table, hide_index=True, width="stretch",
-                         height=(len(table) + 1) * self.LINE_HEIGHT + 3,
-                         column_config=formats)
+            st.html('<div class="bi-tablebox">' + self._html_table(table)
+                    + '</div>')
             return
         middle = (len(table) + 1) // 2
-        halves = st.columns(2, gap="large")
-        for number in range(2):
-            part = table[:middle]
-            if number == 1:
-                part = table[middle:]
-            halves[number].dataframe(
-                part, hide_index=True, width="stretch",
-                height=(middle + 1) * self.LINE_HEIGHT + 3,
-                column_config=formats)
+        st.html('<div class="bi-tablebox"><div class="bi-halves">'
+                + self._html_table(table[:middle])
+                + self._html_table(table[middle:]) + '</div></div>')
+
+    def _html_table(self, rows):
+        """Return rows as an HTML table, every value escaped."""
+        headings = list(rows[0])
+        right = []
+        for heading in headings:
+            value = rows[0][heading]
+            right.append(isinstance(value, (int, float))
+                         or (isinstance(value, str) and value.endswith("%")))
+        shown = '<table class="bi-table"><tr>'
+        for number in range(len(headings)):
+            shown = (shown + '<th' + (' class="n"' if right[number] else '')
+                     + '>' + self._name(headings[number]) + '</th>')
+        shown = shown + '</tr>'
+        for row in rows:
+            shown = shown + '<tr>'
+            for number in range(len(headings)):
+                value = row[headings[number]]
+                if value is None:
+                    text = ""
+                elif (isinstance(value, int)
+                      and headings[number] not in self.NAME_COLUMNS):
+                    text = self._number(value)
+                else:
+                    text = self._name(str(value))
+                shown = (shown + '<td' + (' class="n"' if right[number]
+                                          else '') + '>' + text + '</td>')
+            shown = shown + '</tr>'
+        return shown + '</table>'
 
     def _what(self, basket_filter):
         """Return the filters in words, as the context line and titles

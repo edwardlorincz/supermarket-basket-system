@@ -194,12 +194,14 @@ class ScreenPart:
     # on the right; a chart beside a cream side panel; bars that can be
     # clicked to describe them in the panel.
 
-    def _box_head(self, anchor, label, title):
+    def _box_head(self, anchor, label, title, widths=(3, 2)):
         """Draw a section's grey label and title (with the name a link
         can jump to) and return its controls row twice, for code that
         adds two controls: one row of pills at the right end, drawn in
-        the order they are added."""
-        head, right = st.columns([3, 2], vertical_alignment="top")
+        the order they are added. widths shares the line between the
+        title and the controls; a section with many controls gives them
+        more room so they stay on one line."""
+        head, right = st.columns(list(widths), vertical_alignment="top")
         head.html('<div class="bi-sec-head" id="bi-' + anchor + '">'
                   '<div class="bi-k">' + label + '</div><h2>'
                   + self._name(title) + '</h2></div>')
