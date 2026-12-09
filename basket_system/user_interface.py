@@ -491,8 +491,8 @@ div[role="dialog"]:has(.st-key-bi-finder) > div:nth-child(2) {
 /* The tabs: one white pill, the open tab in leaf green. */
 [data-baseweb="tab-list"] { background: #FFFFFF; border-radius: 999px;
      padding: 4px; gap: 0; width: fit-content; margin-bottom: 14px; }
-[data-baseweb="tab-list"] button { border-radius: 999px; padding: 9px 20px;
-     margin: 0; height: auto; }
+[data-baseweb="tab-list"] button { border-radius: 999px; padding: 0 20px;
+     margin: 0; height: 37px; display: flex; align-items: center; }
 [data-baseweb="tab-list"] button p { font-weight: 700; color: #5E655F;
      font-size: 14px; }
 [data-baseweb="tab-list"] button[aria-selected="true"] {
@@ -894,7 +894,7 @@ button[data-testid="stBaseButton-primary"] [data-testid="stIconMaterial"],
      [data-testid="stIconMaterial"] { width: 16px !important;
      margin: 0 !important; }
 /* The Records panel 12 px under the switch and search, as the mockup. */
-.st-key-bi-records-row { margin-bottom: -9px !important; }
+.st-key-bi-records-row { margin-bottom: -5px !important; }
 .bi-rec-head > span { line-height: 16px; }
 /* Sorting by a heading (build log entry 291): the arrow after each one,
    the one in use in dark ink, and a button that cannot be seen over each
@@ -930,7 +930,9 @@ button[data-testid="stBaseButton-primary"] [data-testid="stIconMaterial"],
      height: 37px !important; min-height: 0 !important; display: flex;
      align-items: center; padding: 0 20px !important;
      box-sizing: border-box; }
-[data-baseweb="tab-list"] { margin-bottom: 14px; }
+/* 14 pixels from the tabs to the box under them, as the mockups (the
+   tabs' own gap of 16 pixels is taken back). */
+[data-baseweb="tab-list"] { margin-bottom: -2px; }
 .st-key-log_period [role="radiogroup"],
 .st-key-dataset_details [role="radiogroup"],
 [class*="st-key-bi-box-"] [data-testid="stRadio"] [role="radiogroup"] {
@@ -1037,7 +1039,7 @@ button[data-testid="stBaseButton-primary"] [data-testid="stIconMaterial"],
      color: #1F2A24 !important; }
 /* The Overview's side panels: a plain grey heading, as the mockup. */
 .bi-side-h { font-size: 14px; color: #5E655F; }
-.bi-context.bi-right { text-align: right; margin: -10px 0 0; }
+.bi-context.bi-right { text-align: right; margin: -10px 0 -2px; }
 /* Table rows as tall as the mockup's (32 pixels): its line spacing. */
 .bi-table td, .bi-table th { line-height: 1.25 !important; }
 /* Item links as the mockup (build log entry 289). */
@@ -1126,7 +1128,7 @@ button[data-testid="stBaseButton-primary"] [data-testid="stIconMaterial"],
 .st-key-bi-box-lines [data-testid="stElementToolbar"] { display: none; }
 /* Records: the Baskets / Basket lines switch drawn like the tabs, and
    the search box on the right. */
-.st-key-bi-records-row { margin-bottom: 4px; }
+.st-key-bi-records-row { margin-top: -6px; }
 .st-key-dataset_details [role="radiogroup"] { background: #FBF6EC;
      border-radius: 999px; padding: 3px; gap: 0; flex-wrap: nowrap; }
 .st-key-dataset_details [role="radiogroup"] > label { margin: 0;
