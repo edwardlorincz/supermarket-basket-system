@@ -469,6 +469,66 @@ class TestItemLinks(AlgorithmTestCase):
         self.assertEqual(len(self.links(how_many=1)["combinations"]), 1)
 
 
+class TestLinksOverview(AlgorithmTestCase):
+    """What the Item links page shows before an item is chosen (build
+    log entry 259): one graph, every item and every trusted pair. It
+    must agree with item_links and item_associations. It uses the same
+    baskets as TestItemLinks."""
+
+    def setUp(self):
+        super().setUp()
+        records = []
+        member = 1000
+        for basket in LINK_BASKETS:
+            for item in basket:
+                records.append({"member_number": member,
+                                "date": "2015-03-01", "item": item,
+                                "quantity": 1})
+            member = member + 1
+        self.repository.replace_all_baskets(records)
+
+    def links(self, item="apple", how_many=20):
+        """Return item_links for item."""
+        return self.service.item_links(item, how_many)
+
+    def test_every_item_is_listed_most_strong_links_first(self):
+        overview = self.service.links_overview(Filter())
+        connected = overview["connected"]
+        self.assertEqual(len(connected), 9)
+        with_links = [row for row in connected if row["strong_links"] > 0]
+        expected = self.links(how_many=20)["most_connected"]
+        self.assertEqual([row["item"] for row in with_links],
+                         [row["item"] for row in expected])
+        # Items with no strong link come last, in name order.
+        without = [row["item"] for row in connected
+                   if row["strong_links"] == 0]
+        self.assertEqual(without, sorted(without))
+        self.assertEqual(connected[-len(without):],
+                         [row for row in connected
+                          if row["strong_links"] == 0])
+
+    def test_strongest_links_match_the_first_step_of_the_search(self):
+        overview = self.service.links_overview(Filter())
+        apple = [row for row in overview["connected"]
+                 if row["item"] == "apple"][0]
+        first_step = [{"item": row["item"], "lift": row["lift"]}
+                      for row in self.links()["related"]
+                      if row["step"] == 1]
+        self.assertEqual(apple["strongest"], first_step[:3])
+
+    def test_every_trusted_pair_most_baskets_first(self):
+        overview = self.service.links_overview(Filter())
+        trusted = [pair for pair in self.service.item_associations()
+                   if pair["trusted"]]
+        self.assertEqual(overview["pairs"], trusted)
+
+    def test_the_facts_match_item_links(self):
+        facts = self.service.links_overview(Filter())["facts"]
+        expected = dict(self.links()["facts"])
+        del expected["degree"]
+        self.assertEqual(facts, expected)
+
+
 class TestRealDataset(AlgorithmTestCase):
 
     def load_real_dataset(self):

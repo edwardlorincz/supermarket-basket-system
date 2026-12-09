@@ -106,9 +106,6 @@ class ReportExporter:
     # exports.
     WHOLE_DATASET = Filter()
 
-    # The longest list a statistic gives (InputValidator's limit).
-    MOST_LISTED = 20
-
     # The mark between the items of one basket in basket_list.
     # InputValidator refuses an item name holding it.
     ITEM_SEPARATOR = ";"
@@ -185,29 +182,28 @@ class ReportExporter:
     def key_findings(self):
         """Return the headline findings from the whole dataset.
 
-        Each is {"Finding", "Result", "Where to look"}. Empty when there
-        are no baskets.
+        Each is {"Finding", "Result", "Where to look"}. They are the six
+        findings the Overview shows as cards, in the same order: the
+        most purchased item, the busiest month, the latest year against
+        the first, the usual basket size, the strongest link and the
+        item most bought again. A finding the data cannot give (one
+        year only, no trusted pair, no repeat purchase) is left out.
+        Empty when there are no baskets.
         """
         items = self._algorithms.all_items(self.WHOLE_DATASET)
         if len(items) == 0:
             return []
-        # The most a list can hold, to see how many tie with the first.
-        member = self._analytics.most_active_members(self.WHOLE_DATASET,
-                                                     self.MOST_LISTED)
-        sizes = self._analytics.basket_size_summary(self.WHOLE_DATASET)
-        pairs = self._algorithms.item_associations()
-
         findings = [
             self._finding("Most purchased item",
                           items[0]["item"] + ", in " + str(items[0]["share"])
                           + "% of baskets", "Statistics"),
-            self._finding("Most active member",
-                          str(member[0]["member_number"]) + ", "
-                          + self._baskets(member[0]["baskets"])
-                          + self._tie_note(member), "Statistics"),
-            self._finding("Average basket",
-                          str(sizes["average"]) + " items", "Statistics"),
         ]
+
+        busiest = self.busiest_month()
+        findings.append(self._finding(
+            "Busiest month",
+            self.month_name(busiest["month"]) + ", "
+            + self._baskets(busiest["baskets"]), "Statistics"))
 
         comparison = self._analytics.compare_years(self.WHOLE_DATASET)
         years = comparison["years"]
@@ -219,44 +215,80 @@ class ReportExporter:
                 self._analytics.percent_change_text(first, last)
                 + " baskets", "Statistics"))
 
-        # The strongest trusted link: the highest lift among pairs bought
-        # together in at least the minimum number of baskets. The first
-        # met is kept, and pairs come most common first.
-        strongest = None
-        for pair in pairs:
-            if pair["trusted"]:
-                if strongest is None or pair["lift"] > strongest["lift"]:
-                    strongest = pair
+        usual = self.usual_basket()
+        findings.append(self._finding(
+            "Usual basket",
+            self._items(usual["size"]) + ", in " + str(usual["share"])
+            + "% of baskets", "Statistics"))
+
+        strongest = self.strongest_link()
         if strongest is not None:
             findings.append(self._finding(
                 "Strongest link",
                 strongest["first"] + " with " + strongest["second"]
                 + ", lift " + str(strongest["lift"]), "Item links"))
-        # No pair at all when every basket holds a single item.
-        if len(pairs) > 0:
+
+        repeats = self._analytics.repeat_purchases(self.WHOLE_DATASET, 1)
+        if len(repeats["items"]) > 0:
+            top = repeats["items"][0]
             findings.append(self._finding(
-                "Most common pair",
-                pairs[0]["first"] + " with " + pairs[0]["second"] + ", "
-                + self._baskets(pairs[0]["together"]), "Item links"))
+                "Most repeated item",
+                top["item"] + ", bought again by "
+                + self._members(top["members"]), "Statistics"))
         return findings
 
-    def _tie_note(self, members):
-        """Return a note on how many members share the first member's
-        number of baskets, such as " (one of 4 with 11)", or "" when no
-        other does. members are most active first; the first is chosen
-        by most items bought, then member number."""
-        tied = 0
-        for row in members:
-            if row["baskets"] == members[0]["baskets"]:
-                tied = tied + 1
-        if tied == 1:
-            return ""
-        count = str(tied)
-        # A full list that is all ties may have more beyond it.
-        if tied == self.MOST_LISTED:
-            count = str(tied) + " or more"
-        return (" (one of " + count + " with "
-                + str(members[0]["baskets"]) + ")")
+    def busiest_month(self):
+        """Return the month with the most baskets, {"month", "baskets"},
+        such as {"month": "2014-05", "baskets": 711}; the earliest wins
+        a tie. None when there are no baskets."""
+        busiest = None
+        months = self._analytics.activity(self.WHOLE_DATASET,
+                                          BasketAnalytics.MONTH)
+        for row in months:
+            if busiest is None or row["baskets"] > busiest["baskets"]:
+                busiest = row
+        return busiest
+
+    def usual_basket(self):
+        """Return the basket size most baskets have, {"size", "baskets",
+        "share"}; the smaller size wins a tie. None when there are no
+        baskets."""
+        usual = None
+        sizes = self._analytics.basket_size_summary(self.WHOLE_DATASET)
+        for row in sizes["per_size"]:
+            if usual is None or row["baskets"] > usual["baskets"]:
+                usual = row
+        return usual
+
+    def strongest_link(self):
+        """Return the strongest trusted link: the pair with the highest
+        lift among pairs bought together in at least the minimum number
+        of baskets (see AlgorithmService.item_associations). Pairs come
+        most common first and the first met is kept. None when no pair
+        is trusted."""
+        strongest = None
+        for pair in self._algorithms.item_associations():
+            if pair["trusted"]:
+                if strongest is None or pair["lift"] > strongest["lift"]:
+                    strongest = pair
+        return strongest
+
+    @staticmethod
+    def month_name(month):
+        """Return a month written "2014-05" as words: "May 2014"."""
+        return Filter.MONTHS[int(month[5:7]) - 1] + " " + month[:4]
+
+    def _items(self, count):
+        """Return count as words: "1 item" or "2 items"."""
+        if count == 1:
+            return "1 item"
+        return str(count) + " items"
+
+    def _members(self, count):
+        """Return count as words: "1 member" or "459 members"."""
+        if count == 1:
+            return "1 member"
+        return str(count) + " members"
 
     def _baskets(self, count):
         """Return count as words: "1 basket" or "222 baskets"."""

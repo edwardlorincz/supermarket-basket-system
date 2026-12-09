@@ -179,19 +179,21 @@ class InputValidator:
             )
         return None
 
-    def check_list_length(self, length):
+    def check_list_length(self, length, available=0):
         """Check how many rows a statistics list is asked to show.
 
-        length is a whole number from 1 to 20. This matters because the
-        database treats a limit of -1 as "no limit", so a wrong length
-        would quietly give every row.
+        length is a whole number from 1 to 20, or up to available when
+        there are more rows than that to show: the Statistics page can
+        list every item or member (build log entry 256). This matters
+        because the database treats a limit of -1 as "no limit", so a
+        wrong length would quietly give every row.
         Returns None if it is valid, or the reason it is not.
         """
-        if length < self.LIST_LENGTH_MIN or length > self.LIST_LENGTH_MAX:
+        most = max(self.LIST_LENGTH_MAX, available)
+        if length < self.LIST_LENGTH_MIN or length > most:
             return (
                 "A list must show from " + str(self.LIST_LENGTH_MIN)
-                + " to " + str(self.LIST_LENGTH_MAX) + " rows, not "
-                + str(length)
+                + " to " + str(most) + " rows, not " + str(length)
             )
         return None
 

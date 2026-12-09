@@ -51,11 +51,11 @@ the system gives back.
 | **Overview** | top bar | Five totals (records, basket lines, members, items, baskets), the key findings and two charts |
 | **Statistics** | Analyse | Items, Members, Baskets and Activity, with filters and charts |
 | **Item links** | Analyse | What is bought together: also bought, related items, common pairs and the most connected items, from the baskets that pass the filters |
-| **SQL queries** | Analyse | Run your own SELECT queries (read only), or pick an example. A query must start with SELECT, so one starting with WITH is refused |
-| **Records** | Manage data | Every basket: filter, add, update and delete. A switch shows the same records one line per item (read only), as they are stored |
-| **Dataset** | Manage data | What cleaning the file found; reset the database to the file; or load a different CSV file once in its place |
-| **Export** | Output | The full report as Excel, one section as CSV, or every basket in the two shapes AI tools read |
-| **Activity log** | Output | Every change, download, query, load and reset, newest first |
+| **SQL queries** | Analyse | Run your own SELECT queries (read only). **Find a query** picks one of six ready-made queries; **Build a query** writes one from a few choices (what to count, for each what, which baskets, the order and how many rows). A query must start with SELECT, so one starting with WITH is refused |
+| **Records** | Manage data | Every basket, newest first, up to 100 rows at a time with Previous and Next: search by a member number or item, filter, and click a basket to update or delete it in the side panel. A switch shows the same records one line per item (read only), as they are stored |
+| **Dataset** | Manage data | What cleaning the file found; reset the database to the file; or load a different CSV file once in its place (each asks first, at the top of the page) |
+| **Export** | Output | The full report as Excel, with **Filters** to choose which of its 11 sections go in the file (one section alone can also be saved as CSV), or every basket in the two shapes AI tools read |
+| **Activity log** | Output | Every change, download, query, load and reset, newest first, grouped by day: the last 7, 30 or 90 days or all time, one or more kinds, and a search. Click an entry to see it in full |
 
 On Records, Statistics and Item links, the **Filters** button beside the
 title opens the eight filters, and shows how many are applied, such as
@@ -154,7 +154,10 @@ python -m coverage report
 ```
 
 `--source=basket_system` measures the program's own classes. Without it
-the report stops at a temporary file the page tests make.
+the report stops at a temporary file the page tests make. The last run
+(9 December 2026) covered 95% of the program's lines, and 100% of every
+class outside the pages; the report is saved as
+`deliverables/coverage-report.txt`.
 
 ## Timing evidence
 
@@ -166,6 +169,18 @@ its chart as `deliverables/timing-chart.png` and everything it prints as
 
 ```bash
 python timing.py
+```
+
+## Scaling evidence
+
+`scaling.py` times each stage of the program itself (cleaning, storing,
+reading, an SQL summary, the search tree, the item graph and the
+breadth-first search) on 1, 2, 5 and 10 copies of the dataset, up to
+387,650 rows. It saves `deliverables/scaling-chart.png` and
+`deliverables/scaling-results.txt`, and takes about a minute:
+
+```bash
+python scaling.py
 ```
 
 ## Recommender evidence
@@ -213,13 +228,14 @@ checks that the saved files match what the script makes now.
 | Folder or file | Holds |
 |---|---|
 | `main.py` | Starts the program: makes the objects and starts the interface |
-| `basket_system/` | One file per class or small family of classes: eighteen files for the data, database, analysis and router (the two that write SQL about baskets, `BasketRepository` and `StatisticsQueries`, share the `BasketStore` base class), and `pages/` with the eight page classes, their `Page` and `ScreenPart` bases, `FiltersBar` and `BasketForm` |
-| `tests/` | One test file for each data, database and analysis class (`BasketStore` is tested with `StatisticsQueries`, and `Observer` through the classes that use it), `test_pages.py` for the router and every page, and one each for `timing.py`, `recommender_test.py` and `export_deliverables.py` |
+| `basket_system/` | One file per class or small family of classes: nineteen files for the data, database, analysis and router (the two that write SQL about baskets, `BasketRepository` and `StatisticsQueries`, share the `BasketStore` base class), and `pages/` with the eight page classes, their `Page` and `ScreenPart` bases, `FiltersBar` and `BasketForm` |
+| `tests/` | One test file for each data, database and analysis class (`BasketStore` is tested with `StatisticsQueries`, and `Observer` through the classes that use it), `test_pages.py` for the router and every page, and one each for `timing.py`, `scaling.py`, `recommender_test.py` and `export_deliverables.py` |
 | `data/` | The dataset CSV, and the database the program makes |
 | `logs/` | The activity log, made the first time the program runs |
-| `static/` | The two fonts (Fraunces, Space Grotesk, with their licences) and the logo, so the program needs no internet |
+| `static/` | The font Bricolage Grotesque (with its licence; Fraunces and Space Grotesk from the first design are kept with theirs) and the logo, so the program needs no internet |
 | `settings.ini`, `.streamlit/` | The two settings files |
 | `requirements.txt` | The packages to install, with their versions |
 | `timing.py` | The timing script |
+| `scaling.py` | The scaling script: the whole program on more data |
 | `recommender_test.py` | The recommender test script |
 | `export_deliverables.py`, `deliverables/` | The script that makes the deliverable files, and those files (with the timing and recommender charts) |

@@ -439,7 +439,59 @@ class TestChangeText(ChartTestCase):
 class TestColours(ChartTestCase):
 
     def test_charts_leave_the_background_to_the_page(self):
+        # See-through, so a chart takes the colour of the box it is in;
+        # no colour of its own is set in the chart's config.
         spec = self.spec(self.charts.most_purchased_chart(
             item_rows(("soda", 3))
         ))
         self.assertFalse("background" in spec.get("config", {}))
+        self.assertEqual(spec["background"], "transparent")
+
+
+class TestOverviewCharts(ChartTestCase):
+    """The Overview's clickable charts (build log entry 251)."""
+
+    def test_a_chosen_bar_stays_and_the_rest_fade(self):
+        spec = self.spec(self.charts.overview_ranking_chart(
+            [{"Label": "soda", "Baskets": 3},
+             {"Label": "bread", "Baskets": 2}], "Baskets", "bread"))
+        values = spec["data"]["values"]
+        self.assertEqual([row["Shown"] for row in values],
+                         [VisualisationService.FADED, 1])
+        # The number is written into the bar's name.
+        self.assertEqual(values[0]["Name"], "soda · 3")
+        self.assertEqual(spec["params"][0]["name"],
+                         VisualisationService.CLICK)
+
+    def test_with_nothing_chosen_every_bar_is_full(self):
+        spec = self.spec(self.charts.overview_sizes_chart(
+            [{"size": 1, "baskets": 3, "share": 60.0},
+             {"size": 2, "baskets": 2, "share": 40.0}]))
+        self.assertEqual([row["Shown"] for row in spec["data"]["values"]],
+                         [1, 1])
+        self.assertEqual([row["Size"] for row in spec["data"]["values"]],
+                         ["1 item", "2 items"])
+
+    def test_every_third_month_is_named(self):
+        months = [{"month": "2014-0" + str(number), "baskets": number}
+                  for number in range(1, 5)]
+        spec = self.spec(self.charts.overview_months_chart(months))
+        label = spec["encoding"]["x"]["axis"]["labelExpr"]
+        self.assertTrue("Jan \\'14" in label)
+        self.assertTrue("Apr \\'14" in label)
+        self.assertFalse("Feb" in label)
+
+    def test_the_first_year_green_and_the_last_amber(self):
+        comparison = {"years": ["2014", "2015"],
+                      "totals": {"2014": 5, "2015": 4},
+                      "months": [{"month": "May", "change": -20.0,
+                                  "baskets": {"2014": 5, "2015": 4}}]}
+        for chart in [self.charts.overview_years_chart(comparison),
+                      self.charts.overview_year_totals_chart(comparison)]:
+            spec = self.spec(chart)
+            if "layer" in spec:
+                spec = spec["layer"][0]
+            self.assertEqual(
+                spec["encoding"]["color"]["scale"]["range"],
+                [VisualisationService.COLOURS["bars"],
+                 VisualisationService.COLOURS["second"]])

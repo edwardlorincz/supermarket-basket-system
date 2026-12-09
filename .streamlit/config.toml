@@ -1,6 +1,5 @@
-# How the Supermarket Basket system looks: the "market board" design.
-# A near-black page with a slight blue tint, rounded cards, one blue
-# accent, serif headings (Fraunces) and Space Grotesk for text. This
+# How Basket Insights looks: cream pages, white boxes, ink text and one
+# leaf green (build notes 11 and 14, chosen on 8 December 2026). This
 # file belongs to Streamlit; the system's own settings (file locations,
 # list sizes) are in settings.ini.
 
@@ -16,39 +15,40 @@ gatherUsageStats = false
 toolbarMode = "minimal"
 
 [theme]
-base = "dark"
-# Buttons and the current page. This deeper blue keeps white button
-# text readable (4.55 to 1); the brighter "electric" blue (#4D8DFF) is
-# used where no text sits on it: the charts, badges and the logo.
-primaryColor = "#2F6FED"
-backgroundColor = "#101216"
-secondaryBackgroundColor = "#1A1D24"
-textColor = "#ECEDEF"
-borderColor = "#262A33"
-dataframeHeaderBackgroundColor = "#16181E"
-# Badges and the tile behind each page's icon.
-blueColor = "#4D8DFF"
-blueBackgroundColor = "#16284A"
-blueTextColor = "#A9C8FF"
-# Success messages, such as "The basket was added", in the green of
-# the agreed sketch.
-greenBackgroundColor = "#16301F"
-greenTextColor = "#8EE0A6"
-# Amber for the "rows were left out" strip on the Dataset page.
-yellowColor = "#F5A524"
-font = "Space Grotesk, sans-serif"
-headingFont = "Fraunces, serif"
-headingFontWeights = 500
+base = "light"
+# Leaf green: the main button, chart bars, the current page and switches
+# that are on. White text on it reads 6.4 to 1.
+primaryColor = "#2F6B3F"
+# White, so tables (which take this colour for their cells) sit plainly
+# on the white boxes; the page itself is painted cream in the shared CSS
+# (UserInterface.LOOK), as in the mockups (build log entry 266).
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#1F2A24"
+borderColor = "#E6DFD0"
+dataframeHeaderBackgroundColor = "#FFFFFF"
+# Success messages, such as "The basket was added".
+greenColor = "#2F6B3F"
+greenBackgroundColor = "#E3F0E5"
+greenTextColor = "#1E4D2B"
+# Amber, only for warnings (rows left out) and the second year in a
+# comparison.
+yellowColor = "#D08A1E"
+yellowBackgroundColor = "#FBEFD3"
+yellowTextColor = "#6B4A0C"
+# Red, only for errors and delete.
+redColor = "#B3261E"
+redBackgroundColor = "#FCEDE9"
+redTextColor = "#8F2D1C"
+# Bricolage Grotesque, the mockups' font (build note 14), kept in the
+# static folder with its licence so no internet is needed.
+font = "Bricolage Grotesque, sans-serif"
+headingFont = "Bricolage Grotesque, sans-serif"
+headingFontWeights = 800
 baseRadius = "large"
 
 [[theme.fontFaces]]
-family = "Space Grotesk"
-url = "app/static/SpaceGrotesk-Variable.ttf"
-weight = "300 700"
-style = "normal"
-
-[[theme.fontFaces]]
-family = "Fraunces"
-url = "app/static/Fraunces-Variable.ttf"
-weight = "100 900"
+family = "Bricolage Grotesque"
+url = "app/static/BricolageGrotesque-Variable.ttf"
+weight = "200 800"
 style = "normal"

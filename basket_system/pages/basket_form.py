@@ -122,7 +122,7 @@ class BasketForm(ScreenPart):
                 key=key + "date",
             )
 
-        st.caption("Items and quantities")
+        st.html('<div class="bi-form-l">Items and quantities</div>')
         line_numbers = st.session_state["form_lines"]
         try:
             item_names = self._basket_repository.item_names()
@@ -168,17 +168,23 @@ class BasketForm(ScreenPart):
                 st.rerun(scope="fragment")
             entered.append((name, quantity))
 
-        if st.button("Add another item", icon=":material/add:"):
+        if st.button("Add another item", icon=":material/add:",
+                     type="tertiary", key=key + "add_line"):
             line_numbers.append(max(line_numbers) + 1)
             st.rerun(scope="fragment")
+        st.caption("Quantity " + str(InputValidator.QUANTITY_MIN) + " to "
+                   + str(InputValidator.QUANTITY_MAX) + ". Typing a name not "
+                   "in the list adds a new item, after you confirm.")
 
-        save_column, cancel_column = st.columns(2)
-        if save_column.button("Save", type="primary", width="stretch"):
-            self._check_and_save(
-                basket_code, member_text, chosen_date, entered
-            )
-        if cancel_column.button("Cancel", width="stretch"):
-            st.rerun()
+        with st.container(horizontal=True, gap="small"):
+            if st.button("Save", type="primary", key=key + "save"):
+                self._check_and_save(
+                    basket_code, member_text, chosen_date, entered
+                )
+            if st.button("Cancel", key=key + "cancel"):
+                # Closes the form on the Records page's side panel too.
+                st.session_state["records_form"] = None
+                st.rerun()
 
     def _check_and_save(self, basket_code, member_text, chosen_date,
                         entered):

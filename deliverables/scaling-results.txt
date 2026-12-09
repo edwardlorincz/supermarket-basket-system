@@ -1,0 +1,18 @@
+Scaling: each stage of the program on 1, 2, 5 and 10 copies of the dataset (seconds)
+
+copies  rows      baskets   items  Clean        Store        Read         SQL summary  Search tree  Item graph   Breadth-firs 
+1       38765     14963     167    1.045        0.139        0.078        0.045        0.069        0.205        0.204        
+2       77530     29926     334    1.300        0.393        0.182        0.097        0.144        0.549        0.510        
+5       193825    74815     835    2.863        0.743        0.447        0.275        0.404        1.252        1.211        
+10      387650    149630    1670   6.360        1.551        0.987        0.626        0.897        2.534        2.785        
+
+How many times longer at 10 copies than at 1 (10 means it grew in step with the data):
+  Clean                 6.1 times
+  Store                 11.1 times
+  Read                  12.6 times
+  SQL summary           13.8 times
+  Search tree           13.0 times
+  Item graph            12.4 times
+  Breadth-first search  13.7 times
+
+Chart saved: deliverables/scaling-chart.png

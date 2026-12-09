@@ -1,6 +1,19 @@
 """The SQL queries page: the user's own SELECT queries, read only, with
-examples to start from.
+ready-made queries to start from and a builder that writes one.
+
+Redesigned in build log entry 263 from the agreed mockup (design A,
+build note 19). One white panel holds the query: its title says where
+it came from, "Find a query" opens a pop-up of ready-made queries with a
+search and a preview, and "Build a query" turns the side panel into the
+query builder (QueryBuilder, a new feature). Otherwise the side panel
+lists the four tables and marks the ones the query reads. The result is
+a second panel: the rows on the left, as many as Rows to show asks, and
+a summary on the right.
 """
+
+import re
+
+import base64
 
 import streamlit as st
 
@@ -8,6 +21,7 @@ from basket_system.activity_logger import ActivityLogger
 from basket_system.basket_repository import BasketRepositoryError
 from basket_system.database_manager import DatabaseManagerError
 from basket_system.pages.page import Page
+from basket_system.query_builder import QueryBuilder
 
 
 class SqlPage(Page):
@@ -19,6 +33,7 @@ class SqlPage(Page):
         super().__init__(activity_logger, report_exporter)
         self._input_validator = input_validator
         self._basket_repository = basket_repository
+        self._builder = QueryBuilder(input_validator)
 
     TITLE = "SQL queries"
 
@@ -77,62 +92,485 @@ class SqlPage(Page):
         ),
     }
 
+    # What each ready-made query gives, in a few words.
+    EXAMPLE_ABOUT = {
+        "Most purchased items": "Top ten items by baskets",
+        "Most active members": "Members with the most baskets",
+        "Baskets on each day": "One row per day",
+        "One member's baskets": "Everything member 1808 bought",
+        "Items bought with whole milk": "A nested query (sub-query)",
+        "Average basket size": "Items per basket, on average",
+    }
+
     # The tables a query can read, and their columns.
     QUERY_TABLES = [
         ("members", "member_number"),
         ("items", "id, name"),
         ("transactions", "id, basket_code, member_number, date "
-                         "(written year first, such as 2015-07-21)"),
+                         "(year first)"),
         ("basket_items", "transaction_id, item_id, quantity"),
     ]
 
+    # How many result rows show at first.
+    FIRST_ROWS = 10
+
+    # The padlock beside Read only, a line icon as the mockup's. (st.html
+    # does not draw SVG written into the page, so it is a picture.)
+    PADLOCK = ('<img alt="" width="12" height="12" style="margin-right:6px" '
+               'src="data:image/svg+xml;base64,' + base64.b64encode(
+                   b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 '
+                   b'24" fill="none" stroke="#1F2A24" stroke-width="2.6" '
+                   b'stroke-linecap="round" stroke-linejoin="round"><rect '
+                   b'x="5" y="11" width="14" height="10" rx="2"/><path d="M8 '
+                   b'11V7a4 4 0 0 1 8 0v4"/></svg>').decode("ascii") + '">')
+
+    # The query box's line numbers, as the mockup: the height of a line
+    # and the space above the first, in pixels.
+    LINE_HEIGHT = 21.6
+    LINE_TOP = 12
+
     def draw(self):
         """Let the user run their own SELECT queries, read only."""
-        st.title(self._page_title("SQL queries"))
-        st.badge("Read only", icon=":material/lock:")
-        st.caption(
-            "SELECT queries run here; baskets are changed on the Records "
-            "page."
-        )
-        with st.container(border=True):
-            st.selectbox(
-                "Example queries", list(self.EXAMPLE_QUERIES), index=None,
-                placeholder="Pick one to put it in the box",
-                key="sql_example", on_change=self._use_example,
-            )
-            query = st.text_area("Query", height=200, key="sql_text")
-            if st.button("Run query", type="primary"):
-                self._run_query(query)
+        with st.container(horizontal=True,
+                          horizontal_alignment="distribute",
+                          vertical_alignment="center"):
+            st.title(self._page_title("SQL queries"), width="content")
+            # On the right with a padlock, as the mockup.
+            st.html('<span class="bi-pill">' + self.PADLOCK
+                    + 'Read only</span>', width="content")
+        try:
+            baskets = self._basket_repository.count_baskets()
+            st.html('<p class="bi-context bi-sql-ctx">SELECT queries run '
+                    'here, read only, on <b>' + self._number(baskets)
+                    + '</b> ' + self._word(baskets, "basket") + ". Baskets "
+                    "are changed on the Records page.</p>")
+        except (BasketRepositoryError, DatabaseManagerError) as error:
+            st.error(self._plain(str(error)))
+            return
 
-            with st.expander("Tables you can query"):
-                for table, columns in self.QUERY_TABLES:
-                    st.markdown("- **" + table + "**: " + columns)
+        if st.session_state.get("sql_run_now"):
+            # "Use and run" in the pop-up: run the query it put in the box.
+            st.session_state["sql_run_now"] = False
+            self._run_query(st.session_state["sql_text"])
 
+        query = self._query_panel()
+        self._result_panel(query)
+
+    # The query panel
+
+    def _query_panel(self):
+        """Show the query box, its title and buttons, and the tables or
+        the builder beside it. Returns the text in the box."""
+        source = st.session_state.get("sql_from")
+        text = st.session_state.get("sql_text", "")
+        label = "Your query"
+        title = "Write a SELECT query"
+        if source == "build":
+            label = "Built query"
+            title = "Built with the query builder"
+            if text != st.session_state.get("sql_built"):
+                label = label + " · edited"
+        elif source is not None:
+            label = "Ready-made query"
+            title = source
+            if text != self.EXAMPLE_QUERIES[source]:
+                label = label + " · edited"
+        building = st.session_state.get("sql_building", False)
+        with st.container(border=True, key="bi-box-sql-query"):
+            controls = self._box_head("sql-query", label, title, (3, 2))
+            with controls[0]:
+                if source is not None:
+                    st.button("Clear", icon=":material/close:",
+                              key="sql_clear", type="tertiary",
+                              on_click=self._clear)
+                if st.button("Find a query", key="sql_find_button"):
+                    self._open_finder()
+                st.button("Build a query", key="sql_build_button",
+                          type="primary" if building else "secondary",
+                          on_click=self._toggle_builder)
+            if building:
+                editor, side = st.columns([2, 1.3], gap="large")
+            else:
+                editor, side = self._chart_and_side()
+            with editor:
+                st.html(self._line_numbers(text))
+                query = st.text_area(
+                    "Query", height=192, key="sql_text",
+                    placeholder="Type a SELECT query…",
+                    label_visibility="collapsed")
+                with st.container(horizontal=True,
+                                  horizontal_alignment="distribute",
+                                  vertical_alignment="center"):
+                    st.caption("Only SELECT queries run here.")
+                    if st.button("Run query", type="primary",
+                                 key="sql_run"):
+                        self._run_query(query)
+            with side:
+                if building:
+                    self._builder_panel()
+                else:
+                    st.html(self._tables_panel(query))
+        return query
+
+    def _line_numbers(self, text):
+        """Return the style that numbers the query's lines down the left
+        of the box, as the mockup: a picture of the numbers behind the
+        text, which scrolls with it. Streamlit sends the box's text when
+        Ctrl+Enter is pressed or the box is left, so a new line gets its
+        number then."""
+        lines = max(1, len(text.split("\n")))
+        numbers = ""
+        for number in range(1, lines + 1):
+            numbers = (numbers + '<text x="34" y="'
+                       + str(round(self.LINE_TOP + number * self.LINE_HEIGHT
+                                   - 6.5, 1))
+                       + '" text-anchor="end">' + str(number) + '</text>')
+        height = round(self.LINE_TOP * 2 + lines * self.LINE_HEIGHT)
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="44" height="'
+               + str(height) + '" font-family="Menlo, Consolas, monospace" '
+               'font-size="13.5" fill="#9A9384">' + numbers + '</svg>')
+        encoded = base64.b64encode(svg.encode("utf-8")).decode("ascii")
+        return ('<style>.st-key-sql_text textarea { background-image: '
+                'url("data:image/svg+xml;base64,' + encoded + '") '
+                '!important; }</style>')
+
+    def _tables_panel(self, query):
+        """Return the side panel listing the tables, the ones the query
+        reads highlighted."""
+        used = self._tables_read(query)
+        shown = ('<div class="bi-side"><div class="bi-side-t">Tables</div>'
+                 '<p class="bi-hint" style="margin:4px 0 8px">Highlighted: '
+                 'the tables this query reads.</p>')
+        for table, columns in self.QUERY_TABLES:
+            mark = ""
+            if table in used:
+                mark = " on"
+            shown = (shown + '<div class="bi-tl' + mark + '"><code>' + table
+                     + '</code><small>' + self._name(columns)
+                     + '</small></div>')
+        return (shown + '<hr><p class="bi-hint">Press <b>Run query</b> to '
+                "run it. The result opens below.</p></div>")
+
+    def _tables_read(self, query):
+        """Return the tables query names, found as whole words."""
+        used = []
+        for table, columns in self.QUERY_TABLES:
+            if re.search(r"\b" + table + r"\b", query or ""):
+                used.append(table)
+        return used
+
+    def _clear(self):
+        """Empty the box and forget where the query came from."""
+        st.session_state["sql_text"] = ""
+        st.session_state["sql_from"] = None
+        st.session_state["sql_building"] = False
+
+    # The Find a query pop-up
+
+    def _open_finder(self):
+        """Open the Find a query pop-up."""
+        @st.dialog("Find a query", width="medium")
+        def finder():
+            with st.container(key="bi-finder"):
+                self._find_pop_up()
+        finder()
+
+    def _find_pop_up(self):
+        """Show the ready-made queries: a search, the list, and a preview
+        of the one picked with "Use this query" and "Use and run"."""
+        search = st.text_input(
+            "Search", placeholder="Search ready-made queries, e.g. milk or "
+            "members", key="sql_find", label_visibility="collapsed",
+            icon=":material/search:")
+        words = search.lower().strip()
+        names = []
+        for name in self.EXAMPLE_QUERIES:
+            found = (name + " " + self.EXAMPLE_ABOUT[name] + " "
+                     + self.EXAMPLE_QUERIES[name]).lower()
+            if words in found:
+                names.append(name)
+        if len(names) == 0:
+            st.info("No ready-made query matches. Try another word, or "
+                    "build one.")
+            return
+        listed, preview = st.columns([1, 1.75], gap=None)
+        heading = "Popular"
+        if words != "":
+            heading = (str(len(names)) + " of "
+                       + str(len(self.EXAMPLE_QUERIES)))
+        picked = listed.radio(
+            heading, names, key="sql_pick",
+            captions=[self.EXAMPLE_ABOUT[name] for name in names])
+        if picked is None:
+            picked = names[0]
+        with preview.container(key="bi-finder-preview"):
+            st.html('<div class="bi-fp-t">' + self._name(picked) + '</div>'
+                    '<p class="bi-fp-s">' + self.EXAMPLE_ABOUT[picked]
+                    + '</p>')
+            st.code(self.EXAMPLE_QUERIES[picked], language=None)
+            st.html('<div class="bi-reads">Reads: ' + "".join(
+                '<code>' + table + '</code>' for table in
+                self._tables_read(self.EXAMPLE_QUERIES[picked])) + '</div>')
+            with st.container(horizontal=True, gap="small"):
+                if st.button("Use this query", type="primary",
+                             key="sql_use"):
+                    self._use_example(picked, False)
+                if st.button("Use and run ▶", key="sql_use_run"):
+                    self._use_example(picked, True)
+
+    def _use_example(self, name, run):
+        """Put a ready-made query in the box, close the pop-up, and run
+        it if run is True."""
+        st.session_state["sql_text"] = self.EXAMPLE_QUERIES[name]
+        st.session_state["sql_from"] = name
+        st.session_state["sql_building"] = False
+        st.session_state["sql_run_now"] = run
+        st.rerun()
+
+    # The query builder (a new feature, build log entry 263)
+
+    def _toggle_builder(self):
+        """Open or close the builder; opening it writes its query."""
+        building = not st.session_state.get("sql_building", False)
+        st.session_state["sql_building"] = building
+        if building:
+            self._apply_build()
+
+    # What each of the builder's choices means, shown under it in its
+    # list (the mockup's wording).
+    CHOICE_ABOUT = {
+        "Baskets": "How many shopping trips",
+        "Items bought": "Total quantity, repeats included",
+        "Members": "How many different shoppers",
+        "Item": "One row per item",
+        "Member": "One row per member",
+        "Day": "One row per day",
+        "Total only": "A single number",
+        "One item": "Baskets with that item",
+        "One member": "That member's baskets",
+        "One year": "2014 or 2015",
+        "Highest first": "Biggest numbers at the top",
+        "Lowest first": "Smallest numbers at the top",
+        "In order": "Ignore the count when sorting",
+    }
+
+    def _builder_panel(self):
+        """Show the builder's choices in the side panel. Each change
+        writes the query into the box at once."""
+        with st.container(key="bi-sidebox-builder", gap="small"):
+            st.html('<div class="bi-side"><div class="bi-side-t">Build a '
+                    'query</div></div>')
+            first, second = st.columns(2)
+            with first:
+                self._choice("Count", "qb_count", list(QueryBuilder.COUNTS))
+            with second:
+                self._choice("For each", "qb_group",
+                             list(QueryBuilder.GROUPS))
+            only, value = st.columns(2)
+            with only:
+                chosen = self._choice("Only include", "qb_only",
+                                      QueryBuilder.ONLY)
+            with value:
+                self._builder_value(chosen)
+            group = st.session_state.get("qb_group", "Item")
+            if QueryBuilder.GROUPS[group] is not None:
+                sort, rows = st.columns(2)
+                with sort:
+                    self._choice("Sort", "qb_sort", QueryBuilder.SORTS,
+                                 lambda option: (
+                                     self._builder.order_name(group)
+                                     if option == "In order" else option))
+                with rows:
+                    st.html('<div class="bi-choice-l">Rows</div>')
+                    st.number_input("Rows", min_value=1,
+                                    max_value=QueryBuilder.MOST_ROWS,
+                                    value=self.FIRST_ROWS, step=1,
+                                    key="qb_rows",
+                                    label_visibility="collapsed",
+                                    on_change=self._apply_build)
+            problem = st.session_state.get("sql_build_problem")
+            if problem is not None:
+                st.error(self._plain(problem))
+            else:
+                choices = self._builder_choices()
+                st.html('<div class="bi-sum">'
+                        + self._name(self._builder.summary(*choices))
+                        + '</div>')
+            st.caption("The query box updates as you choose.")
+
+    def _choice(self, label, key, options, shown=str, about=None):
+        """Show one of the builder's choices as the mockup draws it: a
+        box with the chosen option that opens a list, each option with a
+        short line under it saying what it means. Returns the option
+        chosen. (Streamlit's own drop-down list has no room for the
+        line, so the list is a radio inside a pop-out.)"""
+        if about is None:
+            about = self.CHOICE_ABOUT
+        chosen = st.session_state.get(key, options[0])
+        if chosen not in options:
+            chosen = options[0]
+            st.session_state[key] = chosen
+        st.html('<div class="bi-choice-l">' + label + '</div>')
+        with st.container(key="bi-choice-" + key):
+            with st.popover(shown(chosen), width="stretch"):
+                st.radio(label, options, key=key, format_func=shown,
+                         captions=[about.get(option, "")
+                                   for option in options],
+                         label_visibility="collapsed",
+                         on_change=self._apply_build)
+        return st.session_state.get(key, chosen)
+
+    def _builder_value(self, chosen):
+        """Show the box for the item, member or year to include."""
+        if chosen == "One item":
+            st.html('<div class="bi-choice-l">Which item?</div>')
+            st.selectbox("Which item?", self._item_names(), index=None,
+                         placeholder="Choose an item", key="qb_item",
+                         label_visibility="collapsed",
+                         on_change=self._apply_build)
+        elif chosen == "One member":
+            st.html('<div class="bi-choice-l">Which member?</div>')
+            st.text_input("Which member?", placeholder="1000 to 9999",
+                          key="qb_member", label_visibility="collapsed",
+                          on_change=self._apply_build)
+        elif chosen == "One year":
+            years = self._years()
+            if len(years) == 0:
+                return
+            about = {}
+            for year in years:
+                about[year] = self._count(years[year], "basket")
+            self._choice("Which year?", "qb_year", list(years), about=about)
+        else:
+            st.html('<div class="bi-choice-l">Value</div>')
+            st.text_input("Value", value="", disabled=True,
+                          placeholder="–", key="qb_none",
+                          label_visibility="collapsed")
+
+    def _builder_choices(self):
+        """Return the builder's choices, in the order QueryBuilder takes
+        them: count, group, only, value, sort, rows."""
+        only = st.session_state.get("qb_only", "Everything")
+        value = None
+        if only == "One item":
+            value = st.session_state.get("qb_item")
+        elif only == "One member":
+            value = st.session_state.get("qb_member")
+        elif only == "One year":
+            value = st.session_state.get("qb_year")
+            if value is None:
+                # The first year until another is chosen, so the query
+                # is written as soon as One year is picked.
+                years = list(self._years())
+                if len(years) > 0:
+                    value = years[0]
+                    st.session_state["qb_year"] = value
+        return (st.session_state.get("qb_count", "Baskets"),
+                st.session_state.get("qb_group", "Item"), only, value,
+                st.session_state.get("qb_sort", "Highest first"),
+                st.session_state.get("qb_rows", self.FIRST_ROWS))
+
+    def _apply_build(self):
+        """Write the builder's query into the box, or keep why it cannot
+        be written."""
+        choices = self._builder_choices()
+        reason = self._builder.check(choices[0], choices[1], choices[2],
+                                     choices[3], choices[5])
+        st.session_state["sql_build_problem"] = reason
+        if reason is not None:
+            return
+        query = self._builder.build(*choices)
+        st.session_state["sql_text"] = query
+        st.session_state["sql_built"] = query
+        st.session_state["sql_from"] = "build"
+
+    def _item_names(self):
+        """Return every item's name, A to Z, for the builder."""
+        try:
+            result = self._basket_repository.run_select(
+                "SELECT name FROM items ORDER BY name")
+        except (BasketRepositoryError, DatabaseManagerError):
+            return []
+        return [row[0] for row in result["rows"]]
+
+    def _years(self):
+        """Return the years that have baskets, each with how many
+        baskets it has, in order, for the builder."""
+        try:
+            result = self._basket_repository.run_select(
+                "SELECT date, COUNT(*) AS baskets FROM transactions "
+                "GROUP BY date ORDER BY date")
+        except (BasketRepositoryError, DatabaseManagerError):
+            return {}
+        years = {}
+        for date, baskets in result["rows"]:
+            years[date[:4]] = years.get(date[:4], 0) + baskets
+        return years
+
+    # The result
+
+    def _result_panel(self, query):
+        """Show the last result under the query that made it: once the
+        box is changed or emptied, the old result is not shown."""
         result = st.session_state.get("sql_result")
-        # A result is shown only under the query that made it: once the
-        # box is changed or emptied, the old result is not shown.
         if result is None or st.session_state.get("sql_query") != query:
             return
         names = self._column_names(result["columns"])
-        # One list per column, so a result with no rows still has its
-        # column headings, on screen and in the CSV file.
-        table = {}
-        for name in names:
-            table[name] = []
+        table = []
         for row in result["rows"]:
+            line = {}
             for number in range(len(names)):
-                table[names[number]].append(row[number])
-        with st.container(border=True):
-            st.dataframe(table, hide_index=True, width="stretch")
+                line[names[number]] = row[number]
+            table.append(line)
+        # A result with no rows still has its headings in the file.
+        download = table
+        if len(table) == 0:
+            download = {}
+            for name in names:
+                download[name] = []
+        rows_found = len(table)
+        with st.container(border=True, key="bi-box-sql-result"):
+            controls = self._box_head(
+                "sql-result", "Result",
+                st.session_state.get("sql_result_name", "Your query"),
+                (2, 3))
+            shown = table
+            if rows_found > self.FIRST_ROWS:
+                with controls[0]:
+                    rows = self._rows_control("sql_rows", rows_found,
+                                              self.FIRST_ROWS)
+                shown = table[:rows]
+            with controls[1]:
+                self._download_button(download, "sql result", False, "CSV")
+            left, side = self._chart_and_side()
+            with left:
+                if len(table) == 0:
+                    st.html('<div class="bi-tablebox"><table class="bi-table">'
+                            '<tr>' + "".join('<th>' + self._name(name)
+                                             + '</th>' for name in names)
+                            + '</tr></table></div>')
+                else:
+                    self._table(shown, commas=False)
             if result["more"]:
-                st.caption(
-                    "The first " + self._number(len(result["rows"]))
-                    + " rows; the query gives more. Add a WHERE or a "
-                    "LIMIT to see the rest."
-                )
+                found = ("more than " + self._number(rows_found))
+                note = ["The first " + self._number(rows_found) + " rows; "
+                        "the query gives more. Add a WHERE or a LIMIT to see "
+                        "the rest."]
             else:
-                st.caption(self._count(len(result["rows"]), "row"))
-            self._download_button(table, "sql result", False)
+                found = self._number(rows_found)
+                note = []
+            side.html(self._panel(
+                "Rows returned", found, self._word(rows_found, "row"), [
+                    ("Columns", str(len(names))),
+                    ("Showing", self._number(len(shown)) + " of "
+                     + self._number(rows_found)),
+                    ("Tables read",
+                     ", ".join(self._tables_read(query)) or "none")],
+                note, "Run read only: a query here cannot change any "
+                "basket. The CSV holds every row."))
+            st.caption(self._count(rows_found, "row") if not result["more"]
+                       else "The first " + self._number(rows_found)
+                       + " rows; the query gives more.")
 
     def _column_names(self, columns):
         """Return columns with every name different.
@@ -155,12 +593,6 @@ class SqlPage(Page):
             names.append(name)
         return names
 
-    def _use_example(self):
-        """Put the picked example query in the query box."""
-        example = st.session_state["sql_example"]
-        if example is not None:
-            st.session_state["sql_text"] = self.EXAMPLE_QUERIES[example]
-
     def _run_query(self, query):
         """Check and run query, keep its result, and log it.
 
@@ -172,7 +604,7 @@ class SqlPage(Page):
         st.session_state["sql_result"] = None
         # The box's own text is kept, so the result stays shown under it.
         typed = query
-        query = query.replace("\u200b", "")
+        query = query.replace("​", "")
         reason = self._input_validator.check_select_query(query)
         if reason is not None:
             st.error(self._plain(reason))
@@ -184,10 +616,18 @@ class SqlPage(Page):
             return
         st.session_state["sql_result"] = result
         st.session_state["sql_query"] = typed
-        # The query on one line, cut short, and how many rows it gave.
+        source = st.session_state.get("sql_from")
+        name = "Your query"
+        if source == "build":
+            name = "Built query"
+        elif source is not None:
+            name = source
+        st.session_state["sql_result_name"] = name
+        # A new result starts again at the first rows shown.
+        st.session_state.pop("sql_rows", None)
+        # The whole query on one line (build note 26: the log keeps it in
+        # full), and how many rows it gave.
         short = " ".join(query.split())
-        if len(short) > 60:
-            short = short[:60] + "..."
         rows = self._count(len(result["rows"]), "row")
         if result["more"]:
             rows = "more than " + rows
