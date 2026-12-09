@@ -74,8 +74,8 @@ class UserInterface:
     # colour.
     MENU_ICON_LOOK = (
         '[data-testid="stTopNavSection"] > span::before '
-        '{ font-family: "Material Symbols Rounded"; font-size: 16px; '
-        "color: #5E655F; margin-right: 0.5rem; "
+        '{ font-family: "Material Symbols Rounded"; font-size: 15px; '
+        "color: #5E655F; margin-right: 7px; "
         "vertical-align: -0.2em; font-weight: 400; }"
     )
 
@@ -85,7 +85,7 @@ class UserInterface:
     # found by the key each page gives them, which starts "bi-box-".
     LOOK = """
 h1 { font-size: 56px !important; letter-spacing: -0.035em;
-     line-height: 1.05 !important; font-weight: 800 !important;
+     line-height: 1 !important; font-weight: 700 !important;
      padding: 0 !important; }
 [class*="st-key-bi-box-"] { background: #FFFFFF; border-radius: 26px;
      padding: 20px 22px; }
@@ -106,12 +106,15 @@ h1 { font-size: 56px !important; letter-spacing: -0.035em;
 .bi-go { margin-top: 10px; font-size: 13px; font-weight: 700;
      color: #2F6B3F; }
 .bi-sec-head { scroll-margin-top: 90px; }
+.bi-sec-head .bi-k { line-height: 14px; }
 .bi-sec-head h2 { margin: 3px 0 0; padding: 0; font-size: 26px;
-     letter-spacing: -.02em; font-weight: 800; }
+     letter-spacing: -.02em; font-weight: 700; line-height: 31px; }
 .bi-side { background: #FBF6EC; border-radius: 20px; padding: 18px;
      font-size: 14px; line-height: 1.45; color: #5E655F; }
 .bi-side b { color: #1F2A24; }
-.bi-side-t { font-size: 17px; font-weight: 800; color: #1F2A24;
+.bi-side-p { font-size: 14.5px; color: #1F2A24; margin: 6px 0 0;
+     line-height: 1.45; }
+.bi-side-t { font-size: 18px; font-weight: 800; color: #1F2A24;
      letter-spacing: -.01em; }
 .bi-n { display: block; font-size: 34px; font-weight: 800;
      color: #1F2A24; letter-spacing: -.02em; line-height: 1;
@@ -138,15 +141,30 @@ h1 { font-size: 56px !important; letter-spacing: -0.035em;
 header[data-testid="stHeader"] { background: transparent !important;
      height: 80px; }
 [data-testid="stToolbar"] { height: 80px; }
-[data-testid="stToolbar"] > div { max-width: 1184px; height: 54px;
-     margin: 14px auto 0; box-sizing: border-box; background: #FFFFFF;
+[data-testid="stToolbar"] > div { max-width: 1184px; height: 50px;
+     margin: 12px auto 0; box-sizing: border-box; background: #FFFFFF;
      border: 1px solid #EFE8DA; border-radius: 22px;
      box-shadow: 0 14px 30px -20px rgba(31, 42, 36, .35);
-     padding: 0 10px 0 12px; display: flex; align-items: center; }
-[data-testid="stToolbar"] .rc-overflow { justify-content: flex-end; }
+     padding: 0 10px 0 0; display: flex; align-items: center; }
+[data-testid="stToolbar"] .rc-overflow { justify-content: flex-end;
+     padding: 0 !important; }
 [data-testid="stTopNavLink"], [data-testid="stTopNavSection"] {
-     border-radius: 999px !important; padding: 7px 14px !important;
+     border-radius: 999px !important; padding: 0 13px !important;
+     height: 33px !important; min-height: 0 !important;
+     display: flex !important; align-items: center; gap: 7px;
      font-weight: 600; color: #5E655F !important; }
+/* Every menu name grey, Overview's too (Streamlit draws a link's name in
+   the text colour, which made Overview look chosen on every page); only
+   the page or menu you are in is dark, on a soft cream pill. */
+[data-testid="stTopNavLink"] span, [data-testid="stTopNavSection"] span {
+     color: #5E655F !important; margin: 0 !important; }
+[data-testid="stTopNavLink"] [data-testid="stIconMaterial"] {
+     font-size: 15px !important; width: 15px; }
+[data-testid="stTopNavLink"][aria-current="page"] span {
+     color: #1F2A24 !important; }
+[data-testid="stTopNavSection"] svg { width: 14px !important;
+     height: 14px !important; }
+[data-testid="stTopNavSection"] > div { margin-left: 2px !important; }
 [data-testid="stTopNavLink"]:hover, [data-testid="stTopNavSection"]:hover
      { background: transparent !important; color: #1F2A24 !important; }
 [data-testid="stTopNavLink"][aria-current="page"] {
@@ -448,16 +466,18 @@ div[role="dialog"]:has(.st-key-bi-finder) > div:nth-child(2) {
 /* Records: the baskets as plain rows (build log entry 267). Columns
    line up through a grid; only a line under each row; the items as
    chips; a hidden button over each row makes all of it clickable. */
-.bi-rec { display: grid; grid-template-columns: 1.35fr .7fr 1fr .5fr 3.2fr;
-     gap: 12px; align-items: center; padding: 9px 8px; min-height: 40px;
+.bi-rec { display: grid;
+     grid-template-columns: 158fr 94fr 104fr 73fr 408fr;
+     gap: 0; align-items: center; padding: 0; min-height: 40px;
      border-bottom: 1px solid #EFE8DA; font-size: 14px; color: #1F2A24;
-     border-radius: 8px; }
-.bi-rec .n { text-align: right; padding-right: 6px; }
+     border-radius: 0; box-sizing: border-box; }
+.bi-rec > span { padding: 7px 6px; }
+.bi-rec .n { text-align: right; }
 .bi-rec .c i { font-style: normal; display: inline-block; font-size: 12.5px;
-     background: #FBF6EC; border: 1px solid #E6DFD0; border-radius: 999px;
-     padding: 1px 9px; margin: 1px 4px 1px 0; }
-.bi-rec-head { font-size: 12.5px; font-weight: 700; color: #5E655F;
-     border-bottom: 1px solid #E6DFD0; min-height: 0; border-radius: 0; }
+     line-height: 15px; background: #FBF6EC; border: 1px solid #E6DFD0;
+     border-radius: 999px; padding: 2px 9px; margin: 2px 3px 2px 0; }
+.bi-rec-head { font-size: 12px; font-weight: 700; color: #5E655F;
+     border-bottom: 1px solid #E6DFD0; min-height: 30px; }
 .bi-rec.on { background: #E3F0E5; }
 [class*="st-key-bi-rec-row-"] { position: relative; gap: 0; }
 [class*="st-key-bi-rec-row-"]:hover .bi-rec:not(.on) { background: #FBF8F1; }
@@ -753,7 +773,7 @@ div[data-testid="stPopoverBody"]:has([class*="st-key-bi-log-tick-"])
    the funnel in black) and no arrow; the green main buttons are pills. */
 button[data-testid="stBaseButton-primary"],
 [data-testid="stDownloadButton"] button[kind="primary"] {
-     border-radius: 999px !important; padding: 0 18px !important;
+     border-radius: 999px !important; padding: 0 16px !important;
      height: 40px; min-height: 40px !important; }
 button[data-testid="stBaseButton-primary"] p,
 [data-testid="stDownloadButton"] button[kind="primary"] p {
@@ -782,43 +802,70 @@ button[data-testid="stBaseButton-primary"] [data-testid="stIconMaterial"],
      [data-testid="stIconMaterial"]) span:has(> [data-testid="stIconMaterial"])
      { width: 13px !important; min-width: 0 !important;
      margin: 0 !important; }
-/* One size for every pill (build log entry 280): each wider cream or
-   white pill (switches, tabs, Rows to show, the basket range, CSV and the
-   search boxes) is 40 px tall with 4 px inside, so the green pill or round
-   button in it is 32 px and touches neither edge more than the other. */
+/* The title row's buttons sit 8 px apart, as in the mockup, each icon
+   6 px from its words. */
+[data-testid="stHorizontalBlock"]:has(h1) button
+     span:has(> [data-testid="stIconMaterial"]) {
+     width: 16px !important; margin-right: 6px !important; }
+[data-testid="stHorizontalBlock"]:has(h1) button
+     [data-testid="stIconMaterial"] { width: 16px !important;
+     margin: 0 !important; }
+/* The Records panel 12 px under the switch and search, as the mockup. */
+.st-key-bi-records-row { margin-bottom: -9px !important; }
+.bi-rec-head > span { line-height: 16px; }
+[data-testid="stHorizontalBlock"]:has(h1) [data-testid="stHorizontalBlock"] {
+     gap: 8px !important; }
+/* Two pill sizes, as the mockup (build log entries 280 and 283). On the
+   page itself (the tabs, the Baskets / Basket lines switch and the two
+   searches) a pill is 45 px tall with 4 px inside, so the green pill in
+   it is 37 px. Inside a panel (Rows to show, the basket range, CSV, the
+   log's period switch and search, Lines / Totals and the Dataset details
+   switch) a pill is 34 px tall with 3 px inside, so the green pill or
+   round button in it is 28 px. Each touches neither edge more than the
+   other. */
 [data-baseweb="tab-list"],
-.st-key-records_view [role="radiogroup"],
+.st-key-records_view [role="radiogroup"] {
+     height: 45px !important; padding: 4px !important;
+     box-sizing: border-box; align-items: stretch !important; }
+[data-baseweb="tab-list"] button,
+.st-key-records_view [role="radiogroup"] > label {
+     height: 37px !important; min-height: 0 !important; display: flex;
+     align-items: center; padding: 0 20px !important;
+     box-sizing: border-box; }
+[data-baseweb="tab-list"] { margin-bottom: 14px; }
 .st-key-log_period [role="radiogroup"],
 .st-key-dataset_details [role="radiogroup"],
 [class*="st-key-bi-box-"] [data-testid="stRadio"] [role="radiogroup"] {
-     height: 40px !important; padding: 4px !important;
+     height: 34px !important; padding: 3px !important;
      box-sizing: border-box; align-items: stretch !important; }
-[data-baseweb="tab-list"] button,
-.st-key-records_view [role="radiogroup"] > label,
 .st-key-log_period [role="radiogroup"] > label,
 .st-key-dataset_details [role="radiogroup"] > label,
 [class*="st-key-bi-box-"] [data-testid="stRadio"] [role="radiogroup"] > label {
-     height: 32px !important; min-height: 0 !important; display: flex;
+     height: 28px !important; min-height: 0 !important; display: flex;
      align-items: center; padding-top: 0 !important;
      padding-bottom: 0 !important; box-sizing: border-box; }
-[data-baseweb="tab-list"] { margin-bottom: 14px; }
 [class*="st-key-bi-rows-"] [data-testid="stNumberInput"],
 .st-key-bi-range {
-     height: 40px !important; box-sizing: border-box;
-     padding-top: 4px !important; padding-bottom: 4px !important;
+     height: 34px !important; box-sizing: border-box;
+     padding-top: 3px !important; padding-bottom: 3px !important;
      align-items: center; }
 [class*="st-key-bi-rows-"] [data-testid="stNumberInputStepDown"],
 [class*="st-key-bi-rows-"] [data-testid="stNumberInputStepUp"] {
-     width: 32px !important; height: 32px !important; }
+     width: 28px !important; height: 28px !important; }
 [class*="st-key-bi-rows-"] [data-testid="stBaseButton-tertiary"] {
-     height: 32px !important; min-height: 0 !important; }
+     height: 28px !important; min-height: 0 !important; }
 [class*="st-key-bi-controls-"] [data-testid="stDownloadButton"] button {
-     height: 40px !important; min-height: 0 !important;
-     padding: 0 15px !important; }
+     height: 34px !important; min-height: 0 !important;
+     padding: 0 13px !important; }
+[class*="st-key-bi-controls-"] [data-testid="stDownloadButton"] button p {
+     font-size: 13px !important; font-weight: 700 !important; }
+.st-key-log_search [data-testid="stTextInputRootElement"] {
+     height: 34px !important; }
 .st-key-records_search [data-baseweb="select"] > div,
 .st-key-links_search [data-baseweb="select"] > div {
-     height: 40px !important; min-height: 40px !important;
-     box-sizing: border-box; }
+     height: 46px !important; min-height: 46px !important;
+     box-sizing: border-box; border: 2px solid #E6DFD0 !important;
+     border-radius: 999px !important; }
 /* The Item links and Records searches, as the mockup (build log entry
    281): the magnifier inside on the left, the hint in a darker grey and
    semibold, and no arrow on the right (the list still opens on a click). */
@@ -944,6 +991,9 @@ button[data-testid="stBaseButton-primary"] [data-testid="stIconMaterial"],
         self._start_session()
         st.logo(self.LOGO, size="large")
         current_page = st.navigation(self._make_pages(), position="top")
+        style = self._current_menu_style(current_page.title)
+        if style != "":
+            st.html(style)
         current_page.run()
 
     def _start_session(self):
@@ -1002,6 +1052,28 @@ button[data-testid="stBaseButton-primary"] [data-testid="stIconMaterial"],
                 ))
                 st.session_state["top_bar_pages"][title] = menus[heading][-1]
         return menus
+
+    def _current_menu_style(self, title):
+        """Return the CSS that marks the menu holding the page open, such
+        as Manage data on Records, as the mockup does: dark words on a
+        soft cream pill (build log entry 283). Streamlit marks only a page
+        with no menu (Overview) as the one open. Empty for such a page."""
+        place = 0
+        for heading, titles in self.PAGE_GROUPS:
+            if heading == "":
+                place = place + len(titles)
+        for heading, titles in self.PAGE_GROUPS:
+            if heading == "":
+                continue
+            place = place + 1
+            if title in titles:
+                found = (":nth-child(" + str(place) + ") > [aria-haspopup] > "
+                         '[data-testid="stTopNavSection"]')
+                return ("<style>" + found + " { background: #F1ECE2 "
+                        "!important; } " + found + " span, " + found
+                        + " span::before, " + found + " svg { color: #1F2A24 "
+                        "!important; }</style>")
+        return ""
 
     def _page_style(self):
         """Return the CSS the theme file cannot set: the space above

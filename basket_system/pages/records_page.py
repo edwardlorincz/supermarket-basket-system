@@ -68,7 +68,7 @@ class RecordsPage(Page):
         except (BasketRepositoryError, DatabaseManagerError) as error:
             st.error(self._plain(str(error)))
             return
-        st.caption(self._context(baskets))
+        st.html('<p class="bi-context">' + self._context(baskets) + '</p>')
 
         # Always there, so the rest of the page keeps its place whether
         # or not there is something to say.
@@ -106,12 +106,16 @@ class RecordsPage(Page):
         for basket in baskets:
             members.add(basket["member_number"])
         current = st.session_state["filter"]
+        # The numbers bold, as in the mockup.
+        shown_baskets = ("<b>" + self._number(len(baskets)) + "</b> "
+                         + self._word(len(baskets), "basket"))
+        shown_members = ("<b>" + self._number(len(members)) + "</b> "
+                         + self._word(len(members), "member"))
         if current.is_empty():
-            return (self._count(len(baskets), "basket") + " from "
-                    + self._count(len(members), "member") + ", newest first.")
-        return ("Showing only the " + self._count(len(baskets), "basket")
-                + " " + self._what(current) + ", from "
-                + self._count(len(members), "member") + ".")
+            return shown_baskets + " from " + shown_members + "."
+        return ("Showing only the " + shown_baskets + " "
+                + self._name(self._what(current)) + ", from "
+                + shown_members + ".")
 
     # The search: a member number or an item (build note 21)
 
@@ -217,7 +221,9 @@ class RecordsPage(Page):
                 # The form needs a wider panel (build note 20).
                 left, side = st.columns([2.2, 1.3], gap="large")
             else:
-                left, side = self._chart_and_side()
+                # The mockup's proportions: the table 836 px, the side
+                # panel 280 px.
+                left, side = st.columns([836, 280], gap="small")
             with left:
                 self._basket_rows(baskets[start:start + count], start, code)
                 self._pager("records_rows", start, count, len(rows),
@@ -341,13 +347,17 @@ class RecordsPage(Page):
             members.add(basket["member_number"])
             if newest is None or basket["date"] > newest:
                 newest = basket["date"]
-        st.html(self._panel(
-            "Baskets", self._number(len(baskets)),
-            "One row for each shopping trip: one member on one day.", [
-                ("Members", self._number(len(members))),
-                ("Newest", self._when(newest))], [],
-            "Click a basket to see its items, then update or delete it. "
-            "Use Add basket at the top for a new one."))
+        # As the mockup: what a row is, then the three counts as rows.
+        st.html('<div class="bi-side"><div class="bi-side-t">Baskets</div>'
+                '<p class="bi-side-p">One row for each shopping trip: one '
+                'member on one day.</p><hr><div class="bi-row"><span>Baskets'
+                '</span><b>' + self._number(len(baskets)) + '</b></div>'
+                '<div class="bi-row"><span>Members</span><b>'
+                + self._number(len(members)) + '</b></div><div class="bi-row">'
+                '<span>Newest</span><b>' + self._when(newest) + '</b></div>'
+                '<hr><p class="bi-hint">Click a basket to see its items, then '
+                'update or delete it. Use Add basket at the top for a new '
+                'one.</p></div>')
 
     def _contents(self, basket):
         """Return a basket's items as a list, such as ["beef", "milk x2"],
@@ -520,7 +530,7 @@ class RecordsPage(Page):
             shown = rows[start:start + count]
             with controls[1]:
                 self._download_button(rows, "basket lines", True, "CSV")
-            left, side = self._chart_and_side()
+            left, side = st.columns([836, 280], gap="small")
             with left:
                 # One plain table, not split in two halves.
                 st.html('<div class="bi-tablebox">'

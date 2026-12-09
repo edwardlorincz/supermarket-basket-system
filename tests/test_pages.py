@@ -393,10 +393,9 @@ class TestEveryPageDraws(PageTestCase):
         app = self.open("Records")
         self.no_errors(app)
         self.assertTrue("Records" in app.title[0].value)
-        captions = [item.value for item in app.caption]
-        self.assertTrue("14,963 baskets from 3,898 members, newest first."
-                        in captions)
         text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue("<b>14,963</b> baskets from <b>3,898</b> members."
+                        in text)
         self.assertTrue(">Newest baskets first<" in text)
         # Ten rows at first, newest first.
         rows = self.basket_rows(app)
@@ -2013,9 +2012,9 @@ class TestFilterChips(PageTestCase):
         app.selectbox(key="records_search").select("whole milk").run()
         self.no_errors(app)
         self.assertEqual(self.chip_labels(app), ["Item: whole milk"])
-        captions = [item.value for item in app.caption]
-        self.assertTrue("Showing only the 2,363 baskets that contain whole "
-                        "milk, from 1,786 members." in captions)
+        text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue("Showing only the <b>2,363</b> baskets that contain "
+                        "whole milk, from <b>1,786</b> members." in text)
 
     def test_the_search_takes_a_member_number(self):
         app = self.open("Records search")
