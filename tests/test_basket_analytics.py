@@ -151,6 +151,13 @@ class TestRepeatPurchases(AnalyticsTestCase):
             self.analytics.repeat_purchases(Filter(), 21)
 
 
+class TestBasketsWithAny(AnalyticsTestCase):
+
+    def test_it_asks_the_statistics_queries(self):
+        self.assertEqual(
+            self.analytics.baskets_with_any(Filter(), ["bread", "eggs"]), 7)
+
+
 class TestActivity(AnalyticsTestCase):
 
     def test_by_day_lists_the_days_with_baskets(self):

@@ -194,6 +194,35 @@ class StatisticsQueries(BasketStore):
             sizes.append({"size": size, "baskets": baskets})
         return sizes
 
+    def baskets_with_any(self, basket_filter, item_names):
+        """Return how many of the chosen baskets hold at least one of
+        item_names (a list of item names).
+
+        Used by the Overview to say how many baskets the most purchased
+        items reach together. A basket holding two of them is counted
+        once: the rows are grouped by basket. 0 when item_names is
+        empty. Raises BasketRepositoryError if the database cannot be
+        read.
+        """
+        if len(item_names) == 0:
+            return 0
+        chosen, values = self._chosen_baskets(basket_filter)
+        # One "items.name = ?" for each name, joined by OR, with the
+        # names passed separately so none can run as SQL.
+        names = " OR ".join(["items.name = ?"] * len(item_names))
+        rows = self._read(
+            "SELECT basket_items.transaction_id "
+            "FROM (" + chosen + ") AS chosen "
+            "INNER JOIN basket_items "
+            "ON basket_items.transaction_id = chosen.id "
+            "INNER JOIN items ON items.id = basket_items.item_id "
+            "WHERE " + names + " "
+            "GROUP BY basket_items.transaction_id",
+            values + list(item_names),
+            "The baskets could not be counted",
+        )
+        return len(rows)
+
     # The baskets every summary starts from
 
     def _chosen_baskets(self, basket_filter):

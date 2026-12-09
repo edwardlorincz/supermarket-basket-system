@@ -35,7 +35,6 @@ class Page(ScreenPart, ABC):
     }
 
     def _page_title(self, title):
-        """Return a page's title with its icon on a blue tile before it,
-        written for st.title."""
-        return (":blue-background[:material/" + self.PAGE_ICONS[title]
-                + ":] " + title)
+        """Return a page's title as st.title shows it: the name alone,
+        large (build note 16). The icon stays in the top bar."""
+        return title

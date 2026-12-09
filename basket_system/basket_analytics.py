@@ -85,6 +85,12 @@ class BasketAnalytics:
             "items": repeats["items"],
         }
 
+    def baskets_with_any(self, basket_filter, item_names):
+        """Return how many baskets that pass the filter hold at least
+        one of item_names; see StatisticsQueries.baskets_with_any."""
+        return self._statistics_queries.baskets_with_any(basket_filter,
+                                                         item_names)
+
     def activity(self, basket_filter, period):
         """Return how many baskets there are in each day or month.
 

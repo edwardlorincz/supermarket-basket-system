@@ -53,7 +53,9 @@ class UserInterface:
     # The page shown when the program opens.
     FIRST_PAGE = "Overview"
 
-    # The logo in the top bar's corner: the basket mark and "Basket".
+    # The logo in the top bar's corner: the basket mark on a green tile,
+    # "Basket Insights" and "Supermarket basket analytics" (build note
+    # 14).
     LOGO = os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
         "static", "logo.svg",
@@ -73,9 +75,53 @@ class UserInterface:
     MENU_ICON_LOOK = (
         '[data-testid="stTopNavSection"] > span::before '
         '{ font-family: "Material Symbols Rounded"; font-size: 16px; '
-        "color: rgba(236, 237, 239, 0.6); margin-right: 0.5rem; "
+        "color: #5E655F; margin-right: 0.5rem; "
         "vertical-align: -0.2em; font-weight: 400; }"
     )
+
+    # The shared look the theme file cannot set (build notes 11 to 16):
+    # large page titles, white boxes with rounded corners, the Overview's
+    # finding cards, section headings and cream side panels. Boxes are
+    # found by the key each page gives them, which starts "bi-box-".
+    LOOK = """
+h1 { font-size: 56px !important; letter-spacing: -0.035em;
+     line-height: 1.05 !important; font-weight: 800 !important; }
+[class*="st-key-bi-box-"] { background: #FFFFFF; border-radius: 26px;
+     padding: 20px 22px; }
+[data-testid="stMetric"] { background: #FFFFFF; border-radius: 22px; }
+.bi-cards { display: grid; grid-template-columns: repeat(3, 1fr);
+     gap: 14px; }
+.bi-card { display: flex; flex-direction: column; background: #FFFFFF;
+     border: 1px solid #E6DFD0; border-radius: 22px; padding: 18px 20px;
+     text-decoration: none !important; color: #1F2A24 !important;
+     transition: border-color .2s, transform .2s; }
+.bi-card:hover { border-color: #2F6B3F; transform: translateY(-2px); }
+.bi-k { font-size: 12px; font-weight: 700; letter-spacing: .08em;
+     text-transform: uppercase; color: #5E655F; }
+.bi-big { font-size: 40px; font-weight: 800; letter-spacing: -.03em;
+     margin: 6px 0 4px; line-height: 1.1; }
+.bi-say { color: #5E655F; font-size: 14px; line-height: 1.4; flex: 1; }
+.bi-go { margin-top: 10px; font-size: 13px; font-weight: 700;
+     color: #2F6B3F; }
+.bi-sec-head { scroll-margin-top: 90px; }
+.bi-sec-head h2 { margin: 3px 0 0; padding: 0; font-size: 26px;
+     letter-spacing: -.02em; font-weight: 800; }
+.bi-side { background: #FBF6EC; border-radius: 20px; padding: 18px;
+     font-size: 14px; line-height: 1.45; color: #5E655F; }
+.bi-side b { color: #1F2A24; }
+.bi-side-t { font-size: 17px; font-weight: 800; color: #1F2A24;
+     letter-spacing: -.01em; }
+.bi-n { display: block; font-size: 34px; font-weight: 800;
+     color: #1F2A24; letter-spacing: -.02em; line-height: 1;
+     margin: 6px 0 2px; }
+.bi-side hr { border: 0; border-top: 1px solid #E6DFD0; margin: 12px 0; }
+.bi-side p { margin: 0; }
+.bi-row { display: flex; justify-content: space-between; gap: 10px;
+     padding: 3px 0; }
+.bi-row b { text-align: right; }
+.bi-hint { font-size: 12.5px; }
+.bi-circles { width: 100%; height: auto; display: block; }
+"""
 
     def __init__(self, settings, data_loader, input_validator, data_cleaner,
                  basket_repository, activity_logger, basket_analytics,
@@ -121,11 +167,11 @@ class UserInterface:
 
     def run(self):
         """Draw the top bar and the page the user is on."""
-        st.set_page_config(page_title=Page.SYSTEM_NAME, layout="wide")
+        st.set_page_config(page_title=Page.APP_NAME, layout="wide")
         st.html(self._page_style())
 
         self._start_session()
-        st.logo(self.LOGO)
+        st.logo(self.LOGO, size="large")
         current_page = st.navigation(self._make_pages(), position="top")
         current_page.run()
 
@@ -155,6 +201,11 @@ class UserInterface:
             # a clicked row has been applied, and the item to move to.
             st.session_state["related_version"] = 0
             st.session_state["links_next_item"] = None
+            # What the Overview remembers: the bar chosen on each of its
+            # charts, and a new number for a chart each time one of its
+            # clicks has been applied (see OverviewPage._clickable).
+            st.session_state["overview_chosen"] = {}
+            st.session_state["overview_versions"] = {}
 
     # The top bar
 
@@ -163,6 +214,9 @@ class UserInterface:
         name: its Streamlit pages, in the order of PAGE_GROUPS."""
 
         menus = {}
+        # Each page by its title, so a page can link to another one (see
+        # ScreenPart._page_link).
+        st.session_state["top_bar_pages"] = {}
         for heading, titles in self.PAGE_GROUPS:
             menus[heading] = []
             for title in titles:
@@ -173,6 +227,7 @@ class UserInterface:
                     url_path=title.lower().replace(" ", "-"),
                     default=(title == self.FIRST_PAGE),
                 ))
+                st.session_state["top_bar_pages"][title] = menus[heading][-1]
         return menus
 
     def _page_style(self):
@@ -185,7 +240,7 @@ class UserInterface:
         pinning the Streamlit version; if they changed, the icons would
         disappear and nothing would break.
         """
-        rules = [self.TITLE_SPACING, self.MENU_ICON_LOOK]
+        rules = [self.TITLE_SPACING, self.MENU_ICON_LOOK, self.LOOK]
         # The bar shows the pages with no menu first, then each menu, in
         # the order of PAGE_GROUPS; a menu is found by its place in it.
         place = 0

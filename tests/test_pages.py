@@ -380,6 +380,113 @@ class TestEveryPageDraws(PageTestCase):
         self.assertEqual(self.metrics(app)["Loads and resets"], "1")
 
 
+class TestOverview(PageTestCase):
+    """The redesigned Overview (build log entry 251): six finding
+    cards, the totals, and a section per finding whose side panel
+    describes the whole chart or the bar chosen on it."""
+
+    def html(self, app):
+        """Return everything the page drew with st.html, as one text."""
+        return " ".join(item.proto.body for item in app.get("html"))
+
+    def test_the_six_cards_say_the_six_findings(self):
+        app = self.open("Overview")
+        self.no_errors(app)
+        text = self.html(app)
+        for said in ["1 in 6", "Whole milk is in 2,363 of 14,963 baskets.",
+                     "711", "baskets in May 2014, the busiest month",
+                     "−12.5%", "7,981 baskets in 2014 fell to 6,982 in "
+                     "2015.", "2 items", "10,012 baskets (66.9% of all) "
+                     "hold exactly 2 items.", "14.7×", "Seasonal products "
+                     "and soups go together", "459", "members bought "
+                     "whole milk again in a later basket."]:
+            self.assertTrue(said in text, said)
+        # Each card links to its section further down.
+        for anchor in ["most", "busy", "yoy", "size", "link", "repeat"]:
+            self.assertTrue('href="#bi-' + anchor + '"' in text, anchor)
+            self.assertTrue('id="bi-' + anchor + '"' in text, anchor)
+
+    def test_the_key_findings_csv_is_in_the_header(self):
+        app = self.open("Overview")
+        labels = [item.label for item in app.get("download_button")]
+        self.assertEqual(labels[0], "Key findings CSV")
+        # No Key findings table any more (build note 5).
+        self.assertEqual(len(app.dataframe), 0)
+
+    def test_the_side_panels_start_with_the_whole_picture(self):
+        app = self.open("Overview")
+        text = self.html(app)
+        self.assertTrue("Top 10 most purchased items" in text)
+        self.assertTrue("9,788" in text)
+        self.assertTrue("Monthly average" in text)
+        self.assertTrue("May 2014 · 711" in text)
+        self.assertTrue("Average basket" in text)
+        self.assertTrue("Repeat buyers" in text)
+        self.assertTrue("1,789" in text)
+        self.assertTrue("Based on only 5 baskets" in text)
+
+    def test_a_chosen_bar_is_described(self):
+        app = self.open("Overview")
+        app.session_state["overview_chosen"] = {
+            "most": "whole milk", "busy": "2014-05", "size": "2",
+            "repeat": "whole milk"}
+        app.run()
+        self.no_errors(app)
+        text = self.html(app)
+        # Most purchased: rank, buyers and the gap to the next item.
+        self.assertTrue("1 of 167" in text)
+        self.assertTrue("1,786 (46%)" in text)
+        self.assertTrue("536 more than other vegetables, the next item."
+                        in text)
+        # The month: its gap to the average and to May 2015.
+        self.assertTrue("88 above the monthly average of 623" in text)
+        self.assertTrue("94 more than May 2015." in text)
+        # The size and the item bought again.
+        self.assertTrue("1 of 10 sizes" in text)
+        self.assertTrue("Came back for it" in text)
+
+    def test_the_years_can_be_shown_as_totals(self):
+        app = self.open("Overview")
+        app.radio(key="overview_year_view").set_value("Totals").run()
+        self.no_errors(app)
+        self.assertTrue("2015 ran below 2014 in every month"
+                        in self.html(app))
+
+    def test_fewer_rows_forget_a_bar_no_longer_shown(self):
+        app = self.open("Overview")
+        app.session_state["overview_chosen"] = {"most": "citrus fruit"}
+        app.number_input(key="overview_rows").set_value(1).run()
+        self.no_errors(app)
+        text = self.html(app)
+        self.assertTrue("Most purchased item" in text)
+        self.assertTrue("baskets hold it" in text)
+        self.assertIsNone(app.session_state["overview_chosen"]["most"])
+
+    def test_one_year_of_baskets_has_nothing_to_compare(self):
+        app = self.open("Overview")
+        self.repository().replace_all_baskets([
+            {"member_number": 1000, "date": "2015-03-01", "item": item,
+             "quantity": 1} for item in ["soda", "bread"]])
+        app.run()
+        self.no_errors(app)
+        text = self.html(app)
+        self.assertTrue("Needs two years of data." in text)
+        # One basket: no trusted pair and nothing bought again.
+        self.assertTrue("No pair is bought together often enough" in text)
+        self.assertTrue("No member bought the same item twice." in text)
+
+    def test_item_names_are_shown_as_written(self):
+        app = self.open("Overview")
+        self.repository().replace_all_baskets([
+            {"member_number": 1000, "date": "2015-03-01", "item": "<b>",
+             "quantity": 1}])
+        app.run()
+        self.no_errors(app)
+        text = self.html(app)
+        self.assertTrue("&lt;b&gt;" in text)
+        self.assertFalse("<b> is in" in text)
+
+
 class TestItemLinksFilters(PageTestCase):
     """Item links uses the filters shared with Records and Statistics
     (build log entry 209)."""

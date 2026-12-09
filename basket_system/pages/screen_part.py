@@ -26,6 +26,9 @@ class ScreenPart:
         "Supermarket Basket Data Management and AI-Ready Analytics System"
     )
 
+    # The short name in the top bar and the browser tab (build note 14).
+    APP_NAME = "Basket Insights"
+
     # How dates are written inside the system, such as 2015-07-21.
     STORED_DATE = "%Y-%m-%d"
 
@@ -115,6 +118,18 @@ class ScreenPart:
             else:
                 letters = letters + " "
         return "-".join(letters.split())
+
+    def _page_link(self, title, label):
+        """Show a link that opens the page called title in the top bar.
+        The top bar's pages are kept by UserInterface.run; a page drawn
+        on its own (as the tests do) has no top bar, so the label is
+        shown as plain text instead."""
+        pages = st.session_state.get("top_bar_pages")
+        if pages is None:
+            st.caption(label)
+            return
+        st.page_link(pages[title], label=label,
+                     icon=":material/arrow_forward:")
 
     def _show_chart(self, chart):
         """Show a chart across the width of its column."""

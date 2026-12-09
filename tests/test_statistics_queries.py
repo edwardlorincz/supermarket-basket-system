@@ -265,3 +265,31 @@ class TestSummaries(RepositoryTestCase):
         top = self.queries.member_activity(everything, 5)
         self.assertEqual(top[0], {"member_number": 3737, "baskets": 11,
                                   "items_bought": 33})
+
+
+class TestBasketsWithAny(RepositoryTestCase):
+    """How many baskets hold at least one of some items (build log
+    entry 251). Bread is in 5 baskets, soda in 3 (all with bread), eggs
+    in 3 (one with bread)."""
+
+    def setUp(self):
+        super().setUp()
+        self.repository.replace_all_baskets(SUMMARY_RECORDS)
+        self.queries = StatisticsQueries(self.manager)
+
+    def test_a_basket_holding_two_of_them_is_counted_once(self):
+        self.assertEqual(
+            self.queries.baskets_with_any(Filter(), ["bread", "soda"]), 5)
+
+    def test_baskets_of_either_item_are_added(self):
+        self.assertEqual(
+            self.queries.baskets_with_any(Filter(), ["bread", "eggs"]), 7)
+
+    def test_the_filter_is_applied(self):
+        self.assertEqual(
+            self.queries.baskets_with_any(Filter(year=2014), ["eggs"]), 1)
+
+    def test_no_names_and_unknown_names_give_none(self):
+        self.assertEqual(self.queries.baskets_with_any(Filter(), []), 0)
+        self.assertEqual(
+            self.queries.baskets_with_any(Filter(), ["o'brien's tea"]), 0)

@@ -17,6 +17,7 @@ import math
 import altair as alt
 
 from basket_system.basket_analytics import BasketAnalytics
+from basket_system.filter import Filter
 
 
 class VisualisationServiceError(Exception):
@@ -28,14 +29,22 @@ class VisualisationService:
     items charts."""
 
     # The colours the charts set themselves; the background, text and
-    # grid come from the page's dark theme.
+    # grid come from the page's light theme (build note 11). Leaf green
+    # is the one brand colour; amber is used only for the second thing
+    # in a comparison, such as the later year.
     COLOURS = {
-        "bars": "#4D8DFF",
-        "average": "#9A9A9A",
-        "earlier_year": "#9A9A9A",
-        "outer_ring": "#85B7EB",
-        "label": "#ECEDEF",
+        "bars": "#2F6B3F",
+        "second": "#D08A1E",
+        "average": "#9A9384",
+        "earlier_year": "#9A9384",
+        "outer_ring": "#A9CBB0",
+        "label": "#1F2A24",
+        "soft": "#5E655F",
     }
+
+    # How strongly the bars that are not chosen are faded, once a bar
+    # has been clicked (build notes 6 to 8).
+    FADED = 0.3
 
     # The name under which a clicked bar is reported to the page.
     CLICK = "click"
@@ -195,6 +204,197 @@ class VisualisationService:
             opacity=0
         ).encode(x=month_axis, tooltip=hover)
         return self._finish(line + column, self.HEIGHT)
+
+    # The Overview's charts (build log entry 251). Each is clickable
+    # where it lists things: a click reports the clicked "Label", and
+    # the page draws the chart again with that bar chosen and the rest
+    # faded. Streamlit cannot report clicks on a chart made of layers,
+    # so a bar's number is written into its name ("whole milk · 2,363")
+    # rather than drawn as a second layer of text.
+
+    def overview_ranking_chart(self, rows, count, selected=None):
+        """Return sideways bars, first at the top, each labelled with its
+        number. rows are {"Label", count, ...}: the Overview's most
+        purchased items ("Baskets") or items bought again ("Members").
+        selected is the chosen bar's label, or None for none."""
+        data = []
+        for row in rows:
+            entry = dict(row)
+            entry["Shown"] = self._shown(row["Label"], selected)
+            entry["Name"] = row["Label"] + " · " + format(row[count], ",")
+            data.append(entry)
+        # The hover box shows every field given; text as names, numbers
+        # as counts.
+        hover = []
+        for field in rows[0]:
+            if isinstance(rows[0][field], str):
+                hover.append(field + ":N")
+            else:
+                hover.append(field + ":Q")
+        click = alt.selection_point(name=self.CLICK, fields=["Label"])
+        chart = alt.Chart(alt.Data(values=data)).mark_bar(
+            color=self.COLOURS["bars"], cursor="pointer",
+            cornerRadiusEnd=5, height=18,
+        ).encode(
+            y=alt.Y("Name:N", sort=None, title=None,
+                    axis=alt.Axis(labelLimit=220, labelFontSize=13)),
+            x=alt.X(count + ":Q", axis=None),
+            opacity=alt.Opacity("Shown:Q", scale=None, legend=None),
+            tooltip=hover,
+        ).add_params(click)
+        height = self.RANKING_HEIGHT + 30 * len(data)
+        return self._finish(chart, height)
+
+    def overview_months_chart(self, rows, selected=None):
+        """Return upright bars of baskets per month, every third month
+        named under its bar. rows are BasketAnalytics.activity's months.
+        A click reports the month ("2014-05") as "Label"."""
+        data = []
+        for row in rows:
+            data.append({
+                "Label": row["month"],
+                "Month": self._month_text(row["month"]),
+                "Baskets": row["baskets"],
+                "Shown": self._shown(row["month"], selected),
+            })
+        click = alt.selection_point(name=self.CLICK, fields=["Label"])
+        months = []
+        for row in rows:
+            months.append(row["month"])
+        chart = alt.Chart(alt.Data(values=data)).mark_bar(
+            color=self.COLOURS["bars"], cursor="pointer",
+            cornerRadiusTopLeft=5, cornerRadiusTopRight=5,
+        ).encode(
+            x=alt.X("Label:O", sort=months, title=None, axis=alt.Axis(
+                labelAngle=0, labelExpr=self._every_third_month(months))),
+            y=alt.Y("Baskets:Q", axis=self._count_axis(None)),
+            opacity=alt.Opacity("Shown:Q", scale=None, legend=None),
+            tooltip=["Month:N", "Baskets:Q"],
+        ).add_params(click)
+        return self._finish(chart, self.HEIGHT)
+
+    def overview_sizes_chart(self, per_size, selected=None):
+        """Return upright bars of how many baskets have each size, each
+        named with its size, such as "2 items"; the share is in the hover
+        box and the page's side panel (build note 4).
+        A click reports the size as "Label" (text, such as "2")."""
+        data = []
+        for row in per_size:
+            label = str(row["size"])
+            data.append({
+                "Label": label,
+                "Size": self._size_text(row["size"]),
+                "Baskets": row["baskets"],
+                "% of baskets": self.share_text(row["share"]),
+                "Shown": self._shown(label, selected),
+            })
+        click = alt.selection_point(name=self.CLICK, fields=["Label"])
+        chart = alt.Chart(alt.Data(values=data)).mark_bar(
+            color=self.COLOURS["bars"], cursor="pointer",
+            cornerRadiusTopLeft=6, cornerRadiusTopRight=6,
+        ).encode(
+            x=alt.X("Size:N", sort=None, title=None,
+                    axis=alt.Axis(labelAngle=0, labelFontSize=12,
+                                  labelOverlap=False)),
+            y=alt.Y("Baskets:Q", axis=self._count_axis(None)),
+            opacity=alt.Opacity("Shown:Q", scale=None, legend=None),
+            tooltip=["Size:N", "Baskets:Q", "% of baskets:N"],
+        ).add_params(click)
+        return self._finish(chart, self.HEIGHT)
+
+    def overview_years_chart(self, comparison):
+        """Return one line per year across the months: the first year in
+        leaf green, the last in amber, any between in grey."""
+        lines = []
+        for row in comparison["months"]:
+            for year in comparison["years"]:
+                if year in row["baskets"]:
+                    lines.append({"Month": row["month"], "Year": year,
+                                  "Baskets": row["baskets"][year]})
+        months = []
+        for name in Filter.MONTHS:
+            months.append(name)
+        chart = alt.Chart(alt.Data(values=lines)).mark_line(
+            point=alt.OverlayMarkDef(size=60, filled=True),
+            strokeWidth=3,
+        ).encode(
+            x=alt.X("Month:N", sort=months, title=None, axis=alt.Axis(
+                labelAngle=0, labelExpr="substring(datum.value, 0, 3)")),
+            y=alt.Y("Baskets:Q", scale=alt.Scale(zero=False),
+                    axis=self._count_axis(None)),
+            color=alt.Color("Year:N", title=None, scale=alt.Scale(
+                domain=comparison["years"],
+                range=self._year_colours(comparison["years"])),
+                legend=alt.Legend(orient="top")),
+            tooltip=["Month:N", "Year:N", "Baskets:Q"],
+        )
+        return self._finish(chart, self.HEIGHT)
+
+    def overview_year_totals_chart(self, comparison):
+        """Return one upright bar per year with its total baskets, in the
+        same colours as overview_years_chart."""
+        data = []
+        for year in comparison["years"]:
+            total = comparison["totals"][year]
+            data.append({"Year": year, "Baskets": total,
+                         "Number": format(total, ",")})
+        base = alt.Chart(alt.Data(values=data)).encode(
+            x=alt.X("Year:N", title=None, axis=alt.Axis(labelAngle=0)),
+            y=alt.Y("Baskets:Q", axis=None),
+        )
+        bars = base.mark_bar(
+            cornerRadiusTopLeft=6, cornerRadiusTopRight=6, size=90,
+        ).encode(
+            color=alt.Color("Year:N", legend=None, scale=alt.Scale(
+                domain=comparison["years"],
+                range=self._year_colours(comparison["years"]))),
+            tooltip=["Year:N", "Baskets:Q"],
+        )
+        numbers = base.mark_text(
+            dy=-8, fontSize=13, fontWeight="bold",
+            color=self.COLOURS["label"],
+        ).encode(text="Number:N")
+        return self._finish(alt.layer(bars, numbers), self.HEIGHT)
+
+    def _shown(self, label, selected):
+        """Return how strongly a bar is drawn: fully when nothing is
+        chosen or it is the chosen one, faded otherwise."""
+        if selected is None or label == selected:
+            return 1
+        return self.FADED
+
+    def _year_colours(self, years):
+        """Return the colour of each year: the first leaf green, the
+        last amber, any between grey."""
+        colours = []
+        for year in years:
+            colours.append(self.COLOURS["earlier_year"])
+        if len(colours) > 0:
+            colours[0] = self.COLOURS["bars"]
+        if len(colours) > 1:
+            colours[-1] = self.COLOURS["second"]
+        return colours
+
+    def _month_text(self, month):
+        """Return a month written "2014-05" as "May 2014"."""
+        return Filter.MONTHS[int(month[5:7]) - 1] + " " + month[:4]
+
+    def _size_text(self, size):
+        """Return a basket size as words: "1 item" or "2 items"."""
+        if size == 1:
+            return "1 item"
+        return str(size) + " items"
+
+    def _every_third_month(self, months):
+        """Return the Vega expression that names every third month under
+        its bar, such as "Jan '14", and leaves the rest blank."""
+        shown = []
+        for place in range(0, len(months), 3):
+            month = months[place]
+            shown.append("datum.value == '" + month + "' ? '"
+                         + Filter.MONTHS[int(month[5:7]) - 1][:3] + " \\'"
+                         + month[2:4] + "'")
+        return " : ".join(shown) + " : ''"
 
     def related_items_chart(self, item, related):
         """Return the breadth-first search drawn as rings round item.
@@ -380,8 +580,11 @@ class VisualisationService:
         return self._finish(chart, self.HEIGHT)
 
     def _finish(self, chart, height):
-        """Give a chart its height and its trimmed corner menu."""
-        return chart.properties(height=height, usermeta=self.MENU)
+        """Give a chart its height and its trimmed corner menu, and a
+        see-through background, so it takes the colour of the white box
+        it sits in rather than the cream page (build note 11)."""
+        return chart.properties(height=height, usermeta=self.MENU,
+                                background="transparent")
 
     def _count_axis(self, title):
         """Return an axis that counts in whole numbers, such as 400, not

@@ -116,26 +116,44 @@ class TestExport(ReportTestCase):
 
 
 class TestKeyFindings(ReportTestCase):
+    """The six findings the Overview shows as cards (build log entry
+    251). The summary baskets by month: Dec 2014 1, Jan 2015 2, Feb 2015
+    2, Mar 2015 3. By size: 1 item 2 baskets, 2 items 4, 3 items 2.
+    Bought again: bread by members 1000 and 2000; whole milk by 1000;
+    soda by 2000."""
+
+    def findings(self):
+        """Return the key findings as {Finding: (Result, Where)}."""
+        found = {}
+        for row in self.exporter.key_findings():
+            found[row["Finding"]] = (row["Result"], row["Where to look"])
+        return found
 
     def test_key_findings_from_the_whole_dataset(self):
-        findings = {}
-        for row in self.exporter.key_findings():
-            findings[row["Finding"]] = (row["Result"], row["Where to look"])
+        findings = self.findings()
         self.assertEqual(findings["Most purchased item"],
                          ("bread, in 62.5% of baskets", "Statistics"))
-        self.assertEqual(findings["Most active member"],
-                         ("1000, 3 baskets", "Statistics"))
-        self.assertEqual(findings["Average basket"],
-                         ("2.0 items", "Statistics"))
+        self.assertEqual(findings["Busiest month"],
+                         ("March 2015, 3 baskets", "Statistics"))
         # 2014 has 1 basket and 2015 has 7.
         self.assertEqual(findings["2015 against 2014"],
                          ("600.0% more baskets", "Statistics"))
+        self.assertEqual(findings["Usual basket"],
+                         ("2 items, in 50.0% of baskets", "Statistics"))
         # Trusted pairs (at least 2 baskets): bread + soda lift
         # (3/5)/(3/8) = 1.6; bread + whole milk (2/5)/(3/8) = 1.07.
         self.assertEqual(findings["Strongest link"],
                          ("bread with soda, lift 1.6", "Item links"))
-        self.assertEqual(findings["Most common pair"],
-                         ("bread with soda, 3 baskets", "Item links"))
+        self.assertEqual(findings["Most repeated item"],
+                         ("bread, bought again by 2 members",
+                          "Statistics"))
+
+    def test_the_findings_come_in_the_order_of_the_cards(self):
+        names = [row["Finding"] for row in self.exporter.key_findings()]
+        self.assertEqual(names, [
+            "Most purchased item", "Busiest month", "2015 against 2014",
+            "Usual basket", "Strongest link", "Most repeated item",
+        ])
 
     def test_a_later_year_with_fewer_baskets(self):
         # 2014: 2 baskets; 2015: 1 basket, so 50.0% fewer.
@@ -145,63 +163,59 @@ class TestKeyFindings(ReportTestCase):
             records.append({"member_number": member, "date": date,
                             "item": "soda", "quantity": 1})
         self.repository.replace_all_baskets(records)
-        findings = {}
-        for row in self.exporter.key_findings():
-            findings[row["Finding"]] = row["Result"]
-        self.assertEqual(findings["2015 against 2014"],
+        findings = self.findings()
+        self.assertEqual(findings["2015 against 2014"][0],
                          "50.0% fewer baskets")
         # Every basket holds one item, so there is no pair to name.
-        self.assertFalse("Most common pair" in findings)
         self.assertFalse("Strongest link" in findings)
+        self.assertEqual(findings["Usual basket"][0],
+                         "1 item, in 100.0% of baskets")
+        # Member 1000 bought soda in two baskets.
+        self.assertEqual(findings["Most repeated item"][0],
+                         "soda, bought again by 1 member")
 
-    def test_a_tie_for_most_active_member_is_noted(self):
-        # Members 1000 and 2000 both have 2 baskets; 1000 bought more.
+    def test_one_year_has_no_year_finding(self):
+        records = [{"member_number": 1000, "date": "2015-03-01",
+                    "item": "soda", "quantity": 1}]
+        self.repository.replace_all_baskets(records)
+        findings = self.findings()
+        self.assertFalse("2015 against 2014" in findings)
+        # One basket: nothing bought again, and one basket in words.
+        self.assertFalse("Most repeated item" in findings)
+        self.assertEqual(findings["Busiest month"][0],
+                         "March 2015, 1 basket")
+
+    def test_the_earliest_month_wins_a_tie(self):
         records = []
-        for member, date, item in [(1000, "2015-01-01", "soda"),
-                                   (1000, "2015-01-02", "soda"),
-                                   (1000, "2015-01-02", "bread"),
-                                   (2000, "2015-01-01", "soda"),
-                                   (2000, "2015-01-03", "soda")]:
+        for member, date in [(1000, "2015-04-01"), (2000, "2015-04-02"),
+                             (1000, "2015-02-01"), (2000, "2015-02-02")]:
             records.append({"member_number": member, "date": date,
+                            "item": "soda", "quantity": 1})
+        self.repository.replace_all_baskets(records)
+        self.assertEqual(self.exporter.busiest_month(),
+                         {"month": "2015-02", "baskets": 2})
+
+    def test_the_smaller_size_wins_a_tie(self):
+        # One basket of 1 item and one of 2 items.
+        records = []
+        for member, item in [(1000, "soda"), (2000, "soda"),
+                             (2000, "bread")]:
+            records.append({"member_number": member, "date": "2015-01-01",
                             "item": item, "quantity": 1})
         self.repository.replace_all_baskets(records)
-        findings = {}
-        for row in self.exporter.key_findings():
-            findings[row["Finding"]] = row["Result"]
-        self.assertEqual(findings["Most active member"],
-                         "1000, 2 baskets (one of 2 with 2)")
+        self.assertEqual(self.exporter.usual_basket()["size"], 1)
 
-    def test_a_full_list_of_ties_may_have_more_beyond_it(self):
-        # 25 members with one basket each: the list of 20 is all ties,
-        # so there may be more members with one basket than it shows.
-        records = []
-        for number in range(25):
-            records.append({"member_number": 1000 + number,
-                            "date": "2015-01-01", "item": "soda",
-                            "quantity": 1})
-        self.repository.replace_all_baskets(records)
-        findings = {}
-        for row in self.exporter.key_findings():
-            findings[row["Finding"]] = row["Result"]
-        self.assertEqual(findings["Most active member"],
-                         "1000, 1 basket (one of 20 or more with 1)")
-
-    def test_one_basket_is_not_called_baskets(self):
-        records = []
-        for item in ["bread", "soda"]:
-            records.append({"member_number": 1000, "date": "2015-03-01",
-                            "item": item, "quantity": 1})
-        self.repository.replace_all_baskets(records)
-        findings = {}
-        for row in self.exporter.key_findings():
-            findings[row["Finding"]] = row["Result"]
-        self.assertEqual(findings["Most active member"], "1000, 1 basket")
-        self.assertEqual(findings["Most common pair"],
-                         "bread with soda, 1 basket")
+    def test_a_month_in_words(self):
+        self.assertEqual(ReportExporter.month_name("2014-05"), "May 2014")
+        self.assertEqual(ReportExporter.month_name("2015-12"),
+                         "December 2015")
 
     def test_no_baskets_no_findings(self):
         self.repository.replace_all_baskets([])
         self.assertEqual(self.exporter.key_findings(), [])
+        self.assertIsNone(self.exporter.busiest_month())
+        self.assertIsNone(self.exporter.usual_basket())
+        self.assertIsNone(self.exporter.strongest_link())
 
 
 class TestDataForAiTools(ReportTestCase):
