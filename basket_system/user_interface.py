@@ -747,6 +747,28 @@ div[data-testid="stPopoverBody"]:has([class*="st-key-bi-log-tick-"])
 [class*="st-key-bi-log-tick-"] > div:last-child,
 [class*="st-key-bi-log-tick-"] > div:last-child > div {
      height: auto !important; min-height: 24px; }
+/* The title row's buttons, as the mockup draws them (build log entry
+   277): pills with bold words. Filters is white with a thin edge, a thin
+   outline funnel (the mockup's own drawing: Streamlit's icon font fills
+   the funnel in black) and no arrow; the green main buttons are pills. */
+button[data-testid="stBaseButton-primary"],
+[data-testid="stDownloadButton"] button[kind="primary"] {
+     border-radius: 999px !important; padding: 10px 18px !important; }
+button[data-testid="stBaseButton-primary"] p,
+[data-testid="stDownloadButton"] button[kind="primary"] p {
+     font-weight: 700 !important; font-size: 14px; }
+[data-testid="stPopoverButton"]:has([data-testid="stIconMaterial"]) {
+     background: #FFFFFF !important; border: 1px solid #E6DFD0 !important;
+     border-radius: 999px !important; padding: 8px 15px !important;
+     min-height: 0 !important; gap: 8px; }
+[data-testid="stPopoverButton"]:has([data-testid="stIconMaterial"]) p {
+     font-weight: 700 !important; font-size: 13.5px; }
+[data-testid="stPopoverButton"]:has([data-testid="stIconMaterial"])
+     [data-testid="stIconMaterial"] { font-size: 0 !important; width: 13px;
+     height: 13px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231F2A24' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16l-6 8v5l-4 2v-7z'/%3E%3C/svg%3E") center / 13px 13px
+     no-repeat; margin-right: 0 !important; }
+[data-testid="stPopoverButton"]:has([data-testid="stIconMaterial"])
+     > div:last-child:not(:has(p)) { display: none; }
 /* Records: the tables sit straight on the white panel, with no frame. */
 .st-key-bi-box-records [data-testid="stDataFrame"] > div,
 .st-key-bi-box-lines [data-testid="stDataFrame"] > div {
