@@ -91,7 +91,7 @@ h1 { font-size: 56px !important; letter-spacing: -0.035em;
      padding: 20px 22px; }
 [data-testid="stMetric"] { background: #FFFFFF; border-radius: 22px; }
 .bi-cards { display: grid; grid-template-columns: repeat(3, 1fr);
-     gap: 14px; }
+     gap: 14px; margin-top: 18px; }
 .bi-card { display: flex; flex-direction: column; background: #FFFFFF;
      border: 1px solid #E6DFD0; border-radius: 22px; padding: 18px 20px;
      text-decoration: none !important; color: #1F2A24 !important;
