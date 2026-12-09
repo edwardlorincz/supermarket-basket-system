@@ -321,6 +321,21 @@ class TestListLength(unittest.TestCase):
         for text in ["21", "1", "20"]:
             self.assertTrue(text in reason)
 
+    # More rows than 20 to show (build log entry 256): up to all of them.
+
+    def test_every_row_can_be_shown_when_there_are_more(self):
+        self.assertTrue(
+            self.validator.check_list_length(167, available=167) is None)
+
+    def test_one_more_than_there_are_is_refused(self):
+        reason = self.validator.check_list_length(168, available=167)
+        self.assertFalse(reason is None)
+        self.assertTrue("167" in reason)
+
+    def test_fewer_rows_than_20_still_allow_20(self):
+        self.assertTrue(
+            self.validator.check_list_length(20, available=3) is None)
+
 
 class TestSelectQuery(unittest.TestCase):
 

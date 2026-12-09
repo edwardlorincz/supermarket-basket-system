@@ -16,7 +16,6 @@ materials and part of the Streamlit exception.
 """
 
 import base64
-import html
 import math
 
 import streamlit as st
@@ -816,100 +815,8 @@ class OverviewPage(Page):
 
     def _section_head(self, anchor, title):
         """Draw a section's grey label and title, with the name its card
-        links to, and return the two columns on the right for its
-        controls."""
-        label = dict(self.SECTIONS)[anchor]
-        head, right = st.columns([3, 2], vertical_alignment="top")
-        head.html('<div class="bi-sec-head" id="bi-' + anchor + '">'
-                  '<div class="bi-k">' + label + '</div><h2>'
-                  + self._name(title) + '</h2></div>')
-        # One row of pills at the right end, drawn in the order the
-        # section adds them (Rows to show first, then CSV).
-        controls = right.container(horizontal=True,
-                                   horizontal_alignment="right",
-                                   vertical_alignment="center",
-                                   key="bi-controls-" + anchor)
-        return [controls, controls]
-
-    def _chart_and_side(self):
-        """Return the chart's column and the side panel's column."""
-        return st.columns([3, 1], gap="large")
-
-    def _chosen(self, chart, labels):
-        """Return the label of the bar chosen on chart, or None.
-
-        A click on the chart is applied here, before the chart is drawn,
-        so a click redraws the page once: Streamlit keeps the chart's
-        last click under its key. Clicking the chosen bar again goes back
-        to none. The chart then gets a new key, so the same click is not
-        applied twice. A choice no longer on the chart (fewer rows shown,
-        or other baskets loaded) is forgotten."""
-        versions = st.session_state["overview_versions"]
-        key = "overview_" + chart + "_" + str(versions.get(chart, 0))
-        if key in st.session_state:
-            clicked = st.session_state[key]["selection"].get(
-                VisualisationService.CLICK, [])
-            if len(clicked) > 0:
-                label = str(clicked[0]["Label"])
-                chosen_now = st.session_state["overview_chosen"]
-                if chosen_now.get(chart) == label:
-                    chosen_now[chart] = None
-                else:
-                    chosen_now[chart] = label
-                versions[chart] = versions.get(chart, 0) + 1
-        chosen = st.session_state["overview_chosen"].get(chart)
-        if chosen not in labels:
-            st.session_state["overview_chosen"][chart] = None
-            return None
-        return chosen
-
-    def _clickable(self, chart, name):
-        """Show a chart whose bars can be clicked; the click is applied
-        by _chosen on the next run."""
-        versions = st.session_state["overview_versions"]
-        key = "overview_" + name + "_" + str(versions.get(name, 0))
-        st.altair_chart(chart, use_container_width=True, on_select="rerun",
-                        key=key)
-
-    def _panel(self, heading, big, after, rows, notes, hint):
-        """Return a cream side panel: a heading, one big number and what
-        it means, label and value rows, notes and a small grey hint."""
-        shown = ('<div class="bi-side"><div class="bi-side-t">' + heading
-                 + '</div><span class="bi-n">' + big + '</span>' + after)
-        if len(rows) > 0:
-            shown = shown + '<hr>'
-            for label, value in rows:
-                shown = (shown + '<div class="bi-row"><span>' + label
-                         + '</span><b>' + value + '</b></div>')
-        for note in notes:
-            shown = shown + '<hr><p>' + note + '</p>'
-        return shown + '<hr><p class="bi-hint">' + hint + '</p></div>'
-
-    # Words and numbers
-
-    def _name(self, text):
-        """Return an item name or other text made safe to put in HTML,
-        so a name such as "<b>" is shown as written."""
-        return html.escape(text)
-
-    def _capital(self, text):
-        """Return text with a capital first letter."""
-        return text[:1].upper() + text[1:]
-
-    def _word(self, count, word, with_number=False):
-        """Return word for count, "basket" or "baskets", with the number
-        first when with_number is True."""
-        if count != 1:
-            word = word + "s"
-        if with_number:
-            return self._number(count) + " " + word
-        return word
-
-    def _size(self, size):
-        """Return a basket size as words: "1 item" or "2 items"."""
-        if size == 1:
-            return "1 item"
-        return str(size) + " items"
+        links to, and return its controls row (see ScreenPart)."""
+        return self._box_head(anchor, dict(self.SECTIONS)[anchor], title)
 
     def _size_words(self, size):
         """Return a basket size in words: "one item", "two items", or
@@ -934,12 +841,6 @@ class OverviewPage(Page):
                 return (self.WORDS[part] + " in every "
                         + self.WORDS[whole])
         return str(round(share, 1)) + "%"
-
-    def _percent(self, part, whole, places=1):
-        """Return part as a percentage of whole, such as "65.4%"."""
-        if places == 0:
-            return str(round(part * 100 / whole)) + "%"
-        return str(round(part * 100 / whole, places)) + "%"
 
     def _change(self, first, last):
         """Return the change from first to last with its sign, such as

@@ -56,18 +56,19 @@ class AlgorithmService:
         "height": how many levels it has; "best_height" and
         "worst_height": the fewest and most levels a tree of that many
         nodes could have.
-        Raises AlgorithmServiceError if how_many is not from 1 to 20 or
-        the range is not valid.
+        Raises AlgorithmServiceError if the range is not valid, or if
+        how_many is not from 1 to 20 (or to the number of items, when
+        there are more).
         """
-        for reason in [
-            self._validator.check_list_length(how_many),
-            self._validator.check_frequency_range(fewest_baskets,
-                                                  most_baskets),
-        ]:
-            if reason is not None:
-                raise AlgorithmServiceError(reason)
+        reason = self._validator.check_frequency_range(fewest_baskets,
+                                                       most_baskets)
+        if reason is not None:
+            raise AlgorithmServiceError(reason)
 
         counts = self._statistics_queries.item_counts(basket_filter)
+        reason = self._validator.check_list_length(how_many, len(counts))
+        if reason is not None:
+            raise AlgorithmServiceError(reason)
         quantities = {}
         for row in counts:
             quantities[row["item"]] = row["quantity"]

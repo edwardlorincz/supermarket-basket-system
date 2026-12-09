@@ -293,3 +293,22 @@ class TestBasketsWithAny(RepositoryTestCase):
         self.assertEqual(self.queries.baskets_with_any(Filter(), []), 0)
         self.assertEqual(
             self.queries.baskets_with_any(Filter(), ["o'brien's tea"]), 0)
+
+
+class TestBuyersPerItem(RepositoryTestCase):
+    """How many members bought each item (build log entry 256). Bread:
+    members 1000, 2000 and 4000; whole milk: 1000; eggs: 1000, 3000 and
+    4000; soda: 1000 and 2000; butter: 4000 and 5000."""
+
+    def setUp(self):
+        super().setUp()
+        self.repository.replace_all_baskets(SUMMARY_RECORDS)
+        self.queries = StatisticsQueries(self.manager)
+
+    def test_each_member_counts_once_per_item(self):
+        self.assertEqual(self.queries.buyers_per_item(Filter()), {
+            "bread": 3, "butter": 2, "eggs": 3, "soda": 2, "whole milk": 1})
+
+    def test_the_filter_is_applied(self):
+        self.assertEqual(self.queries.buyers_per_item(Filter(year=2014)),
+                         {"eggs": 1})

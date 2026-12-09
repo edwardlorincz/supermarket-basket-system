@@ -7,10 +7,13 @@ counts written for people, the Download CSV button, charts, and writing
 to the activity log.
 """
 
+import html
+
 import streamlit as st
 
 from basket_system.activity_logger import ActivityLogger, ActivityLoggerError
 from basket_system.report_exporter import CsvFormat
+from basket_system.visualisation_service import VisualisationService
 
 
 class ScreenPart:
@@ -185,3 +188,108 @@ class ScreenPart:
     def _number(self, value):
         """Return a whole number as text with commas, such as 38,765."""
         return format(value, ",")
+
+    # The redesigned pages' sections (build log entries 251 and 256):
+    # a white box with a grey label, a title and a row of pill controls
+    # on the right; a chart beside a cream side panel; bars that can be
+    # clicked to describe them in the panel.
+
+    def _box_head(self, anchor, label, title):
+        """Draw a section's grey label and title (with the name a link
+        can jump to) and return its controls row twice, for code that
+        adds two controls: one row of pills at the right end, drawn in
+        the order they are added."""
+        head, right = st.columns([3, 2], vertical_alignment="top")
+        head.html('<div class="bi-sec-head" id="bi-' + anchor + '">'
+                  '<div class="bi-k">' + label + '</div><h2>'
+                  + self._name(title) + '</h2></div>')
+        controls = right.container(horizontal=True,
+                                   horizontal_alignment="right",
+                                   vertical_alignment="center",
+                                   key="bi-controls-" + anchor)
+        return [controls, controls]
+
+    def _chart_and_side(self):
+        """Return the chart's column and the side panel's column."""
+        return st.columns([3, 1], gap="large")
+
+    def _chosen(self, chart, labels, store="overview"):
+        """Return the label of the bar chosen on chart, or None.
+
+        A click on the chart is applied here, before the chart is drawn,
+        so a click redraws the page once: Streamlit keeps the chart's
+        last click under its key. Clicking the chosen bar again goes back
+        to none. The chart then gets a new key, so the same click is not
+        applied twice. A choice no longer on the chart (fewer rows shown,
+        or other baskets) is forgotten. store names the page's own place
+        in the session, such as "overview" or "statistics"."""
+        versions = st.session_state[store + "_versions"]
+        chosen_now = st.session_state[store + "_chosen"]
+        key = store + "_" + chart + "_" + str(versions.get(chart, 0))
+        if key in st.session_state:
+            clicked = st.session_state[key]["selection"].get(
+                VisualisationService.CLICK, [])
+            if len(clicked) > 0:
+                label = str(clicked[0]["Label"])
+                if chosen_now.get(chart) == label:
+                    chosen_now[chart] = None
+                else:
+                    chosen_now[chart] = label
+                versions[chart] = versions.get(chart, 0) + 1
+        chosen = chosen_now.get(chart)
+        if chosen not in labels:
+            chosen_now[chart] = None
+            return None
+        return chosen
+
+    def _clickable(self, chart, name, store="overview"):
+        """Show a chart whose bars can be clicked; the click is applied
+        by _chosen on the next run."""
+        versions = st.session_state[store + "_versions"]
+        key = store + "_" + name + "_" + str(versions.get(name, 0))
+        st.altair_chart(chart, use_container_width=True, on_select="rerun",
+                        key=key)
+
+    def _panel(self, heading, big, after, rows, notes, hint):
+        """Return a cream side panel: a heading, one big number and what
+        it means, label and value rows, notes and a small grey hint."""
+        shown = ('<div class="bi-side"><div class="bi-side-t">' + heading
+                 + '</div><span class="bi-n">' + big + '</span>' + after)
+        if len(rows) > 0:
+            shown = shown + '<hr>'
+            for label, value in rows:
+                shown = (shown + '<div class="bi-row"><span>' + label
+                         + '</span><b>' + value + '</b></div>')
+        for note in notes:
+            shown = shown + '<hr><p>' + note + '</p>'
+        return shown + '<hr><p class="bi-hint">' + hint + '</p></div>'
+
+    def _name(self, text):
+        """Return an item name or other text made safe to put in HTML,
+        so a name such as "<b>" is shown as written."""
+        return html.escape(text)
+
+    def _capital(self, text):
+        """Return text with a capital first letter."""
+        return text[:1].upper() + text[1:]
+
+    def _word(self, count, word, with_number=False):
+        """Return word for count, "basket" or "baskets", with the number
+        first when with_number is True."""
+        if count != 1:
+            word = word + "s"
+        if with_number:
+            return self._number(count) + " " + word
+        return word
+
+    def _size(self, size):
+        """Return a basket size as words: "1 item" or "2 items"."""
+        if size == 1:
+            return "1 item"
+        return str(size) + " items"
+
+    def _percent(self, part, whole, places=1):
+        """Return part as a percentage of whole, such as "65.4%"."""
+        if places == 0:
+            return str(round(part * 100 / whole)) + "%"
+        return str(round(part * 100 / whole, places)) + "%"

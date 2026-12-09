@@ -194,6 +194,34 @@ class StatisticsQueries(BasketStore):
             sizes.append({"size": size, "baskets": baskets})
         return sizes
 
+    def buyers_per_item(self, basket_filter):
+        """Return how many different members bought each item in the
+        chosen baskets, as a dictionary of item name: members.
+
+        Used for an item's return rate: of the members who bought it,
+        how many bought it again. One row per member and item is made
+        first (grouped), then those rows are counted per item.
+        Raises BasketRepositoryError if the database cannot be read.
+        """
+        chosen, values = self._chosen_baskets(basket_filter)
+        rows = self._read(
+            "SELECT items.name, COUNT(*) FROM ("
+            "SELECT chosen.member_number, basket_items.item_id "
+            "FROM (" + chosen + ") AS chosen "
+            "INNER JOIN basket_items "
+            "ON basket_items.transaction_id = chosen.id "
+            "GROUP BY chosen.member_number, basket_items.item_id"
+            ") AS bought "
+            "INNER JOIN items ON items.id = bought.item_id "
+            "GROUP BY items.name",
+            values,
+            "The buyers of each item could not be read",
+        )
+        buyers = {}
+        for name, members in rows:
+            buyers[name] = members
+        return buyers
+
     def baskets_with_any(self, basket_filter, item_names):
         """Return how many of the chosen baskets hold at least one of
         item_names (a list of item names).

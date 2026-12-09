@@ -58,9 +58,11 @@ class BasketAnalytics:
 
         Each is a dictionary {"member_number", "baskets",
         "items_bought"}; see StatisticsQueries.member_activity.
-        Raises BasketAnalyticsError if how_many is not from 1 to 20.
+        Raises BasketAnalyticsError if how_many is not from 1 to 20 (or
+        to the number of rows there are, when there are more).
         """
-        self._check_list_length(how_many)
+        self._check_list_length(
+            how_many, self._statistics_queries.count_members(basket_filter))
         return self._statistics_queries.member_activity(
             basket_filter, how_many
         )
@@ -73,9 +75,12 @@ class BasketAnalytics:
         least one item in two or more baskets; "items": the how_many
         items bought again by the most members, each {"item",
         "members"}.
-        Raises BasketAnalyticsError if how_many is not from 1 to 20.
+        Raises BasketAnalyticsError if how_many is not from 1 to 20 (or
+        to the number of rows there are, when there are more).
         """
-        self._check_list_length(how_many)
+        self._check_list_length(
+            how_many,
+            len(self._statistics_queries.item_counts(basket_filter)))
         repeats = self._statistics_queries.repeat_purchases(
             basket_filter, how_many
         )
@@ -84,6 +89,11 @@ class BasketAnalytics:
             "members_with_repeats": repeats["members_with_repeats"],
             "items": repeats["items"],
         }
+
+    def buyers_per_item(self, basket_filter):
+        """Return how many members bought each item, as item: members;
+        see StatisticsQueries.buyers_per_item."""
+        return self._statistics_queries.buyers_per_item(basket_filter)
 
     def baskets_with_any(self, basket_filter, item_names):
         """Return how many baskets that pass the filter hold at least
@@ -236,9 +246,10 @@ class BasketAnalytics:
         """Return part as a percentage of whole, to one decimal place."""
         return round(part * 100 / whole, 1)
 
-    def _check_list_length(self, how_many):
-        """Raise BasketAnalyticsError if how_many is not from 1 to 20."""
-        reason = self._validator.check_list_length(how_many)
+    def _check_list_length(self, how_many, available):
+        """Raise BasketAnalyticsError if how_many is not from 1 to 20, or
+        to available (how many rows there are) when that is more."""
+        reason = self._validator.check_list_length(how_many, available)
         if reason is not None:
             raise BasketAnalyticsError(reason)
 

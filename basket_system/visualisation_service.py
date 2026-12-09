@@ -302,6 +302,37 @@ class VisualisationService:
         ).add_params(click)
         return self._finish(chart, self.HEIGHT)
 
+    def clickable_columns_chart(self, rows, count, selected=None):
+        """Return upright bars, one per row in the order given, that can
+        be clicked. rows are {"Label" (reported on a click), "Name" (shown
+        under the bar), count, ...}; every field shows on hover.
+        selected is the chosen bar's label, or None."""
+        data = []
+        for row in rows:
+            entry = dict(row)
+            entry["Shown"] = self._shown(row["Label"], selected)
+            data.append(entry)
+        hover = []
+        for field in rows[0]:
+            if field == "Label":
+                continue
+            if isinstance(rows[0][field], str):
+                hover.append(field + ":N")
+            else:
+                hover.append(field + ":Q")
+        click = alt.selection_point(name=self.CLICK, fields=["Label"])
+        chart = alt.Chart(alt.Data(values=data)).mark_bar(
+            color=self.COLOURS["bars"], cursor="pointer",
+            cornerRadiusTopLeft=5, cornerRadiusTopRight=5,
+        ).encode(
+            x=alt.X("Name:N", sort=None, title=None,
+                    axis=alt.Axis(labelAngle=0, labelOverlap=False)),
+            y=alt.Y(count + ":Q", axis=self._count_axis(None)),
+            opacity=alt.Opacity("Shown:Q", scale=None, legend=None),
+            tooltip=hover,
+        ).add_params(click)
+        return self._finish(chart, self.HEIGHT)
+
     def overview_years_chart(self, comparison):
         """Return one line per year across the months: the first year in
         leaf green, the last in amber, any between in grey."""

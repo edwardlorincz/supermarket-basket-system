@@ -209,8 +209,8 @@ header[data-testid="stHeader"] { background: transparent !important;
      max-width: none !important; }
 /* A section's controls: one row of pills in the top right corner, each
    only as wide as it needs, 8 px apart. */
-[class*="st-key-bi-controls-"] { gap: 8px; flex-wrap: nowrap;
-     justify-content: flex-end; }
+[class*="st-key-bi-controls-"] { gap: 8px; flex-wrap: wrap;
+     justify-content: flex-end; row-gap: 8px; }
 [class*="st-key-bi-controls-"] > div { width: auto !important;
      flex: 0 0 auto !important; }
 /* The number in Rows to show sits on the pill's cream, not on white. */
@@ -221,6 +221,46 @@ header[data-testid="stHeader"] { background: transparent !important;
 [class*="st-key-bi-box-"] [data-testid="stNumberInputStepDown"],
 [class*="st-key-bi-box-"] [data-testid="stNumberInputStepUp"] {
      background-color: #FFFFFF !important; }
+/* Small text buttons in a controls row ("All 167", "Clear"): white
+   pills. */
+[class*="st-key-bi-controls-"] [data-testid="stBaseButton-tertiary"] {
+     background: #FFFFFF; border: 1px solid #E6DFD0; border-radius: 999px;
+     padding: 5px 11px; min-height: 0; }
+[class*="st-key-bi-controls-"] [data-testid="stBaseButton-tertiary"] p {
+     font-size: 12.5px; font-weight: 700; color: #5E655F; }
+/* "Bought in [ ] to [ ] baskets": plain boxes, no minus and plus. */
+.st-key-items_fewest [data-testid="stNumberInputStepDown"],
+.st-key-items_fewest [data-testid="stNumberInputStepUp"],
+.st-key-items_most [data-testid="stNumberInputStepDown"],
+.st-key-items_most [data-testid="stNumberInputStepUp"] { display: none; }
+.st-key-items_fewest [data-testid="stNumberInputContainer"] > div:first-child,
+.st-key-items_most [data-testid="stNumberInputContainer"] > div:first-child,
+.st-key-items_fewest [data-testid="stNumberInputField"],
+.st-key-items_most [data-testid="stNumberInputField"] { width: 46px; }
+.st-key-items_fewest [data-testid="stNumberInputField"],
+.st-key-items_most [data-testid="stNumberInputField"] {
+     background: #FFFFFF !important; border-radius: 999px; }
+.st-key-bi-range { background: #FBF8F1; border-radius: 999px;
+     padding: 3px 6px 3px 12px; width: fit-content !important;
+     flex: 0 0 auto; gap: 6px; }
+.st-key-bi-range [data-testid="stNumberInput"] { background: transparent;
+     padding: 0; }
+.st-key-bi-range > div { width: auto !important; flex: 0 0 auto; }
+.bi-range-end { font-size: 13px; font-weight: 700; color: #5E655F; }
+/* The tabs: one white pill, the open tab in leaf green. */
+[data-baseweb="tab-list"] { background: #FFFFFF; border-radius: 999px;
+     padding: 4px; gap: 0; width: fit-content; margin-bottom: 14px; }
+[data-baseweb="tab-list"] button { border-radius: 999px; padding: 9px 20px;
+     margin: 0; height: auto; }
+[data-baseweb="tab-list"] button p { font-weight: 700; color: #5E655F;
+     font-size: 14px; }
+[data-baseweb="tab-list"] button[aria-selected="true"] {
+     background: #2F6B3F; }
+[data-baseweb="tab-list"] button[aria-selected="true"] p { color: #FFFFFF; }
+[data-baseweb="tab-highlight"], [data-baseweb="tab-border"] {
+     display: none; }
+/* The green "Filter the page by ..." button under a description. */
+.bi-filter-gap { height: 6px; }
 /* A page's main button sits at the right end of the title row. */
 .st-key-bi-header-action { align-items: flex-end; }
 """
@@ -308,6 +348,9 @@ header[data-testid="stHeader"] { background: transparent !important;
             # clicks has been applied (see OverviewPage._clickable).
             st.session_state["overview_chosen"] = {}
             st.session_state["overview_versions"] = {}
+            # The same for the Statistics page's charts.
+            st.session_state["statistics_chosen"] = {}
+            st.session_state["statistics_versions"] = {}
 
     # The top bar
 

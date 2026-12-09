@@ -380,6 +380,106 @@ class TestEveryPageDraws(PageTestCase):
         self.assertEqual(self.metrics(app)["Loads and resets"], "1")
 
 
+class TestStatisticsRedesign(PageTestCase):
+    """The redesigned Statistics page (build log entry 256): sections
+    with a side panel, Rows to show up to every row, the basket range,
+    choosing a bar, the Filter button, and a filter said in words."""
+
+    def html(self, app):
+        """Return everything the page drew with st.html, as one text."""
+        return " ".join(item.proto.body for item in app.get("html"))
+
+    def click(self, app, chart, label):
+        """Put a click on one of the page's charts where Streamlit keeps
+        it (AppTest cannot click a chart), and run the page."""
+        version = app.session_state["statistics_versions"].get(chart, 0)
+        app.session_state["statistics_" + chart + "_" + str(version)] = {
+            "selection": {"click": [{"Label": label}]}}
+        return app.run()
+
+    def test_every_tab_draws_its_sections(self):
+        app = self.open("Statistics")
+        self.no_errors(app)
+        text = self.html(app)
+        for title in ["Most purchased items", "Least purchased items",
+                      "How the ranking works", "Most active members",
+                      "Baskets per member", "Repeat purchases",
+                      "Basket sizes", "Baskets per month", "Compare years",
+                      "Baskets per day"]:
+            self.assertTrue(">" + title + "<" in text, title)
+        self.assertTrue("whole milk · 2,363" in text)
+
+    def test_more_than_twenty_rows_can_be_shown(self):
+        app = self.open("Statistics")
+        app.number_input(key="items_rows").set_value(30).run()
+        self.no_errors(app)
+        self.assertEqual(len(app.dataframe[0].value)
+                         + len(app.dataframe[1].value), 30)
+
+    def test_all_shows_every_item(self):
+        app = self.open("Statistics")
+        [item for item in app.button
+         if item.key == "items_rows_all"][0].click().run()
+        self.no_errors(app)
+        self.assertEqual(app.number_input(key="items_rows").value, 167)
+
+    def test_a_range_shows_only_those_items_and_clears(self):
+        app = self.open("Statistics")
+        app.number_input(key="items_fewest").set_value(100).run()
+        app.number_input(key="items_most").set_value(200).run()
+        self.no_errors(app)
+        self.assertTrue("of 21 items" in self.html(app))
+        self.button(app, "Clear").click().run()
+        self.assertIsNone(app.number_input(key="items_fewest").value)
+        self.assertTrue("of 167 items" in self.html(app))
+
+    def test_a_backwards_range_says_why(self):
+        app = self.open("Statistics")
+        app.number_input(key="items_fewest").set_value(200).run()
+        app.number_input(key="items_most").set_value(100).run()
+        self.assertEqual([item.value for item in app.exception], [])
+        self.assertTrue("must not be bigger" in app.error[0].value)
+
+    def test_a_chosen_item_is_described_and_can_filter_the_page(self):
+        app = self.open("Statistics")
+        self.click(app, "most", "whole milk")
+        self.no_errors(app)
+        text = self.html(app)
+        self.assertTrue("1 of 167" in text)
+        self.assertTrue("Most often bought with other vegetables 222" in text)
+        self.button(app, "Filter the page by whole milk").click().run()
+        self.assertEqual(app.session_state["filter"].item, "whole milk")
+        captions = " ".join(item.value for item in app.caption)
+        self.assertTrue("Showing only the 2,363 baskets that contain whole "
+                        "milk, from 1,786 members" in captions)
+        self.assertTrue(">Bought with whole milk<" in self.html(app))
+
+    def test_a_chosen_member_can_filter_the_page(self):
+        app = self.open("Statistics")
+        self.click(app, "members", "3737")
+        self.no_errors(app)
+        self.assertTrue("Member 3737" in self.html(app))
+        self.button(app, "Filter the page by member 3737").click().run()
+        self.assertEqual(app.session_state["filter"].member_number, 3737)
+
+    def test_a_chosen_size_and_month_filter_the_page(self):
+        app = self.open("Statistics")
+        self.click(app, "sizes", "2")
+        self.assertTrue("Members with a basket this size" in self.html(app))
+        self.button(app, "Filter the page by 2-item baskets").click().run()
+        chosen = app.session_state["filter"]
+        self.assertEqual((chosen.smallest_basket, chosen.largest_basket),
+                         (2, 2))
+        app.session_state["filter"] = Filter()
+        app.run()
+        self.click(app, "months", "2014-05")
+        self.assertTrue("88 above the monthly average of 623"
+                        in self.html(app))
+        self.button(app, "Filter the page by May 2014").click().run()
+        chosen = app.session_state["filter"]
+        self.assertEqual((chosen.month, chosen.year), (5, 2014))
+
+
 class TestOverview(PageTestCase):
     """The redesigned Overview (build log entry 251): six finding
     cards, the totals, and a section per finding whose side panel
@@ -1130,32 +1230,40 @@ class TestOtherPageActions(PageTestCase):
         self.assertTrue("from 1 member" in captions)
         self.assertFalse("from 3,898 members" in captions)
 
-    def test_one_fewer_basket_is_not_called_baskets(self):
+    def html(self, app):
+        """Return everything the page drew with st.html, as one text."""
+        return " ".join(item.proto.body for item in app.get("html"))
+
+    def test_the_years_of_one_member_are_compared(self):
         # Member 3737 has 6 baskets in 2014 and 5 in 2015.
         app = self.open("Statistics")
         app.session_state["filter"] = Filter(member_number=3737)
-        app.session_state["activity_view"] = "Compare years"
         app = app.run()
         self.no_errors(app)
-        captions = " ".join(shown(item.value) for item in app.caption)
-        self.assertTrue("2015 had 1 fewer basket than 2014" in captions)
+        text = self.html(app)
+        self.assertTrue("16.7% fewer" in text)
+        self.assertTrue("5 baskets" in text)
 
-    def test_the_same_items_caption_does_not_claim_an_order(self):
+    def test_the_filtered_item_is_left_out_of_the_lists(self):
+        # The one basket with kitchen utensil holds 3 other items.
         app = self.open("Statistics")
         app.session_state["filter"] = Filter(item="kitchen utensil")
         app = app.run()
-        captions = [item.value for item in app.caption]
-        self.assertTrue("Only 4 items to show, so both lists hold the "
-                        "same items." in captions)
+        self.no_errors(app)
+        text = self.html(app)
+        self.assertTrue("of 3 items" in text)
+        items = list(app.dataframe[0].value["Item"])
+        self.assertEqual(len(items), 3)
+        self.assertFalse("kitchen utensil" in items)
 
     def test_a_month_filter_shows_only_that_month(self):
         app = self.open("Statistics")
         app.session_state["filter"] = Filter(month=7)
         app = app.run()
         self.no_errors(app)
-        captions = [item.value for item in app.caption]
-        self.assertTrue("Busiest: July 2014 (680 baskets). Quietest: "
-                        "July 2015 (578 baskets)." in captions)
+        text = self.html(app)
+        self.assertTrue("July 2014 · 680" in text)
+        self.assertTrue("July 2015 · 578" in text)
 
     def test_a_query_with_no_rows_keeps_its_headings(self):
         app = self.open("SQL queries")
