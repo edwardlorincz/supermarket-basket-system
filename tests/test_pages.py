@@ -1005,8 +1005,8 @@ class TestItemLinksFilters(PageTestCase):
     def test_a_year_filter_builds_the_graph_from_that_year(self):
         app = self.apply(self.open("Item links"), year="2015")
         self.no_errors(app)
-        captions = " ".join(item.value for item in app.caption)
-        self.assertTrue("Linking the items in 6,982 baskets:" in captions)
+        text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue("Linking the items in <b>6,982</b> baskets:" in text)
 
     def test_one_member_is_too_few_baskets(self):
         app = self.apply(self.open("Item links"), member="1808")
@@ -1034,8 +1034,9 @@ class TestItemLinksFilters(PageTestCase):
                 if item.key is not None and item.key.endswith("_chip_member")]
         app = chip[0].click().run()
         self.no_errors(app)
-        captions = " ".join(item.value for item in app.caption)
-        self.assertTrue("Linking the items in 14,963 baskets:" in captions)
+        text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue("Linking the items in <b>14,963</b> baskets:"
+                        in text)
 
     def test_a_filter_keeps_the_chosen_item_when_it_still_passes(self):
         app = self.open("Item links")
@@ -1064,8 +1065,8 @@ class TestItemLinksFilters(PageTestCase):
         app.session_state["filter"] = Filter(year=2014)
         app = app.run()
         self.no_errors(app)
-        captions = " ".join(item.value for item in app.caption)
-        self.assertTrue("Linking the items in 7,981 baskets:" in captions)
+        text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue("Linking the items in <b>7,981</b> baskets:" in text)
         chips = []
         for item in app.button:
             if item.key is not None and "_chip_" in item.key:
@@ -1875,9 +1876,8 @@ class TestOtherPageActions(PageTestCase):
 
     def test_a_chosen_hub_and_pair_open_their_items(self):
         app = self.open("Item links")
-        version = app.session_state["links_versions"].get("connected", 0)
-        app.session_state["links_connected_" + str(version)] = {
-            "selection": {"click": [{"Label": "sausage"}]}}
+        self.links_button(app, "links_connected_bar_",
+                          "Choose sausage").click()
         app.run()
         self.no_errors(app)
         text = " ".join(item.proto.body for item in app.get("html"))
@@ -1888,19 +1888,41 @@ class TestOtherPageActions(PageTestCase):
     def test_a_related_item_can_be_moved_to(self):
         app = self.open("Item links")
         app.selectbox(key="links_search").select("whole milk").run()
-        app.selectbox(key="links_move").select("brandy").run()
+        self.links_button(app, "links_related_go_",
+                          "Move to brandy").click().run()
         self.no_errors(app)
         self.assertEqual(app.session_state["links_shown"], "brandy")
 
     def test_a_click_on_also_bought_moves_to_that_item(self):
         app = self.open("Item links")
         app.selectbox(key="links_search").select("whole milk").run()
-        version = app.session_state["links_versions"].get("also", 0)
-        app.session_state["links_also_" + str(version)] = {
-            "selection": {"click": [{"Label": "softener"}]}}
-        app.run()
+        self.links_button(app, "links_also_go_",
+                          "Move to softener").click().run()
         self.no_errors(app)
         self.assertEqual(app.session_state["links_shown"], "softener")
+
+    def links_button(self, app, start, label):
+        """Return the Item links button whose key starts with start and
+        whose label is label (the buttons that cannot be seen over a bar,
+        a row or a ring's dot)."""
+        return [item for item in app.button
+                if item.key is not None and item.key.startswith(start)
+                and item.label == label][0]
+
+    def test_item_links_is_drawn_as_the_mockup(self):
+        # Build log entry 289: lift chips, the side panel's wording, the
+        # rings' dots move to their item.
+        app = self.open("Item links")
+        self.no_errors(app)
+        text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue("<b>sausage, 9</b>" in text)
+        self.assertTrue("Strong links in all" in text)
+        self.assertTrue('<span class="bi-lift lo">0.77</span>' in text)
+        app.selectbox(key="links_search").select("whole milk").run()
+        self.links_button(app, "links_ring_",
+                          "Move to brandy").click().run()
+        self.no_errors(app)
+        self.assertEqual(app.session_state["links_shown"], "brandy")
 
     def test_the_reset_warning_appears(self):
         app = self.open("Dataset")

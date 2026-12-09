@@ -283,15 +283,16 @@ header[data-testid="stHeader"] { background: transparent !important;
 /* Item links: the search box on the tabs' line, at the right. */
 .st-key-bi-links-search { height: 0; overflow: visible; position: relative;
      z-index: 3; }
-.st-key-bi-links-search > div { position: absolute; right: 0; top: 2px;
+/* The empty holder adds a gap of its own: the tabs go up by it, 14
+   pixels under the line above as the mockup. */
+[data-testid="stLayoutWrapper"]:has(> .st-key-bi-links-search)
+     + [data-testid="stTabs"] { margin-top: -18px; }
+.st-key-bi-links-search > div { position: absolute; right: 0; top: -2px;
      width: 360px !important; }
 /* Search boxes: white, rounded, as in the mockup. */
-.st-key-links_search [data-baseweb="select"] > div,
-.st-key-links_move [data-baseweb="select"] > div {
+.st-key-links_search [data-baseweb="select"] > div {
      background: #FFFFFF; border: 2px solid #E6DFD0; border-radius: 999px;
      min-height: 44px; padding-left: 8px; }
-.st-key-links_move [data-baseweb="select"] > div { min-height: 36px;
-     border-width: 1px; }
 /* A side panel holding buttons: the cream box is a container. */
 [class*="st-key-bi-sidebox-"] { background: #FBF6EC; border-radius: 20px;
      padding: 18px; }
@@ -954,6 +955,65 @@ button[data-testid="stBaseButton-primary"] [data-testid="stIconMaterial"],
 .bi-context.bi-right { text-align: right; margin: -10px 0 0; }
 /* Table rows as tall as the mockup's (32 pixels): its line spacing. */
 .bi-table td, .bi-table th { line-height: 1.25 !important; }
+/* Item links as the mockup (build log entry 289). */
+.bi-links-ctx { font-size: 14px; line-height: 17px; margin: -4px 0 0; }
+.bi-side p.bi-intro { margin: 6px 0 0; }
+.bi-side p.bi-small { margin-top: 4px; }
+.bi-cap { color: #5E655F; font-size: 12.5px; line-height: 1.45;
+     margin: 10px 0 0; }
+.bi-lift { display: inline-block; min-width: 44px; text-align: center;
+     border-radius: 999px; padding: 2px 8px; font-weight: 700;
+     font-size: 13px; line-height: 1.25; }
+.bi-lift.hi { background: #E3F0E5; color: #1E4D2B; }
+.bi-lift.lo { background: #FBF8F1; color: #5E655F; }
+.bi-plus { color: #5E655F; }
+/* Tables whose rows move to an item: a grid per row, a button that
+   cannot be seen over each. */
+.bi-gr { display: grid; font-size: 14px; line-height: 1.25;
+     border-bottom: 1px solid #E6DFD0; }
+.bi-gr > span { padding: 7px 6px; }
+.bi-gr .n { text-align: right; font-variant-numeric: tabular-nums; }
+.bi-gr-head { font-size: 12px; font-weight: 700; color: #5E655F; }
+[class*="st-key-bi-gr-row-"] { position: relative; gap: 0; }
+[class*="st-key-bi-gr-row-"]:hover .bi-gr { background: #FBF6EC; }
+[class*="st-key-bi-gr-row-"]:hover .bi-gr > span:first-child::after {
+     content: " →"; color: #5E655F; }
+[class*="st-key-links_also_go_"], [class*="st-key-links_related_go_"] {
+     position: absolute !important; inset: 0; margin: 0; z-index: 1;
+     width: 100% !important; height: 100%; }
+[class*="st-key-links_also_go_"] [data-testid="stButton"],
+[class*="st-key-links_also_go_"] button,
+[class*="st-key-links_related_go_"] [data-testid="stButton"],
+[class*="st-key-links_related_go_"] button { width: 100% !important;
+     height: 100% !important; opacity: 0; cursor: pointer; }
+/* The rings: a button that cannot be seen over each item's dot. */
+.st-key-bi-rings { position: relative; gap: 0; }
+.bi-rings-img { width: 100%; height: auto; display: block; }
+[class*="st-key-links_ring_"] { position: absolute !important;
+     width: 22px !important; height: 22px; margin: -11px 0 0 -11px;
+     z-index: 1; }
+[class*="st-key-links_ring_"] button { width: 22px !important;
+     height: 22px !important; min-height: 0; padding: 0; opacity: 0;
+     border-radius: 50%; cursor: pointer; }
+/* All items: a white pill. */
+.st-key-links_back { margin-top: -6px; }
+.st-key-links_back button { background: #FFFFFF; border: 1px solid #E6DFD0;
+     border-radius: 999px; padding: 0 14px; min-height: 0; height: 33px;
+     font-size: 13.5px; font-weight: 700; color: #1F2A24; gap: 4px; }
+.st-key-links_back button [data-testid="stIconMaterial"] {
+     font-size: 15px; }
+.st-key-links_back button:hover { border-color: #2F6B3F; color: #1F2A24; }
+.st-key-links_back button p { font-size: 13.5px; font-weight: 700; }
+/* How the item graph works: a white fold, as the mockup. */
+.st-key-bi-links-how [data-testid="stExpander"] details {
+     background: #FFFFFF; border: 0; border-radius: 22px; }
+.st-key-bi-links-how [data-testid="stExpander"] summary {
+     padding: 16px 22px; }
+.st-key-bi-links-how [data-testid="stExpander"] summary p {
+     font-size: 16px; font-weight: 700; }
+.st-key-bi-links-how [data-testid="stExpanderDetails"] {
+     padding: 0 22px 16px; }
+.st-key-bi-links-how .bi-text { color: #5E655F; font-size: 14px; }
 /* The Activity switch: the chosen view in leaf green, as the mockup. */
 .st-key-activity_view [role="radiogroup"] > label:has(input:checked) {
      background: #2F6B3F !important; }

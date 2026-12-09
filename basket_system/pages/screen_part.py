@@ -310,10 +310,15 @@ class ScreenPart:
             chosen[chart] = None
         return chosen.get(chart)
 
-    def _ranking_bars(self, store, chart, rows, chosen):
+    def _ranking_bars(self, store, chart, rows, chosen, label_width=None):
         """Draw rows as a ranking, as the mockup: the name on the left,
         the bar, and the count just after it. rows is a list of (name,
-        count); the longest bar is the largest count."""
+        count); the longest bar is the largest count. label_width, in
+        pixels, widens the names' column (for pairs of items)."""
+        width = ""
+        if label_width is not None:
+            width = (' style="grid-template-columns:' + str(label_width)
+                     + 'px 1fr"')
         largest = max([count for name, count in rows] + [1])
         with st.container(gap=None, key="bi-rank-" + chart):
             for number in range(len(rows)):
@@ -323,7 +328,8 @@ class ScreenPart:
                     mark = " on" if name == chosen else " off"
                 with st.container(key="bi-rank-row-" + chart + "-"
                                   + str(number)):
-                    st.html('<div class="bi-hb' + mark + '"><span class="l">'
+                    st.html('<div class="bi-hb' + mark + '"' + width
+                            + '><span class="l">'
                             + self._name(name) + '</span><span class="t">'
                             '<i style="width:' + str(round(
                                 count * 87.7 / largest, 2)) + '%"></i><b>'
@@ -476,18 +482,65 @@ class ScreenPart:
         for row in rows:
             shown = shown + '<tr>'
             for number in range(len(headings)):
-                value = row[headings[number]]
-                if value is None:
-                    text = ""
-                elif (commas and isinstance(value, int)
-                      and headings[number] not in self.NAME_COLUMNS):
-                    text = self._number(value)
-                else:
-                    text = self._name(str(value))
+                text = self._cell(headings[number], row[headings[number]],
+                                  commas)
                 shown = (shown + '<td' + (' class="n"' if right[number]
                                           else '') + '>' + text + '</td>')
             shown = shown + '</tr>'
         return shown + '</table>'
+
+    def _cell(self, heading, value, commas=True):
+        """Return one table cell's text, escaped: numbers with commas
+        (not in a name column such as Member). A page can give a column
+        its own look by overriding this (Item links marks each lift)."""
+        if value is None:
+            return ""
+        if (commas and isinstance(value, int)
+                and heading not in self.NAME_COLUMNS):
+            return self._number(value)
+        return self._name(str(value))
+
+    def _intro_panel(self, heading, intro, rows, small, hint):
+        """Return a cream side panel that opens with a bold heading and a
+        sentence saying what it counts, then label and value rows, a
+        small grey line under them (small, may be empty) and the hint,
+        as the Item links mockup draws its panels."""
+        shown = ('<div class="bi-side"><div class="bi-side-t">' + heading
+                 + '</div><p class="bi-intro">' + intro + '</p><hr>')
+        for label, value in rows:
+            shown = (shown + '<div class="bi-row"><span>' + label
+                     + '</span><b>' + value + '</b></div>')
+        if small != "":
+            shown = shown + '<p class="bi-hint bi-small">' + small + '</p>'
+        return shown + '<hr><p class="bi-hint">' + hint + '</p></div>'
+
+    def _row_table(self, key, columns, rows, on_click):
+        """Draw a table whose every row can be clicked, as the mockup's
+        tables on an item's links: each row is drawn in HTML with a
+        button that cannot be seen over it (as the Records rows).
+        columns is a list of (heading, width, numbers on the right);
+        rows is a list of (cells as HTML, what on_click is given)."""
+        template = " ".join(width for heading, width, right in columns)
+        style = ' style="grid-template-columns:' + template + '"'
+
+        def line(cells, extra=""):
+            shown = ""
+            for number in range(len(columns)):
+                place = ' class="n"' if columns[number][2] else ""
+                shown = shown + '<span' + place + '>' + cells[number] + '</span>'
+            return '<div class="bi-gr' + extra + '"' + style + '>' + shown + '</div>'
+
+        with st.container(gap=None, key="bi-grt-" + key):
+            st.html(line([self._name(heading) for heading, width, right
+                          in columns], " bi-gr-head"))
+            for number in range(len(rows)):
+                cells, argument = rows[number]
+                with st.container(key="bi-gr-row-" + key + "-"
+                                  + str(number)):
+                    st.html(line(cells))
+                    st.button("Move to " + str(argument),
+                              key=key + "_go_" + str(number),
+                              on_click=on_click, args=(argument,))
 
     def _search_labels(self, counts):
         """Return the search list's label for each item, such as
