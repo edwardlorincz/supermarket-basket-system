@@ -399,6 +399,41 @@ class ScreenPart:
             shown = shown + '</tr>'
         return shown + '</table>'
 
+    def _search_labels(self, counts):
+        """Return the search list's label for each item, such as
+        "whole milk · 2,363 baskets", padded with spaces at the end so
+        that, among equally close matches, the most bought comes first
+        (build log entry 282).
+
+        counts holds each item's baskets, most bought first. Streamlit
+        orders the matches by a closeness score in which every character
+        of a label costs 0.005, so short names won: "milk" listed
+        uht-milk before whole milk. Every label is first padded to the
+        same length; then the first 10 items get 0 to 9 extra spaces in
+        order, and the rest share 10 to 19 in groups, so a less bought
+        item scores a little lower. 19 spaces cost 0.095, less than the
+        0.1 that separates one kind of match from a better one (such as
+        a match at the start of a word against one inside it), so a
+        closer match still comes first. The spaces are not seen.
+        """
+        labels = {}
+        for name in counts:
+            labels[name] = (name + " · "
+                            + self._count(counts[name], "basket"))
+        longest = 0
+        for name in labels:
+            longest = max(longest, len(labels[name]))
+        rank = 0
+        rest = max(len(labels) - 10, 1)
+        for name in labels:
+            if rank < 10:
+                extra = rank
+            else:
+                extra = 10 + (rank - 10) * 10 // rest
+            labels[name] = labels[name].ljust(longest + min(extra, 19))
+            rank = rank + 1
+        return labels
+
     # The filters in words, shared by the Statistics and Records pages.
 
     def _with(self, basket_filter, **changes):

@@ -120,12 +120,11 @@ class RecordsPage(Page):
         a member number, and the page is filtered by it."""
         counts = self._item_counts()
         names = list(counts)
+        labels = self._search_labels(counts)
         st.selectbox(
             "Filter by a member number or item", names, index=None,
             placeholder="Filter by a member number or item",
-            format_func=lambda name: (
-                name + " · " + self._count(counts[name], "basket")
-                if name in counts else name),
+            format_func=lambda name: labels.get(name, name),
             accept_new_options=True, key="records_search",
             on_change=self._searched, label_visibility="collapsed",
             width=360)

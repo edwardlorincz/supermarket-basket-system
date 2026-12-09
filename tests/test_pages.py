@@ -2008,8 +2008,8 @@ class TestFilterChips(PageTestCase):
 
     def test_the_search_filters_by_an_item(self):
         app = self.open("Records")
-        self.assertEqual(app.selectbox(key="records_search").options[0],
-                         "whole milk · 2,363 baskets")
+        self.assertEqual(app.selectbox(key="records_search").options[0]
+                         .rstrip(), "whole milk · 2,363 baskets")
         app.selectbox(key="records_search").select("whole milk").run()
         self.no_errors(app)
         self.assertEqual(self.chip_labels(app), ["Item: whole milk"])
@@ -2057,6 +2057,26 @@ class TestPolish(PageTestCase):
             labels = [item.label for item in app.number_input]
             self.assertTrue("Rows to show" in labels, title)
             self.assertFalse("Rows" in labels, title)
+
+
+class TestSearchLabels(unittest.TestCase):
+    """The search lists' labels are padded so that, among equally close
+    matches, the most bought comes first (build log entry 282)."""
+
+    def test_labels_put_the_most_bought_first(self):
+        part = ScreenPart(None, None)
+        labels = part._search_labels(
+            {"whole milk": 2363, "uht-milk": 320, "oil": 1})
+        # The more bought, the shorter: a little higher in Streamlit's
+        # order among equally close matches, never by 0.1 or more.
+        lengths = [len(label) for label in labels.values()]
+        self.assertEqual(lengths, sorted(lengths))
+        self.assertTrue(lengths[-1] - lengths[0] <= 19)
+        self.assertEqual(labels["whole milk"].rstrip(),
+                         "whole milk · 2,363 baskets")
+        self.assertEqual(labels["oil"].rstrip(), "oil · 1 basket")
+        # The most bought stays first.
+        self.assertEqual(list(labels)[0], "whole milk")
 
 
 class TestPlain(unittest.TestCase):

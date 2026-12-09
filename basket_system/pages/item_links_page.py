@@ -105,12 +105,11 @@ class ItemLinksPage(Page):
         counts = {}
         for row in items:
             counts[row["item"]] = row["baskets"]
+        labels = self._search_labels(counts)
         st.selectbox(
             "Go to an item", [row["item"] for row in items], index=None,
             placeholder="Go to an item: search " + self._number(len(items)),
-            format_func=lambda name: (name + " · "
-                                      + self._number(counts[name])
-                                      + " baskets"),
+            format_func=lambda name: labels[name],
             key="links_search", on_change=self._searched,
             label_visibility="collapsed", width=360)
 
