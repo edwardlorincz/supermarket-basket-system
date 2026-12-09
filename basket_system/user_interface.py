@@ -324,7 +324,22 @@ header[data-testid="stHeader"] { background: transparent !important;
      font-weight: 700; font-size: 13px; color: #1F2A24; }
 .st-key-sql_text textarea { font-family: ui-monospace, Menlo, Consolas,
      monospace !important; font-size: 13.5px !important; line-height: 1.6;
-     background: #FBF8F1 !important; }
+     background-color: #FBF8F1 !important; padding: 12px 14px 12px 58px;
+     background-repeat: no-repeat; background-attachment: local;
+     background-position: 0 0; }
+/* The query box as the mockup: cream, a light edge, 14-pixel corners. */
+.st-key-sql_text [data-baseweb="textarea"] { border: 1px solid #E6DFD0;
+     border-radius: 14px; background: #FBF8F1; }
+.bi-sql-ctx { font-size: 14px; line-height: 17px; margin: -4px 0 0; }
+/* Find a query and Build a query: small plain pills; Run query with a
+   play mark before it. */
+.st-key-sql_find_button button, .st-key-sql_build_button button {
+     min-height: 0; height: 34px; padding: 0 14px; border-radius: 999px; }
+.st-key-sql_find_button button p, .st-key-sql_build_button button p {
+     font-size: 13px; font-weight: 700; }
+.st-key-sql_run button { min-height: 0; height: 38px; padding: 0 18px; }
+.st-key-sql_run button p { font-size: 14px; font-weight: 700; }
+.st-key-sql_run button p::before { content: "▶ "; }
 .bi-tl { display: block; padding: 7px 9px; border-radius: 10px;
      margin: 2px -9px; }
 .bi-tl code { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px;

@@ -10,6 +10,7 @@ Every page is opened, and the main thing a manager does on it is done
 through the screen (build log entry 182).
 """
 
+import base64
 import os
 import re
 import sqlite3
@@ -581,6 +582,22 @@ class TestSqlRedesign(PageTestCase):
     def html(self, app):
         """Return everything the page drew with st.html, as one text."""
         return " ".join(item.proto.body for item in app.get("html"))
+
+    def test_the_query_box_numbers_its_lines(self):
+        # Build log entry 290: the mockup's line numbers, drawn behind
+        # the text, one for each line of the query.
+        app = self.open("SQL queries")
+        app.text_area(key="sql_text").input(
+            "SELECT name\nFROM items\nLIMIT 5").run()
+        self.no_errors(app)
+        style = [item.proto.body for item in app.get("html")
+                 if "st-key-sql_text textarea" in item.proto.body][0]
+        encoded = style.split("base64,")[1].split('"')[0]
+        numbers = base64.b64decode(encoded).decode("utf-8")
+        self.assertTrue('>3</text>' in numbers)
+        self.assertFalse('>4</text>' in numbers)
+        self.assertTrue("Read only" in self.html(app))
+        self.assertTrue("on <b>14,963</b> baskets" in self.html(app))
 
     def test_the_pop_up_searches_and_previews(self):
         app = self.open("Find a query pop-up")

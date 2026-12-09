@@ -13,6 +13,8 @@ a summary on the right.
 
 import re
 
+import base64
+
 import streamlit as st
 
 from basket_system.activity_logger import ActivityLogger
@@ -105,12 +107,27 @@ class SqlPage(Page):
         ("members", "member_number"),
         ("items", "id, name"),
         ("transactions", "id, basket_code, member_number, date "
-                         "(written year first, such as 2015-07-21)"),
+                         "(year first)"),
         ("basket_items", "transaction_id, item_id, quantity"),
     ]
 
     # How many result rows show at first.
     FIRST_ROWS = 10
+
+    # The padlock beside Read only, a line icon as the mockup's. (st.html
+    # does not draw SVG written into the page, so it is a picture.)
+    PADLOCK = ('<img alt="" width="12" height="12" style="margin-right:6px" '
+               'src="data:image/svg+xml;base64,' + base64.b64encode(
+                   b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 '
+                   b'24" fill="none" stroke="#1F2A24" stroke-width="2.6" '
+                   b'stroke-linecap="round" stroke-linejoin="round"><rect '
+                   b'x="5" y="11" width="14" height="10" rx="2"/><path d="M8 '
+                   b'11V7a4 4 0 0 1 8 0v4"/></svg>').decode("ascii") + '">')
+
+    # The query box's line numbers, as the mockup: the height of a line
+    # and the space above the first, in pixels.
+    LINE_HEIGHT = 21.6
+    LINE_TOP = 12
 
     def draw(self):
         """Let the user run their own SELECT queries, read only."""
@@ -118,12 +135,15 @@ class SqlPage(Page):
                           horizontal_alignment="distribute",
                           vertical_alignment="center"):
             st.title(self._page_title("SQL queries"), width="content")
-            st.html('<span class="bi-pill">Read only</span>')
+            # On the right with a padlock, as the mockup.
+            st.html('<span class="bi-pill">' + self.PADLOCK
+                    + 'Read only</span>', width="content")
         try:
             baskets = self._basket_repository.count_baskets()
-            st.caption("SELECT queries run here, read only, on "
-                       + self._count(baskets, "basket") + ". Baskets are "
-                       "changed on the Records page.")
+            st.html('<p class="bi-context bi-sql-ctx">SELECT queries run '
+                    'here, read only, on <b>' + self._number(baskets)
+                    + '</b> ' + self._word(baskets, "basket") + ". Baskets "
+                    "are changed on the Records page.</p>")
         except (BasketRepositoryError, DatabaseManagerError) as error:
             st.error(self._plain(str(error)))
             return
@@ -163,20 +183,19 @@ class SqlPage(Page):
                     st.button("Clear", icon=":material/close:",
                               key="sql_clear", type="tertiary",
                               on_click=self._clear)
-                if st.button("Find a query", icon=":material/search:",
-                             key="sql_find_button"):
+                if st.button("Find a query", key="sql_find_button"):
                     self._open_finder()
-                st.button("Build a query", icon=":material/tune:",
-                          key="sql_build_button",
+                st.button("Build a query", key="sql_build_button",
                           type="primary" if building else "secondary",
                           on_click=self._toggle_builder)
-            widths = [2.5, 1]
             if building:
-                widths = [2, 1.3]
-            editor, side = st.columns(widths, gap="large")
+                editor, side = st.columns([2, 1.3], gap="large")
+            else:
+                editor, side = self._chart_and_side()
             with editor:
+                st.html(self._line_numbers(text))
                 query = st.text_area(
-                    "Query", height=230, key="sql_text",
+                    "Query", height=192, key="sql_text",
                     placeholder="Type a SELECT query…",
                     label_visibility="collapsed")
                 with st.container(horizontal=True,
@@ -184,7 +203,7 @@ class SqlPage(Page):
                                   vertical_alignment="center"):
                     st.caption("Only SELECT queries run here.")
                     if st.button("Run query", type="primary",
-                                 icon=":material/play_arrow:"):
+                                 key="sql_run"):
                         self._run_query(query)
             with side:
                 if building:
@@ -192,6 +211,28 @@ class SqlPage(Page):
                 else:
                     st.html(self._tables_panel(query))
         return query
+
+    def _line_numbers(self, text):
+        """Return the style that numbers the query's lines down the left
+        of the box, as the mockup: a picture of the numbers behind the
+        text, which scrolls with it. Streamlit sends the box's text when
+        Ctrl+Enter is pressed or the box is left, so a new line gets its
+        number then."""
+        lines = max(1, len(text.split("\n")))
+        numbers = ""
+        for number in range(1, lines + 1):
+            numbers = (numbers + '<text x="34" y="'
+                       + str(round(self.LINE_TOP + number * self.LINE_HEIGHT
+                                   - 6.5, 1))
+                       + '" text-anchor="end">' + str(number) + '</text>')
+        height = round(self.LINE_TOP * 2 + lines * self.LINE_HEIGHT)
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="44" height="'
+               + str(height) + '" font-family="Menlo, Consolas, monospace" '
+               'font-size="13.5" fill="#9A9384">' + numbers + '</svg>')
+        encoded = base64.b64encode(svg.encode("utf-8")).decode("ascii")
+        return ('<style>.st-key-sql_text textarea { background-image: '
+                'url("data:image/svg+xml;base64,' + encoded + '") '
+                '!important; }</style>')
 
     def _tables_panel(self, query):
         """Return the side panel listing the tables, the ones the query
