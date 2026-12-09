@@ -206,9 +206,11 @@ class RecordsPage(Page):
         table_key = "records_table_" + str(st.session_state["table_version"])
         chosen = None
         if table_key in st.session_state:
-            picked = st.session_state[table_key]["selection"]["rows"]
-            if len(picked) == 1 and picked[0] < len(baskets):
-                chosen = baskets[picked[0]]
+            # A click on any cell chooses its row's basket (build note
+            # 20): a cell is kept as (row, column name).
+            picked = st.session_state[table_key]["selection"]["cells"]
+            if len(picked) == 1 and picked[0][0] < len(baskets):
+                chosen = baskets[picked[0][0]]
         with st.container(border=True, key="bi-box-records"):
             controls = self._box_head("records", label, heading, (2, 3))
             shown = rows
@@ -224,15 +226,13 @@ class RecordsPage(Page):
                 st.dataframe(
                     shown, hide_index=True, width="stretch",
                     height=(len(shown) + 1) * 35 + 3,
-                    on_select="rerun", selection_mode="single-row",
+                    on_select="rerun", selection_mode="single-cell",
                     key=table_key,
                     column_config={
-                        "Items": st.column_config.NumberColumn(width="small"),
-                        "Contents": st.column_config.ListColumn(
-                            width="large"),
+                        "Contents": st.column_config.ListColumn(),
                     })
-                st.caption("Click a basket to see its items. Click a "
-                           "heading to sort.")
+                st.caption("Click anywhere on a basket to see its items. "
+                           "Click a heading to sort.")
             with side:
                 if chosen is None:
                     self._baskets_panel(baskets)

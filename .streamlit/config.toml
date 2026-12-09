@@ -19,12 +19,14 @@ base = "light"
 # Leaf green: the main button, chart bars, the current page and switches
 # that are on. White text on it reads 6.4 to 1.
 primaryColor = "#2F6B3F"
-# The cream page and the white boxes on it.
-backgroundColor = "#FBF6EC"
+# White, so tables (which take this colour for their cells) sit plainly
+# on the white boxes; the page itself is painted cream in the shared CSS
+# (UserInterface.LOOK), as in the mockups (build log entry 266).
+backgroundColor = "#FFFFFF"
 secondaryBackgroundColor = "#FFFFFF"
 textColor = "#1F2A24"
 borderColor = "#E6DFD0"
-dataframeHeaderBackgroundColor = "#FBF8F1"
+dataframeHeaderBackgroundColor = "#FFFFFF"
 # Success messages, such as "The basket was added".
 greenColor = "#2F6B3F"
 greenBackgroundColor = "#E3F0E5"

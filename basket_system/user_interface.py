@@ -124,6 +124,9 @@ h1 { font-size: 56px !important; letter-spacing: -0.035em;
 .bi-hint { font-size: 12.5px; }
 .bi-circles { width: 100%; height: auto; display: block; }
 
+/* The cream page (the theme's background is white, for the tables). */
+.stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
+     background: #FBF6EC; }
 /* The page: 1240 px wide at most, in the middle, as in the mockups. */
 [data-testid="stMainBlockContainer"] { max-width: 1240px;
      padding-left: 28px !important; padding-right: 28px !important;
@@ -442,6 +445,12 @@ div[role="dialog"]:has(.st-key-bi-finder) > div:nth-child(2) {
 [data-baseweb="tab-list"] button[aria-selected="true"] p { color: #FFFFFF; }
 [data-baseweb="tab-highlight"], [data-baseweb="tab-border"] {
      display: none; }
+/* Records: the tables sit straight on the white panel, with no frame. */
+.st-key-bi-box-records [data-testid="stDataFrame"] > div,
+.st-key-bi-box-lines [data-testid="stDataFrame"] > div {
+     border: none !important; }
+.st-key-bi-box-records [data-testid="stElementToolbar"],
+.st-key-bi-box-lines [data-testid="stElementToolbar"] { display: none; }
 /* Records: the Baskets / Basket lines switch drawn like the tabs, and
    the search box on the right. */
 .st-key-bi-records-row { margin-bottom: 4px; }
@@ -451,6 +460,10 @@ div[role="dialog"]:has(.st-key-bi-finder) > div:nth-child(2) {
      padding: 9px 20px; border-radius: 999px; cursor: pointer; }
 .st-key-records_view [role="radiogroup"] > label > div:first-child {
      display: none; }
+.st-key-records_view [role="radiogroup"] > label > div:last-child {
+     padding: 0; margin: 0; }
+.st-key-records_view [role="radiogroup"] > label p { margin: 0;
+     line-height: 1.2; }
 .st-key-records_view [role="radiogroup"] > label p { font-weight: 700;
      color: #5E655F; font-size: 14px; }
 .st-key-records_view [role="radiogroup"] > label:has(input:checked) {

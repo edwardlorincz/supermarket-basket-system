@@ -197,14 +197,15 @@ class PageTestCase(unittest.TestCase):
         return tiles
 
     def select_first_basket(self, app):
-        """Click the first row of the Records table.
+        """Click a cell in the first row of the Records table.
 
         AppTest cannot click a table, so the click is put where the
         table keeps it. It lasts one run, so it is put back before each
         later press of a button in the basket panel.
         """
         app.session_state["records_table_0"] = {
-            "selection": {"rows": [0], "columns": [], "cells": []},
+            "selection": {"rows": [], "columns": [],
+                          "cells": [[0, "Contents"]]},
         }
         return app
 
