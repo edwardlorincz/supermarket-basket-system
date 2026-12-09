@@ -7,7 +7,7 @@ label, a title and pill controls on the right, the chart beside a cream
 side panel, and the table under them, split into two halves when it is
 long. One rule runs through the whole page: clicking a bar chooses it
 and the side panel describes it; the page is filtered only by pressing
-the green "Filter the page by ..." button under that description. When
+the green "Filter by ..." button under that description. When
 a filter is on, the page says so in words.
 """
 
@@ -919,11 +919,14 @@ class StatisticsPage(Page):
         st.session_state["items_most"] = None
 
     def _filter_button(self, what, **changes):
-        """Show the green "Filter the page by ..." button under a chosen
-        bar's description. Pressing it adds the choice to the filters
-        already set and the whole page follows."""
-        if st.button("Filter the page by " + what, type="primary",
-                     key="filter_by_" + what, width="stretch"):
+        """Show the green "Filter by ..." button under a chosen bar's
+        description. Pressing it adds the choice to the filters already
+        set and the whole page follows. The text stays on one line in
+        the side panel; a long name is cut with "..." and the hover box
+        gives it in full."""
+        if st.button("Filter by " + what, type="primary",
+                     key="filter_by_" + what, width="stretch",
+                     help="Filter the page by " + what):
             st.session_state["filter"] = self._with(
                 st.session_state["filter"], **changes)
             st.session_state["statistics_chosen"].clear()

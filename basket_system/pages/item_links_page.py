@@ -304,7 +304,8 @@ class ItemLinksPage(Page):
     def _see_links_button(self, item, kind="primary"):
         """Show the "See links for ..." button that opens item."""
         st.button("See links for " + item, type=kind, width="stretch",
-                  key="see_links_" + item, on_click=self._open, args=(item,))
+                  key="see_links_" + item, on_click=self._open, args=(item,),
+                  help="See links for " + item)
 
     def _lift_words(self, lift):
         """Return a lift in plain words."""

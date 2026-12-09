@@ -468,9 +468,9 @@ class TestStatisticsRedesign(PageTestCase):
                         '<b>222</b></div>' in text)
         self.assertEqual(
             [item.label for item in app.button
-             if item.label.startswith("Filter the page by")],
-            ["Filter the page by whole milk"])
-        self.button(app, "Filter the page by whole milk").click().run()
+             if item.label.startswith("Filter by")],
+            ["Filter by whole milk"])
+        self.button(app, "Filter by whole milk").click().run()
         self.assertEqual(app.session_state["filter"].item, "whole milk")
         captions = " ".join(item.value for item in app.caption)
         self.assertTrue("Showing only the 2,363 baskets that contain whole "
@@ -482,14 +482,14 @@ class TestStatisticsRedesign(PageTestCase):
         self.click(app, "members", "3737")
         self.no_errors(app)
         self.assertTrue("Member 3737" in self.html(app))
-        self.button(app, "Filter the page by member 3737").click().run()
+        self.button(app, "Filter by member 3737").click().run()
         self.assertEqual(app.session_state["filter"].member_number, 3737)
 
     def test_a_chosen_size_and_month_filter_the_page(self):
         app = self.open("Statistics")
         self.click(app, "sizes", "2")
         self.assertTrue("Members with a basket this size" in self.html(app))
-        self.button(app, "Filter the page by 2-item baskets").click().run()
+        self.button(app, "Filter by 2-item baskets").click().run()
         chosen = app.session_state["filter"]
         self.assertEqual((chosen.smallest_basket, chosen.largest_basket),
                          (2, 2))
@@ -498,7 +498,7 @@ class TestStatisticsRedesign(PageTestCase):
         self.click(app, "months", "2014-05")
         self.assertTrue("88 above the monthly average of 623"
                         in self.html(app))
-        self.button(app, "Filter the page by May 2014").click().run()
+        self.button(app, "Filter by May 2014").click().run()
         chosen = app.session_state["filter"]
         self.assertEqual((chosen.month, chosen.year), (5, 2014))
 

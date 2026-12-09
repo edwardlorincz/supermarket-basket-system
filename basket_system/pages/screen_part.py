@@ -211,8 +211,10 @@ class ScreenPart:
         return [controls, controls]
 
     def _chart_and_side(self):
-        """Return the chart's column and the side panel's column."""
-        return st.columns([3, 1], gap="large")
+        """Return the chart's column and the side panel's column. The
+        panel is wide enough for a button such as "Filter by
+        preservation products" on one line."""
+        return st.columns([2.5, 1], gap="large")
 
     def _chosen(self, chart, labels, store="overview"):
         """Return the label of the bar chosen on chart, or None.

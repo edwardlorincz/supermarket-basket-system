@@ -265,8 +265,12 @@ header[data-testid="stHeader"] { background: transparent !important;
 [class*="st-key-bi-sidebox-"] .bi-side { background: none; padding: 0; }
 [class*="st-key-bi-sidebox-"] [data-testid="stBaseButton-primary"],
 [class*="st-key-bi-sidebox-"] [data-testid="stBaseButton-secondary"] {
-     border-radius: 999px; min-height: 0; padding: 8px 12px; }
-[class*="st-key-bi-sidebox-"] button p { font-size: 13px; font-weight: 700; }
+     border-radius: 999px; min-height: 0; padding: 8px 10px; }
+[class*="st-key-bi-sidebox-"] button p { font-size: 13px; font-weight: 700;
+     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[class*="st-key-bi-sidebox-"] button div,
+[class*="st-key-bi-sidebox-"] button [data-testid="stMarkdownContainer"] {
+     min-width: 0; max-width: 100%; overflow: hidden; }
 [class*="st-key-bi-sidebox-"] { align-items: stretch !important; }
 [class*="st-key-bi-sidebox-"] [data-testid="stElementContainer"] {
      width: 100% !important; }
