@@ -695,6 +695,27 @@ div[data-testid="stPopoverBody"]:has([class*="st-key-bi-export-tick-"])
 .st-key-bi-log-top button p { font-size: 12px !important; font-weight: 700;
      color: #2F6B3F; }
 .st-key-bi-log-top button { min-height: 0; padding: 0; }
+/* The log's Filters list, roomy as in the mockup: 300 px wide, a line
+   under "Show only", each kind on its own airy row with its count at the
+   right edge. */
+div[data-testid="stPopoverBody"]:has([class*="st-key-bi-log-tick-"]) {
+     width: 300px; padding: 6px 0 8px; border-radius: 14px; }
+div[data-testid="stPopoverBody"]:has([class*="st-key-bi-log-tick-"])
+     [data-testid="stVerticalBlock"] { gap: 0; }
+.st-key-bi-log-top { padding: 8px 16px 10px;
+     border-bottom: 1px solid #EFE8DA; margin-bottom: 4px; }
+.st-key-bi-log-top p { font-size: 13px; }
+[class*="st-key-bi-log-tick-"] { padding: 9px 16px; border-radius: 0; }
+[class*="st-key-bi-log-tick-"]:hover { background: #FBF6EC; }
+[class*="st-key-bi-log-tick-"] label p { font-size: 14.5px !important;
+     color: #1F2A24; }
+[class*="st-key-bi-log-tick-"] > div:last-child { width: auto !important;
+     flex: 0 0 auto !important; }
+[class*="st-key-bi-log-tick-"] [data-testid="stCaptionContainer"] p {
+     font-size: 12.5px; margin: 0; line-height: 24px; }
+[class*="st-key-bi-log-tick-"] > div:last-child,
+[class*="st-key-bi-log-tick-"] > div:last-child > div {
+     height: auto !important; min-height: 24px; }
 /* Records: the tables sit straight on the white panel, with no frame. */
 .st-key-bi-box-records [data-testid="stDataFrame"] > div,
 .st-key-bi-box-lines [data-testid="stDataFrame"] > div {
