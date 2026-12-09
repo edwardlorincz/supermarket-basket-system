@@ -335,7 +335,11 @@ class TestEveryPageDraws(PageTestCase):
         app = self.open("Overview")
         self.no_errors(app)
         self.assertTrue("Overview" in app.title[0].value)
-        self.assertEqual(self.metrics(app), {
+        # The five totals, drawn as the mockup's tiles.
+        text = " ".join(item.proto.body for item in app.get("html"))
+        tiles = dict(re.findall(r'<span class="lab">([^<]+)</span>'
+                                r'<span class="val">([^<]+)</span>', text))
+        self.assertEqual(tiles, {
             "Records": "38,765", "Basket lines": "38,006",
             "Members": "3,898", "Items": "167", "Baskets": "14,963",
         })
@@ -891,11 +895,12 @@ class TestOverview(PageTestCase):
         self.assertTrue("Came back for it" in text)
 
     def click(self, app, chart, label):
-        """Put a click on one of the Overview's charts where Streamlit
-        keeps it (AppTest cannot click a chart), and run the page."""
-        version = app.session_state["overview_versions"].get(chart, 0)
-        app.session_state["overview_" + chart + "_" + str(version)] = {
-            "selection": {"click": [{"Label": label}]}}
+        """Click a bar of one of the Overview's charts (its hidden
+        button) and run the page."""
+        [item for item in app.button
+         if item.key is not None
+         and item.key.startswith("overview_" + chart + "_bar_")
+         and item.label == "Choose " + label][0].click()
         return app.run()
 
     def test_a_click_chooses_a_bar_and_a_second_click_goes_back(self):
@@ -950,6 +955,22 @@ class TestOverview(PageTestCase):
         # One basket: no trusted pair and nothing bought again.
         self.assertTrue("No pair is bought together often enough" in text)
         self.assertTrue("No member bought the same item twice." in text)
+
+    def test_the_charts_are_drawn_as_the_mockup(self):
+        app = self.open("Overview")
+        text = self.html(app)
+        # The count after each bar, and sizes 6 and over together.
+        self.assertTrue('<span class="l">whole milk</span>' in text)
+        self.assertTrue("<b>2,363</b>" in text)
+        self.assertTrue("<span>6+ items</span>" in text)
+        self.assertTrue("<b>10,012 · 66.9%</b>" in text)
+        # The apostrophe is written as HTML writes it.
+        self.assertTrue("<span>Jan &#x27;14</span>" in text)
+        # Clicking the 6+ column describes those sizes together.
+        self.click(app, "size", "6+")
+        self.no_errors(app)
+        self.assertTrue("6 items or more" in self.html(app))
+        self.assertTrue('<div class="bi-hb off">' not in self.html(app))
 
     def test_item_names_are_shown_as_written(self):
         app = self.open("Overview")

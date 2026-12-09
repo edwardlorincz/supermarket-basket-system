@@ -349,21 +349,26 @@ class VisualisationService:
         months = []
         for name in Filter.MONTHS:
             months.append(name)
+        # As the mockup (build log entry 287): no numbers up the side and
+        # no key (the side panel names the years), points with a white
+        # edge, the months' first three letters underneath.
         chart = alt.Chart(alt.Data(values=lines)).mark_line(
-            point=alt.OverlayMarkDef(size=60, filled=True),
-            strokeWidth=3,
+            point=alt.OverlayMarkDef(size=70, filled=True, stroke="#FFFFFF",
+                                     strokeWidth=2),
+            strokeWidth=2.6,
         ).encode(
             x=alt.X("Month:N", sort=months, title=None, axis=alt.Axis(
-                labelAngle=0, labelExpr="substring(datum.value, 0, 3)")),
-            y=alt.Y("Baskets:Q", scale=alt.Scale(zero=False),
-                    axis=self._count_axis(None)),
+                labelAngle=0, labelExpr="substring(datum.value, 0, 3)",
+                domain=False, ticks=False, labelColor="#5E655F",
+                labelFontSize=11, labelPadding=10)),
+            y=alt.Y("Baskets:Q", scale=alt.Scale(zero=False), axis=None),
             color=alt.Color("Year:N", title=None, scale=alt.Scale(
                 domain=comparison["years"],
                 range=self._year_colours(comparison["years"])),
-                legend=alt.Legend(orient="top")),
+                legend=None),
             tooltip=["Month:N", "Year:N", "Baskets:Q"],
-        )
-        return self._finish(chart, self.HEIGHT)
+        ).configure_view(strokeWidth=0)
+        return self._finish(chart, 256)
 
     def overview_year_totals_chart(self, comparison):
         """Return one upright bar per year with its total baskets, in the

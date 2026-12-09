@@ -279,19 +279,25 @@ class OverviewPage(Page):
                 + self._name(top["item"]) + " again in a later basket.")
 
     def _totals(self, totals):
-        """Show the five totals as tiles."""
-        boxes = st.columns(5)
-        boxes[0].metric("Records", self._number(totals["records"]),
-                        help=self.RECORDS_HINT, border=True)
-        boxes[1].metric("Basket lines",
-                        self._number(totals["basket_lines"]),
-                        help=self.BASKET_LINES_HINT, border=True)
-        boxes[2].metric("Members", self._number(totals["members"]),
-                        border=True)
-        boxes[3].metric("Items", self._number(totals["items"]),
-                        border=True)
-        boxes[4].metric("Baskets", self._number(totals["baskets"]),
-                        border=True)
+        """Show the five totals as the mockup's tiles. The two counts of
+        records explain themselves when pointed at."""
+        tiles = [("Records", totals["records"], self.RECORDS_HINT),
+                 ("Basket lines", totals["basket_lines"],
+                  self.BASKET_LINES_HINT),
+                 ("Members", totals["members"], ""),
+                 ("Items", totals["items"], ""),
+                 ("Baskets", totals["baskets"], "")]
+        shown = '<div class="bi-tiles">'
+        for label, count, hint in tiles:
+            shown = (shown + '<div class="bi-tile" title="' + hint + '">'
+                     '<span class="lab">' + label + '</span><span class="val">'
+                     + self._number(count) + '</span></div>')
+        st.html(shown + '</div>')
+
+    def _chart_and_side(self):
+        """Return the chart's column and the side panel's, in the
+        mockup's proportions (830 to 280 pixels)."""
+        return st.columns([830, 280], gap="small")
 
     # The six sections
 
@@ -305,24 +311,20 @@ class OverviewPage(Page):
                     value=self.PURCHASED_ROWS, step=1, key="overview_rows",
                     width=230)
             shown = facts["items"][:rows]
-            chart_rows = []
             table = []
             for row in shown:
                 share = self._visualisation_service.share_text(row["share"])
-                chart_rows.append({"Label": row["item"],
-                                   "Baskets": row["baskets"],
-                                   "% of baskets": share})
                 table.append({"Item": row["item"], "Baskets": row["baskets"],
                               "% of baskets": share})
             with controls[1]:
                 self._download_button(table, "most purchased items", False,
                                       "CSV")
-            chosen = self._chosen("most", [row["item"] for row in shown])
+            chosen = self._picked("overview", "most",
+                                  [row["item"] for row in shown])
             chart_column, side_column = self._chart_and_side()
             with chart_column:
-                self._clickable(
-                    self._visualisation_service.overview_ranking_chart(
-                        chart_rows, "Baskets", chosen), "most")
+                self._ranking_bars("overview", "most", [
+                    (row["item"], row["baskets"]) for row in shown], chosen)
             side_column.html(self._most_purchased_side(facts, shown,
                                                        chosen))
 
@@ -347,10 +349,11 @@ class OverviewPage(Page):
                  + " of the " + self._number(totals["items"])
                  + " items, yet they reach "
                  + self._fraction(reach * 100 / totals["baskets"])
-                 + " baskets. " + self._name(self._capital(top["item"]))
-                 + " leads, in about 1 in "
+                 + " baskets. <b>" + self._name(top["item"])
+                 + "</b> leads, in about 1 in "
                  + str(round(totals["baskets"] / top["baskets"])) + "."],
-                "Click a bar to see that item.")
+                "Click a bar to see one item. The Statistics page also lists "
+                "the least purchased.", plain=True)
         place = [row["item"] for row in facts["items"]].index(chosen)
         item = facts["items"][place]
         members = self._basket_analytics.filter_totals(
@@ -376,7 +379,7 @@ class OverviewPage(Page):
              ("Members who bought it", self._number(members) + " ("
               + self._percent(members, totals["members"], 0) + ")")],
             [self._capital(gap) + "."],
-            "Click the bar again to see all items.")
+            "Click the bar again to see all items.", plain=True)
 
     def _busiest_month(self, facts):
         """Baskets in every month."""
@@ -390,12 +393,15 @@ class OverviewPage(Page):
             with controls[1]:
                 self._download_button(table, "baskets per month", False,
                                       "CSV")
-            chosen = self._chosen("busy", [row["month"] for row in months])
+            chosen = self._picked("overview", "busy",
+                                  [row["month"] for row in months])
             chart_column, side_column = self._chart_and_side()
             with chart_column:
-                self._clickable(
-                    self._visualisation_service.overview_months_chart(
-                        months, chosen), "busy")
+                columns = []
+                for row in months:
+                    columns.append((row["month"], row["baskets"],
+                                    self._month_under(row["month"]), ""))
+                self._column_bars("overview", "busy", columns, chosen, 231)
             side_column.html(self._busiest_month_side(facts, chosen))
 
     def _busiest_month_side(self, facts, chosen):
@@ -408,7 +414,7 @@ class OverviewPage(Page):
                 months.append(row)
                 total = total + row["baskets"]
         average = round(total / len(months))
-        name = self._report_exporter.month_name
+        name = self._short_month
         if chosen is None:
             busiest = facts["busiest"]
             quietest = months[0]
@@ -429,10 +435,10 @@ class OverviewPage(Page):
             more = round((busiest["baskets"] - quietest["baskets"]) * 100
                          / quietest["baskets"])
             return self._panel(
-                "Monthly average", self._number(average), "baskets a month",
+                "Monthly average", self._number(average), "baskets",
                 rows, ["The busiest month had " + str(more) + "% more "
                        "baskets than the quietest."],
-                "Click a bar to see that month.")
+                "Click a bar to see one month.", plain=True)
         baskets = 0
         for row in months:
             if row["month"] == chosen:
@@ -440,7 +446,8 @@ class OverviewPage(Page):
         if baskets == 0:
             # A month with no basket: there is nothing more to say.
             return self._panel(name(chosen), "0", "baskets", [], [],
-                               "Click the bar again to see all months.")
+                               "Click the bar again to see all months.",
+                               plain=True)
         ordered = sorted([row["baskets"] for row in months], reverse=True)
         members = self._basket_analytics.filter_totals(Filter(
             year=int(chosen[:4]), month=int(chosen[5:7])))["members"]
@@ -457,7 +464,7 @@ class OverviewPage(Page):
             [("Rank", str(ordered.index(baskets) + 1) + " of "
               + str(len(months))),
              ("Members who shopped", self._number(members))],
-            notes, "Click the bar again to see all months.")
+            notes, "Click the bar again to see all months.", plain=True)
 
     def _year_on_year(self, facts):
         """Each year's baskets month by month, or their totals."""
@@ -540,12 +547,15 @@ class OverviewPage(Page):
                          + self._number(row["baskets"][first]) + " "
                          + moved + " " + self._number(row["baskets"][last])
                          + ".")
-        return self._panel(
-            "Change in baskets",
-            self._change(comparison["totals"][first],
-                         comparison["totals"][last]),
-            last + " against " + first, rows, notes,
-            first + " is drawn in green and " + last + " in amber.")
+        # As the mockup: each year's line and total, then the widest gap.
+        shown = '<div class="bi-side">'
+        lines = []
+        for label, value in rows:
+            lines.append(label + " " + value)
+        shown = shown + "<br>".join(lines)
+        for note in notes:
+            shown = shown + '<hr>' + note
+        return shown + '</div>'
 
     def _usual_basket(self, facts):
         """How many items a basket holds."""
@@ -561,35 +571,88 @@ class OverviewPage(Page):
                               .share_text(row["share"])})
             with controls[1]:
                 self._download_button(table, "basket sizes", False, "CSV")
-            chosen = self._chosen(
-                "size", [str(row["size"]) for row in sizes["per_size"]])
+            columns = self._size_columns(sizes["per_size"])
+            chosen = self._picked("overview", "size",
+                                  [label for label, value, under, above
+                                   in columns])
             chart_column, side_column = self._chart_and_side()
             with chart_column:
-                self._clickable(
-                    self._visualisation_service.overview_sizes_chart(
-                        sizes["per_size"], chosen), "size")
+                self._column_bars("overview", "size", columns, chosen, 256,
+                                  with_values=True)
             side_column.html(self._usual_basket_side(facts, chosen))
 
+    # The sizes the chart shows one by one; larger ones share a column.
+    SIZES_SHOWN = 5
+
+    def _size_columns(self, per_size):
+        """Return the sizes chart's columns, as the mockup: 1 to 5 items
+        one by one and "6+ items" together, each with its baskets and
+        share above it."""
+        columns = []
+        more = 0
+        for row in per_size:
+            if row["size"] <= self.SIZES_SHOWN:
+                columns.append((str(row["size"]), row["baskets"],
+                                self._size(row["size"]),
+                                self._number(row["baskets"]) + " · "
+                                + str(row["share"]) + "%"))
+            else:
+                more = more + row["baskets"]
+        if more > 0:
+            whole = 0
+            for row in per_size:
+                whole = whole + row["baskets"]
+            label = str(self.SIZES_SHOWN + 1) + "+"
+            columns.append((label, more, label + " items",
+                            self._number(more) + " · "
+                            + str(round(more * 100 / whole, 1)) + "%"))
+        return columns
+
     def _usual_basket_side(self, facts, chosen):
-        """Return the side panel: the sizes overall, or the chosen size."""
+        """Return the side panel: the sizes overall, as the mockup, or the
+        chosen size (or the larger sizes together)."""
         sizes = facts["sizes"]
         baskets = facts["totals"]["baskets"]
         usual = facts["usual"]
         if chosen is None:
             upto = 0
+            more = 0
             for row in sizes["per_size"]:
                 if row["size"] <= usual["size"] + 1:
                     upto = upto + row["baskets"]
+                if row["size"] > self.SIZES_SHOWN:
+                    more = more + row["baskets"]
             return self._panel(
-                "Average basket", str(sizes["average"]), "different items", [
+                "Average basket", str(sizes["average"]), "items", [
                     ("Most common", self._size(usual["size"]) + " · "
                      + str(usual["share"]) + "%"),
                     (self._size(usual["size"] + 1) + " or fewer",
                      self._number(upto) + " · "
                      + self._percent(upto, baskets)),
-                    ("Smallest", self._size(sizes["smallest"])),
+                    (self._size(self.SIZES_SHOWN + 1) + " or more",
+                     self._number(more) + " · "
+                     + self._percent(more, baskets)),
                     ("Largest", self._size(sizes["largest"]))],
-                [], "Click a bar to see that size.")
+                [], "Click a bar to see one size.", plain=True)
+        if chosen.endswith("+"):
+            smallest = int(chosen[:-1])
+            group = [row for row in sizes["per_size"]
+                     if row["size"] >= smallest]
+            together = 0
+            lines = 0
+            for row in group:
+                together = together + row["baskets"]
+                lines = lines + row["size"] * row["baskets"]
+            return self._panel(
+                self._size(smallest) + " or more", self._number(together),
+                "baskets, " + self._percent(together, baskets) + " of all", [
+                    ("Sizes in it", self._size(smallest) + " to "
+                     + self._size(sizes["largest"])),
+                    ("Basket lines in them", self._number(lines) + " ("
+                     + self._percent(lines, facts["totals"]["basket_lines"])
+                     + ")")],
+                ["The largest basket holds " + self._size(sizes["largest"])
+                 + "."], "Click the bar again to see all sizes.", plain=True)
         size = int(chosen)
         row = None
         upto = 0
@@ -614,7 +677,7 @@ class OverviewPage(Page):
                 ("Basket lines in them", self._number(lines) + " ("
                  + self._percent(lines, facts["totals"]["basket_lines"])
                  + ")")],
-            notes, "Click the bar again to see all sizes.")
+            notes, "Click the bar again to see all sizes.", plain=True)
 
     def _strongest_link(self, facts):
         """The strongest trusted link, drawn as two circles."""
@@ -629,7 +692,8 @@ class OverviewPage(Page):
                         "baskets to trust a link.")
                 return
             with controls[1]:
-                self._page_link("Item links", "Open in Item links")
+                with st.container(key="bi-pill-link"):
+                    self._page_link("Item links", "Open in Item links")
             counts = {}
             for row in facts["items"]:
                 counts[row["item"]] = row
@@ -656,7 +720,8 @@ class OverviewPage(Page):
                 notes,
                 "Lift: " + str(pair["confidence first to second"]) + "% ÷ "
                 + str(second["share"]) + "%. Above 1 means bought together "
-                "more than chance."))
+                "more than chance. The Item links page lists every pair.",
+                plain=True))
 
     def _circles(self, pair, first, second):
         """Return the two circles as an SVG drawing: each item's circle
@@ -743,22 +808,19 @@ class OverviewPage(Page):
                     value=min(self.REPEATED_ROWS, len(repeats["items"])),
                     step=1, key="overview_repeat_rows", width=230)
             shown = repeats["items"][:rows]
-            chart_rows = []
             table = []
             for row in shown:
-                chart_rows.append({"Label": row["item"],
-                                   "Members": row["members"]})
                 table.append({"Item": row["item"],
                               "Members who bought it again": row["members"]})
             with controls[1]:
                 self._download_button(table, "items bought again", False,
                                       "CSV")
-            chosen = self._chosen("repeat", [row["item"] for row in shown])
+            chosen = self._picked("overview", "repeat",
+                                  [row["item"] for row in shown])
             chart_column, side_column = self._chart_and_side()
             with chart_column:
-                self._clickable(
-                    self._visualisation_service.overview_ranking_chart(
-                        chart_rows, "Members", chosen), "repeat")
+                self._ranking_bars("overview", "repeat", [
+                    (row["item"], row["members"]) for row in shown], chosen)
             side_column.html(self._most_repeated_side(facts, shown, chosen))
 
     def _most_repeated_side(self, facts, shown, chosen):
@@ -783,13 +845,14 @@ class OverviewPage(Page):
                 "of " + self._number(members) + " members ("
                 + self._percent(repeats["members_with_repeats"], members)
                 + ") bought the same item in two or more baskets", [
-                    ("Highest return rate", self._name(highest[1]) + " · "
+                    ("Return rate", None),
+                    ("Highest", self._name(highest[1]) + " · "
                      + str(round(highest[0], 1)) + "%"),
-                    ("Lowest return rate", self._name(lowest[1]) + " · "
+                    ("Lowest", self._name(lowest[1]) + " · "
                      + str(round(lowest[0], 1)) + "%")],
                 ["Return rate is the share of an item's buyers who bought "
                  "it again."],
-                "Click a bar to see that item.")
+                "Click a bar to see one item.", plain=True)
         bought_again = 0
         for row in shown:
             if row["item"] == chosen:
@@ -809,7 +872,7 @@ class OverviewPage(Page):
                 ("Most baskets by one member", self._number(most))],
             ["About 1 in " + str(max(1, round(100 / rate)))
              + " of its buyers bought it again."],
-            "Click the bar again to see all items.")
+            "Click the bar again to see all items.", plain=True)
 
     # How a section is laid out
 
@@ -817,6 +880,22 @@ class OverviewPage(Page):
         """Draw a section's grey label and title, with the name its card
         links to, and return its controls row (see ScreenPart)."""
         return self._box_head(anchor, dict(self.SECTIONS)[anchor], title)
+
+    def _short_month(self, month):
+        """Return a month such as "2015-12" as "Dec 2015", as the mockup's
+        side panels write it."""
+        return Filter.MONTHS[int(month[5:7]) - 1][:3] + " " + month[:4]
+
+    def _month_under(self, month):
+        """Return the name under a month's column, as the mockup: "Jan '14"
+        for each January, the month's first three letters for April, July
+        and October, nothing for the rest."""
+        number = int(month[5:7])
+        if number == 1:
+            return "Jan '" + month[2:4]
+        if number in [4, 7, 10]:
+            return Filter.MONTHS[number - 1][:3]
+        return ""
 
     def _size_words(self, size):
         """Return a basket size in words: "one item", "two items", or

@@ -898,6 +898,75 @@ button[data-testid="stBaseButton-primary"] [data-testid="stIconMaterial"],
 .st-key-links_search [data-baseweb="select"] input,
 .st-key-records_search [data-baseweb="select"] input {
      color: #1F2A24 !important; font-weight: 600; }
+/* Charts drawn as the mockup (build log entry 287): ranking bars with
+   the name on the left and the count after the bar; columns on faint
+   lines with a name under each and, for sizes, the value above. A button
+   that cannot be seen covers each bar, so a click anywhere on it chooses
+   it; the others then fade. */
+.bi-hb { display: grid; grid-template-columns: 157px 1fr; height: 27.5px;
+     align-items: center; font-size: 14px; color: #1F2A24; cursor: pointer; }
+.bi-hb .l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+     padding-right: 8px; }
+.bi-hb .t { display: flex; align-items: center; min-width: 0; }
+.bi-hb .t i { display: block; height: 18px; border-radius: 6px;
+     background: #2F6B3F; transition: opacity .15s; }
+.bi-hb .t b { font-size: 13px; font-weight: 700; margin-left: 7px;
+     white-space: nowrap; }
+.bi-hb.off .t i { opacity: .3; }
+.bi-hb:hover .t i { opacity: .85; }
+.bi-cb { display: flex; flex-direction: column; cursor: pointer; }
+.bi-cb .a { display: flex; flex-direction: column; justify-content: flex-end;
+     align-items: center; box-sizing: border-box;
+     background: linear-gradient(#EFE9DC, #EFE9DC) top / 100% 1px no-repeat,
+       linear-gradient(#EFE9DC, #EFE9DC) center / 100% 1px no-repeat,
+       linear-gradient(#EFE9DC, #EFE9DC) bottom / 100% 1px no-repeat; }
+.bi-cb .a i { display: block; width: 72%; border-radius: 7.5px;
+     background: #2F6B3F; transition: opacity .15s; }
+.bi-cb .a b { font-size: 13px; font-weight: 700; color: #1F2A24;
+     white-space: nowrap; margin-bottom: 6px; }
+.bi-cb span { font-size: 12px; color: #5E655F; text-align: center;
+     line-height: 24px; height: 24px; white-space: nowrap; }
+.bi-cb.off .a i { opacity: .3; }
+.bi-cb:hover .a i { opacity: .85; }
+.st-key-bi-cols-size .bi-cb .a i { border-radius: 9px; }
+[class*="st-key-bi-rank-row-"], [class*="st-key-bi-col-"] {
+     position: relative; gap: 0; }
+[class*="st-key-bi-cols-"] { flex-wrap: nowrap !important; }
+[class*="st-key-bi-col-"] { flex: 1 1 0 !important; min-width: 0;
+     width: auto !important; }
+[class*="st-key-bi-rank-row-"] > div:has(button),
+[class*="st-key-bi-col-"] > div:has(button) {
+     position: absolute !important; inset: 0; margin: 0; z-index: 1;
+     width: 100% !important; height: 100%; }
+[class*="st-key-bi-rank-row-"] > div:has(button) button,
+[class*="st-key-bi-col-"] > div:has(button) button {
+     width: 100% !important; height: 100% !important; opacity: 0;
+     cursor: pointer; }
+/* Open in Item links: a white pill, as the mockup. */
+.st-key-bi-pill-link a { background: #FFFFFF; border: 1px solid #E6DFD0;
+     border-radius: 999px; padding: 7px 14px !important;
+     text-decoration: none !important; }
+.st-key-bi-pill-link a p, .st-key-bi-pill-link a span {
+     font-size: 13px !important; font-weight: 700 !important;
+     color: #1F2A24 !important; }
+/* The Overview's side panels: a plain grey heading, as the mockup. */
+.bi-side-h { font-size: 14px; color: #5E655F; }
+.bi-side p { font-size: 14px; line-height: 1.45; margin: 0; }
+/* The Overview's side panels are 279 px wide, a pixel under the mockup's
+   280, which wrapped "more likely than in an average basket"; the right
+   padding gives that pixel back. */
+[class*="st-key-bi-box-"] .bi-side { padding-right: 16px; }
+.bi-side p.bi-hint { font-size: 12.5px; }
+/* The Overview's five totals as the mockup's tiles. */
+.bi-tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px;
+     margin-top: 8px; }
+.bi-tile { background: #FFFFFF; border-radius: 20px; padding: 16px 18px;
+     height: 92px; box-sizing: border-box; }
+.bi-tile .lab { display: block; font-size: 13px; font-weight: 600;
+     color: #5E655F; }
+.bi-tile .val { display: block; font-size: 32px; font-weight: 700;
+     color: #1F2A24; letter-spacing: -.02em; line-height: 39px;
+     margin-top: 2px; }
 /* Records: the tables sit straight on the white panel, with no frame. */
 .st-key-bi-box-records [data-testid="stDataFrame"] > div,
 .st-key-bi-box-lines [data-testid="stDataFrame"] > div {

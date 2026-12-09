@@ -256,11 +256,17 @@ class ScreenPart:
         st.altair_chart(chart, use_container_width=True, on_select="rerun",
                         key=key)
 
-    def _panel(self, heading, big, after, rows, notes, hint):
+    def _panel(self, heading, big, after, rows, notes, hint, plain=False):
         """Return a cream side panel: a heading, one big number and what
-        it means, label and value rows, notes and a small grey hint."""
-        shown = ('<div class="bi-side"><div class="bi-side-t">' + heading
-                 + '</div><span class="bi-n">' + big + '</span>' + after)
+        it means, label and value rows, notes and a small grey hint.
+        plain gives the heading as plain grey words, as the Overview's
+        mockup draws it, not as a bold title; an empty hint leaves the
+        hint out."""
+        title = '<div class="bi-side-t">' + heading + '</div>'
+        if plain:
+            title = '<div class="bi-side-h">' + heading + '</div>'
+        shown = ('<div class="bi-side">' + title + '<span class="bi-n">'
+                 + big + '</span>' + after)
         if len(rows) > 0:
             shown = shown + '<hr>'
             for label, value in rows:
@@ -275,7 +281,85 @@ class ScreenPart:
                              + '</span><b>' + value + '</b></div>')
         for note in notes:
             shown = shown + '<hr><p>' + note + '</p>'
+        if hint == "":
+            return shown + '</div>'
         return shown + '<hr><p class="bi-hint">' + hint + '</p></div>'
+
+    # Charts drawn as the mockups draw them (build log entry 287): HTML
+    # bars, each with a button that cannot be seen over it, so a click
+    # anywhere on a bar chooses it, as on the Records rows. A Streamlit
+    # chart that can be clicked cannot also show text such as a count at
+    # the end of a bar or above a column.
+
+    def _pick(self, store, chart, label):
+        """Choose a bar, or go back if it was chosen already (each bar's
+        button's callback)."""
+        chosen = st.session_state[store + "_chosen"]
+        if chosen.get(chart) == label:
+            chosen[chart] = None
+        else:
+            chosen[chart] = label
+
+    def _picked(self, store, chart, labels):
+        """Return the bar chosen on an HTML chart, or None. A choice no
+        longer on the chart (fewer rows shown, other baskets) is
+        forgotten."""
+        chosen = st.session_state[store + "_chosen"]
+        if chosen.get(chart) not in labels:
+            chosen[chart] = None
+        return chosen.get(chart)
+
+    def _ranking_bars(self, store, chart, rows, chosen):
+        """Draw rows as a ranking, as the mockup: the name on the left,
+        the bar, and the count just after it. rows is a list of (name,
+        count); the longest bar is the largest count."""
+        largest = max([count for name, count in rows] + [1])
+        with st.container(gap=None, key="bi-rank-" + chart):
+            for number in range(len(rows)):
+                name, count = rows[number]
+                mark = ""
+                if chosen is not None:
+                    mark = " on" if name == chosen else " off"
+                with st.container(key="bi-rank-row-" + chart + "-"
+                                  + str(number)):
+                    st.html('<div class="bi-hb' + mark + '"><span class="l">'
+                            + self._name(name) + '</span><span class="t">'
+                            '<i style="width:' + str(round(
+                                count * 87.7 / largest, 2)) + '%"></i><b>'
+                            + self._number(count) + '</b></span></div>')
+                    st.button("Choose " + name, key=store + "_" + chart
+                              + "_bar_" + str(number), on_click=self._pick,
+                              args=(store, chart, name))
+
+    def _column_bars(self, store, chart, columns, chosen, height,
+                     with_values=False):
+        """Draw columns as the mockup: rounded bars on faint lines, a name
+        under each, and (with_values) its value above it. columns is a
+        list of (label, value, name under it, text above it); height is
+        the bars' area in pixels."""
+        largest = max([value for label, value, under, above in columns]
+                      + [1])
+        top = 26 if with_values else 0
+        with st.container(horizontal=True, gap=None,
+                          key="bi-cols-" + chart):
+            for number in range(len(columns)):
+                label, value, under, above = columns[number]
+                mark = ""
+                if chosen is not None:
+                    mark = " on" if label == chosen else " off"
+                bar = max(round(value * (height - top) / largest), 4)
+                shown = ('<div class="bi-cb' + mark + '" style="height:'
+                         + str(height + 24) + 'px"><div class="a" style="'
+                         'height:' + str(height) + 'px">')
+                if with_values:
+                    shown = shown + '<b>' + self._name(above) + '</b>'
+                shown = (shown + '<i style="height:' + str(bar) + 'px"></i>'
+                         '</div><span>' + self._name(under) + '</span></div>')
+                with st.container(key="bi-col-" + chart + "-" + str(number)):
+                    st.html(shown)
+                    st.button("Choose " + str(label), key=store + "_" + chart
+                              + "_bar_" + str(number), on_click=self._pick,
+                              args=(store, chart, label))
 
     def _side_with_buttons(self, key, panel, buttons):
         """Show a side panel with buttons inside it (build note 13): the
