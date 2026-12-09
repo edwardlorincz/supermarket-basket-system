@@ -1099,7 +1099,7 @@ button[data-testid="stBaseButton-primary"] [data-testid="stIconMaterial"],
 .st-key-bi-links-how [data-testid="stExpander"] summary p {
      font-size: 16px; font-weight: 700; }
 .st-key-bi-links-how [data-testid="stExpanderDetails"] {
-     padding: 0 22px 16px; }
+     padding: 16px 22px 16px !important; }
 .st-key-bi-links-how .bi-text { color: #5E655F; font-size: 14px; }
 /* The Activity switch: the chosen view in leaf green, as the mockup. */
 .st-key-activity_view [role="radiogroup"] > label:has(input:checked) {
