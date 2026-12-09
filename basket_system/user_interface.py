@@ -85,7 +85,7 @@ class UserInterface:
     # found by the key each page gives them, which starts "bi-box-".
     LOOK = """
 h1 { font-size: 56px !important; letter-spacing: -0.035em;
-     line-height: 1.05 !important; font-weight: 700 !important;
+     line-height: 1.05 !important; font-weight: 800 !important;
      padding: 0 !important; }
 [class*="st-key-bi-box-"] { background: #FFFFFF; border-radius: 26px;
      padding: 20px 22px; }
@@ -99,8 +99,8 @@ h1 { font-size: 56px !important; letter-spacing: -0.035em;
 .bi-card:hover { border-color: #2F6B3F; transform: translateY(-2px); }
 .bi-k { font-size: 12px; font-weight: 700; letter-spacing: .08em;
      text-transform: uppercase; color: #5E655F; }
-[data-testid="stMetricValue"] div { font-weight: 700; }
-.bi-big { font-size: 40px; font-weight: 700; letter-spacing: -.03em;
+[data-testid="stMetricValue"] div { font-weight: 800; letter-spacing: -.02em; }
+.bi-big { font-size: 40px; font-weight: 800; letter-spacing: -.03em;
      margin: 6px 0 4px; line-height: 1.1; }
 .bi-say { color: #5E655F; font-size: 14px; line-height: 1.4; flex: 1; }
 .bi-go { margin-top: 10px; font-size: 13px; font-weight: 700;

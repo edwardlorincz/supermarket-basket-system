@@ -217,7 +217,7 @@ checks that the saved files match what the script makes now.
 | `tests/` | One test file for each data, database and analysis class (`BasketStore` is tested with `StatisticsQueries`, and `Observer` through the classes that use it), `test_pages.py` for the router and every page, and one each for `timing.py`, `recommender_test.py` and `export_deliverables.py` |
 | `data/` | The dataset CSV, and the database the program makes |
 | `logs/` | The activity log, made the first time the program runs |
-| `static/` | The two fonts (Fraunces, Space Grotesk, with their licences) and the logo, so the program needs no internet |
+| `static/` | The font Bricolage Grotesque (with its licence; Fraunces and Space Grotesk from the first design are kept with theirs) and the logo, so the program needs no internet |
 | `settings.ini`, `.streamlit/` | The two settings files |
 | `requirements.txt` | The packages to install, with their versions |
 | `timing.py` | The timing script |

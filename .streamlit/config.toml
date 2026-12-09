@@ -38,13 +38,15 @@ yellowTextColor = "#6B4A0C"
 redColor = "#B3261E"
 redBackgroundColor = "#FCEDE9"
 redTextColor = "#8F2D1C"
-font = "Space Grotesk, sans-serif"
-headingFont = "Space Grotesk, sans-serif"
+# Bricolage Grotesque, the mockups' font (build note 14), kept in the
+# static folder with its licence so no internet is needed.
+font = "Bricolage Grotesque, sans-serif"
+headingFont = "Bricolage Grotesque, sans-serif"
 headingFontWeights = 800
 baseRadius = "large"
 
 [[theme.fontFaces]]
-family = "Space Grotesk"
-url = "app/static/SpaceGrotesk-Variable.ttf"
-weight = "300 700"
+family = "Bricolage Grotesque"
+url = "app/static/BricolageGrotesque-Variable.ttf"
+weight = "200 800"
 style = "normal"
