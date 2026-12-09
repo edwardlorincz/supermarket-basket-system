@@ -295,3 +295,81 @@ class ScreenPart:
         if places == 0:
             return str(round(part * 100 / whole)) + "%"
         return str(round(part * 100 / whole, places)) + "%"
+
+    # A table longer than this is split into two halves side by side, so
+    # a section stays short (build note 13).
+    HALF = 12
+
+    def _rows_control(self, key, available, starting):
+        """Show Rows to show (typed, or stepped with − and +) with an
+        "All n" button, and return the number chosen. It goes up to every
+        row there is (build note 13; the old page stopped at 20).
+        starting is how many it shows at first (settings.ini)."""
+        start = min(starting, available)
+        if key in st.session_state and st.session_state[key] > available:
+            # Fewer rows than before, after a filter: the box would refuse
+            # its own number.
+            st.session_state[key] = available
+        # One cream pill: Rows to show − n + and All n (the mockup).
+        with st.container(horizontal=True, vertical_alignment="center",
+                          key="bi-rows-" + key, gap="small"):
+            rows = st.number_input("Rows to show", min_value=1,
+                                   max_value=available, value=start, step=1,
+                                   key=key, width=200)
+            st.button("All " + self._number(available), key=key + "_all",
+                      on_click=self._set_rows, args=(key, available),
+                      type="tertiary")
+        return rows
+
+    def _set_rows(self, key, rows):
+        """Set a Rows to show box (the "All n" button's callback)."""
+        st.session_state[key] = rows
+
+    # Columns whose numbers are names, not amounts: shown without commas.
+    NAME_COLUMNS = ["Member", "Different items"]
+
+    def _table(self, table):
+        """Show a table under its chart as the mockup draws it: a plain
+        table on the white section, grey headings over a line, numbers
+        on the right with commas, every line and no inner scrolling. A
+        long one is split into two halves side by side. The CSV button
+        above it saves the same rows."""
+        if len(table) == 0:
+            return
+        if len(table) <= self.HALF:
+            st.html('<div class="bi-tablebox">' + self._html_table(table)
+                    + '</div>')
+            return
+        middle = (len(table) + 1) // 2
+        st.html('<div class="bi-tablebox"><div class="bi-halves">'
+                + self._html_table(table[:middle])
+                + self._html_table(table[middle:]) + '</div></div>')
+
+    def _html_table(self, rows):
+        """Return rows as an HTML table, every value escaped."""
+        headings = list(rows[0])
+        right = []
+        for heading in headings:
+            value = rows[0][heading]
+            right.append(isinstance(value, (int, float))
+                         or (isinstance(value, str) and value.endswith("%")))
+        shown = '<table class="bi-table"><tr>'
+        for number in range(len(headings)):
+            shown = (shown + '<th' + (' class="n"' if right[number] else '')
+                     + '>' + self._name(headings[number]) + '</th>')
+        shown = shown + '</tr>'
+        for row in rows:
+            shown = shown + '<tr>'
+            for number in range(len(headings)):
+                value = row[headings[number]]
+                if value is None:
+                    text = ""
+                elif (isinstance(value, int)
+                      and headings[number] not in self.NAME_COLUMNS):
+                    text = self._number(value)
+                else:
+                    text = self._name(str(value))
+                shown = (shown + '<td' + (' class="n"' if right[number]
+                                          else '') + '>' + text + '</td>')
+            shown = shown + '</tr>'
+        return shown + '</table>'

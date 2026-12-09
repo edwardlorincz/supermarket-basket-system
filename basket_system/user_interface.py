@@ -247,6 +247,22 @@ header[data-testid="stHeader"] { background: transparent !important;
      color: #5E655F; font-weight: 700; opacity: 1; }
 .bi-text { color: #1F2A24; font-size: 14.5px; line-height: 1.55;
      margin: 0 0 10px; }
+/* Item links: the search box on the tabs' line, at the right. */
+.st-key-bi-links-search { height: 0; overflow: visible; position: relative;
+     z-index: 3; }
+.st-key-bi-links-search > div { position: absolute; right: 0; top: 2px;
+     width: 360px !important; }
+/* Search boxes: white, rounded, as in the mockup. */
+.st-key-links_search [data-baseweb="select"] > div,
+.st-key-links_move [data-baseweb="select"] > div {
+     background: #FFFFFF; border: 2px solid #E6DFD0; border-radius: 999px;
+     min-height: 44px; padding-left: 8px; }
+.st-key-links_move [data-baseweb="select"] > div { min-height: 36px;
+     border-width: 1px; }
+.bi-item { font-size: 48px; font-weight: 800; letter-spacing: -.04em;
+     line-height: 1.05; color: #1F2A24; margin-top: 4px; }
+.bi-facts { color: #5E655F; font-size: 15px; margin-top: 8px; }
+.bi-facts b { color: #1F2A24; }
 .bi-tree { width: 100%; height: auto; display: block; margin-top: 6px; }
 /* Rows to show: the stepper and "All n" in one cream pill. */
 [class*="st-key-bi-rows-"] { background: #FBF8F1; border-radius: 999px;
@@ -371,13 +387,9 @@ header[data-testid="stHeader"] { background: transparent !important;
             st.session_state["filters_version"] = 0
             st.session_state["filter_problems"] = []
             st.session_state["form_version"] = 0
-            # What the Statistics page remembers: a new number each time
-            # a clicked bar has been applied (see _show_clickable_chart).
-            st.session_state["click_version"] = 0
-            # What the Item links page remembers: a new number each time
-            # a clicked row has been applied, and the item to move to.
-            st.session_state["related_version"] = 0
-            st.session_state["links_next_item"] = None
+            # The item whose links the Item links page shows, or None for
+            # its overview of every item.
+            st.session_state["links_shown"] = None
             # What the Overview remembers: the bar chosen on each of its
             # charts, and a new number for a chart each time one of its
             # clicks has been applied (see OverviewPage._clickable).
@@ -386,6 +398,9 @@ header[data-testid="stHeader"] { background: transparent !important;
             # The same for the Statistics page's charts.
             st.session_state["statistics_chosen"] = {}
             st.session_state["statistics_versions"] = {}
+            # The same for the Item links page's charts.
+            st.session_state["links_chosen"] = {}
+            st.session_state["links_versions"] = {}
 
     # The top bar
 

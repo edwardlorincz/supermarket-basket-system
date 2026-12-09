@@ -310,26 +310,23 @@ class TestEveryPageDraws(PageTestCase):
                         "basket count." in captions)
 
     def test_item_links(self):
+        # It opens on the overview of every item, not on one item (build
+        # log entry 259).
         app = self.open("Item links")
         self.no_errors(app)
         self.assertTrue("Item links" in app.title[0].value)
-        headings = [item.value for item in app.subheader]
-        self.assertTrue("Customers who bought whole milk also bought"
-                        in headings)
+        self.assertIsNone(app.session_state["links_shown"])
+        text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue(">Items with the most strong links<" in text)
+        self.assertTrue(">Pairs bought together most often<" in text)
 
     def test_item_links_shows_the_most_connected_items(self):
         app = self.open("Item links")
         self.no_errors(app)
-        headings = [item.value for item in app.subheader]
-        self.assertTrue("Most connected items" in headings)
-        found = False
-        for table in app.dataframe:
-            if "Strong links" in list(table.value.columns):
-                found = True
-                self.assertEqual(table.value.iloc[0]["Item"], "sausage")
-                self.assertEqual(int(table.value.iloc[0]["Strong links"]),
-                                 9)
-        self.assertTrue(found)
+        text = " ".join(item.proto.body for item in app.get("html"))
+        # sausage leads with 9 strong links; 62 items have none.
+        self.assertTrue("<td>sausage</td><td class=\"n\">9</td>" in text)
+        self.assertTrue("62 of 167" in text)
 
     def test_sql_queries(self):
         app = self.open("SQL queries")
@@ -655,11 +652,8 @@ class TestItemLinksFilters(PageTestCase):
     def test_a_year_filter_builds_the_graph_from_that_year(self):
         app = self.apply(self.open("Item links"), year="2015")
         self.no_errors(app)
-        captions = [item.value for item in app.caption]
-        self.assertTrue("Linking the items in 6,982 baskets." in captions)
-        headings = [item.value for item in app.subheader]
-        self.assertTrue("Customers who bought whole milk also bought"
-                        in headings)
+        captions = " ".join(item.value for item in app.caption)
+        self.assertTrue("Linking the items in 6,982 baskets:" in captions)
 
     def test_one_member_is_too_few_baskets(self):
         app = self.apply(self.open("Item links"), member="1808")
@@ -669,14 +663,17 @@ class TestItemLinksFilters(PageTestCase):
             "Too few baskets pass these filters for any trusted link: a "
             "pair must share at least 5 baskets."
         ])
-        # The picker holds only member 1808's items.
+        # The search box holds only member 1808's items.
         baskets = self.repository().find_baskets(Filter(member_number=1808))
         names = set()
         for basket in baskets:
             for line in basket["items"]:
                 names.add(line["item"])
-        self.assertEqual(set(app.selectbox(key="links_item").options),
-                         names)
+        # Each choice reads "name · n baskets".
+        shown = set()
+        for option in app.selectbox(key="links_search").options:
+            shown.add(option.split(" · ")[0])
+        self.assertEqual(shown, names)
 
     def test_clearing_the_filter_gives_every_basket_again(self):
         app = self.apply(self.open("Item links"), member="1808")
@@ -684,28 +681,27 @@ class TestItemLinksFilters(PageTestCase):
                 if item.key is not None and item.key.endswith("_chip_member")]
         app = chip[0].click().run()
         self.no_errors(app)
-        captions = [item.value for item in app.caption]
-        self.assertTrue("Linking the items in 14,963 baskets." in captions)
+        captions = " ".join(item.value for item in app.caption)
+        self.assertTrue("Linking the items in 14,963 baskets:" in captions)
 
     def test_a_filter_keeps_the_chosen_item_when_it_still_passes(self):
         app = self.open("Item links")
-        app.selectbox(key="links_item").select("yogurt").run()
+        app.selectbox(key="links_search").select("yogurt").run()
         app = self.apply(app, year="2015")
         self.no_errors(app)
         self.assertEqual([item.value for item in app.warning], [])
-        self.assertEqual(app.selectbox(key="links_item").value, "yogurt")
-        headings = [item.value for item in app.subheader]
-        self.assertTrue("Customers who bought yogurt also bought"
-                        in headings)
+        self.assertEqual(app.session_state["links_shown"], "yogurt")
+        text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue(">Customers who bought yogurt also bought<" in text)
 
-    def test_an_item_the_filter_leaves_out_moves_without_a_warning(self):
+    def test_an_item_the_filter_leaves_out_goes_back_to_the_overview(self):
+        # toilet cleaner is only in 2014 baskets.
         app = self.open("Item links")
-        app.selectbox(key="links_item").select("baby cosmetics").run()
+        app.selectbox(key="links_search").select("toilet cleaner").run()
         app = self.apply(app, year="2015")
         self.no_errors(app)
         self.assertEqual([item.value for item in app.warning], [])
-        self.assertTrue(app.selectbox(key="links_item").value
-                        in app.selectbox(key="links_item").options)
+        self.assertIsNone(app.session_state["links_shown"])
 
     def test_the_filter_shared_with_the_other_pages_is_used(self):
         # Records, Statistics and Item links keep one filter in the
@@ -715,8 +711,8 @@ class TestItemLinksFilters(PageTestCase):
         app.session_state["filter"] = Filter(year=2014)
         app = app.run()
         self.no_errors(app)
-        captions = [item.value for item in app.caption]
-        self.assertTrue("Linking the items in 7,981 baskets." in captions)
+        captions = " ".join(item.value for item in app.caption)
+        self.assertTrue("Linking the items in 7,981 baskets:" in captions)
         chips = []
         for item in app.button:
             if item.key is not None and "_chip_" in item.key:
@@ -1402,11 +1398,44 @@ class TestOtherPageActions(PageTestCase):
 
     def test_choosing_an_item_on_item_links(self):
         app = self.open("Item links")
-        app.selectbox(key="links_item").select("frankfurter").run()
+        app.selectbox(key="links_search").select("frankfurter").run()
         self.no_errors(app)
-        headings = [item.value for item in app.subheader]
-        self.assertTrue("Customers who bought frankfurter also bought"
-                        in headings)
+        text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue(">Customers who bought frankfurter also bought<"
+                        in text)
+        self.assertTrue(">Linked to frankfurter, up to 2 steps<" in text)
+        # All items goes back to the overview.
+        self.button(app, "All items").click().run()
+        self.assertIsNone(app.session_state["links_shown"])
+
+    def test_a_chosen_hub_and_pair_open_their_items(self):
+        app = self.open("Item links")
+        version = app.session_state["links_versions"].get("connected", 0)
+        app.session_state["links_connected_" + str(version)] = {
+            "selection": {"click": [{"Label": "sausage"}]}}
+        app.run()
+        self.no_errors(app)
+        text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue("lift 2.59" in text)
+        self.button(app, "See links for sausage").click().run()
+        self.assertEqual(app.session_state["links_shown"], "sausage")
+
+    def test_a_related_item_can_be_moved_to(self):
+        app = self.open("Item links")
+        app.selectbox(key="links_search").select("whole milk").run()
+        app.selectbox(key="links_move").select("brandy").run()
+        self.no_errors(app)
+        self.assertEqual(app.session_state["links_shown"], "brandy")
+
+    def test_a_click_on_also_bought_moves_to_that_item(self):
+        app = self.open("Item links")
+        app.selectbox(key="links_search").select("whole milk").run()
+        version = app.session_state["links_versions"].get("also", 0)
+        app.session_state["links_also_" + str(version)] = {
+            "selection": {"click": [{"Label": "softener"}]}}
+        app.run()
+        self.no_errors(app)
+        self.assertEqual(app.session_state["links_shown"], "softener")
 
     def test_the_reset_warning_appears(self):
         app = self.open("Dataset")

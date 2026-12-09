@@ -190,6 +190,67 @@ class AlgorithmService:
             },
         }
 
+    def links_overview(self, basket_filter):
+        """Return what the Item links page shows before an item is
+        chosen (build log entry 259), from one graph of the baskets that
+        pass basket_filter, as a dictionary.
+
+        "connected": every item, most strong links first, ties in name
+        order (as most_connected_items, but every item, with none left
+        out), each {"item", "strong_links", "links", "baskets",
+        "strongest"}, where strongest is up to three of its strong
+        links, highest lift first, each {"item", "lift"}.
+        "pairs": every trusted pair (in at least link_minimum baskets),
+        most baskets first, ties in name order, each as in
+        item_associations.
+        "facts": the number of "baskets", "items", "pairs" (every pair
+        bought together), "trusted_pairs" and "strong_links".
+        """
+        baskets = self._repository.find_baskets(basket_filter)
+        counts = {}
+        for row in self._statistics_queries.item_counts(basket_filter):
+            counts[row["item"]] = row["baskets"]
+        graph = self._build_graph(baskets)
+        total = len(baskets)
+
+        connected = {}
+        for item in counts:
+            strong = []
+            if item in graph.nodes():
+                strong = self._strong_neighbours(graph, counts, total, item)
+            links = 0
+            if item in graph.nodes():
+                links = graph.degree(item)
+            connected[item] = {
+                "item": item,
+                "strong_links": len(strong),
+                "links": links,
+                "baskets": counts[item],
+                "strongest": strong[:3],
+            }
+
+        pairs = self._pairs(graph, counts, total)
+        trusted = {}
+        strong_links = 0
+        for name in pairs:
+            pair = pairs[name]
+            if pair["trusted"]:
+                trusted[name] = pair
+            if self._is_strong(pair["together"], pair["lift"]):
+                strong_links = strong_links + 1
+        return {
+            "connected": self._ranked(connected, "strong_links",
+                                      len(connected)),
+            "pairs": self._ranked(trusted, "together", len(trusted)),
+            "facts": {
+                "baskets": total,
+                "items": len(counts),
+                "pairs": len(pairs),
+                "trusted_pairs": len(trusted),
+                "strong_links": strong_links,
+            },
+        }
+
     def all_items(self, basket_filter):
         """Return every item in the baskets that pass basket_filter, most
         purchased first, read from the search tree.
