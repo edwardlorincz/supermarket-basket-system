@@ -270,7 +270,7 @@ class SqlPage(Page):
             st.html('<div class="bi-reads">Reads: ' + "".join(
                 '<code>' + table + '</code>' for table in
                 self._tables_read(self.EXAMPLE_QUERIES[picked])) + '</div>')
-            with st.container(horizontal=True):
+            with st.container(horizontal=True, gap="small"):
                 if st.button("Use this query", type="primary",
                              key="sql_use"):
                     self._use_example(picked, False)

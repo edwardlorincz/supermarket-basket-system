@@ -936,56 +936,6 @@ class StatisticsPage(Page):
             st.session_state["table_version"] += 1
             st.rerun()
 
-    def _with(self, basket_filter, **changes):
-        """Return a copy of basket_filter with some choices changed."""
-        choices = {
-            "member_number": basket_filter.member_number,
-            "item": basket_filter.item,
-            "date_from": basket_filter.date_from,
-            "date_to": basket_filter.date_to,
-            "month": basket_filter.month,
-            "year": basket_filter.year,
-            "smallest_basket": basket_filter.smallest_basket,
-            "largest_basket": basket_filter.largest_basket,
-        }
-        for name in changes:
-            choices[name] = changes[name]
-        return Filter(**choices)
-
-    def _what(self, basket_filter):
-        """Return the filters in words, as the context line and titles
-        use them, such as "that contain whole milk, from May 2014"."""
-        parts = []
-        if basket_filter.item is not None:
-            parts.append("that contain " + basket_filter.item)
-        if basket_filter.member_number is not None:
-            parts.append("of member " + str(basket_filter.member_number))
-        month = basket_filter.month
-        year = basket_filter.year
-        if month is not None and year is not None:
-            parts.append("from " + Filter.MONTHS[month - 1] + " "
-                         + str(year))
-        elif month is not None:
-            parts.append("from " + Filter.MONTHS[month - 1])
-        elif year is not None:
-            parts.append("from " + str(year))
-        if basket_filter.date_from is not None:
-            parts.append("from " + basket_filter.date_from)
-        if basket_filter.date_to is not None:
-            parts.append("up to " + basket_filter.date_to)
-        smallest = basket_filter.smallest_basket
-        largest = basket_filter.largest_basket
-        if smallest is not None and smallest == largest:
-            parts.append("with " + self._size(smallest))
-        elif smallest is not None and largest is not None:
-            parts.append("with " + str(smallest) + " to " + str(largest)
-                         + " items")
-        elif smallest is not None:
-            parts.append("with " + str(smallest) + " or more items")
-        elif largest is not None:
-            parts.append("with " + str(largest) + " or fewer items")
-        return ", ".join(parts)
-
     def _the_baskets(self, basket_filter):
         """Return "all baskets", or "these baskets" when a filter is on."""
         if basket_filter.is_empty():
@@ -999,12 +949,3 @@ class StatisticsPage(Page):
         if difference > 0:
             return self._number(difference) + " above"
         return self._number(-difference) + " below"
-
-    def _when(self, text):
-        """Return a month or date in words, such as "May 2014" or
-        "10 January 2015"."""
-        if len(text) == 7:
-            return Filter.MONTHS[int(text[5:7]) - 1] + " " + text[:4]
-        # The day of the month without a leading 0, such as "1", not "01".
-        return (str(int(text[8:10])) + " "
-                + Filter.MONTHS[int(text[5:7]) - 1] + " " + text[:4])

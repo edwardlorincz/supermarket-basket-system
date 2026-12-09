@@ -342,11 +342,13 @@ div[data-testid="stPopoverBody"] [data-testid="stRadio"] label:has(input:checked
    on top over a line, the list on the left as plain rows (the chosen
    one cream), the preview on the right. */
 div[role="dialog"]:has(.st-key-bi-finder) { background: #FFFFFF;
-     border-radius: 22px; padding-top: 0; }
+     border-radius: 22px; padding-top: 0; margin-top: 18vh !important; }
 div[role="dialog"]:has(.st-key-bi-finder) > div:first-child,
 div[role="dialog"]:has(.st-key-bi-finder) > button[aria-label="Close"] {
      display: none !important; }
-.st-key-bi-finder { gap: 0; margin: 0 -24px -24px; }
+div[role="dialog"]:has(.st-key-bi-finder) > div:nth-child(2) {
+     padding: 0 !important; }
+.st-key-bi-finder { gap: 0; margin: 0; }
 .st-key-bi-finder [data-testid="stTextInput"] { border-bottom: 1px solid
      #E6DFD0; padding: 4px 10px 8px; }
 .st-key-bi-finder [data-testid="stTextInput"] [data-baseweb="input"],
@@ -364,13 +366,17 @@ div[role="dialog"]:has(.st-key-bi-finder) > button[aria-label="Close"] {
      border-radius: 12px; width: 100%; margin: 0; }
 .st-key-bi-finder [data-baseweb="radio"] > div:first-child { display: none; }
 .st-key-bi-finder [data-baseweb="radio"] p { font-weight: 700;
-     font-size: 14.5px; color: #1F2A24; }
+     font-size: 14px; color: #1F2A24; white-space: nowrap; }
 .st-key-bi-finder [data-baseweb="radio"] [data-testid="stCaptionContainer"] p {
      font-weight: 400; font-size: 13px; color: #5E655F; }
 .st-key-bi-finder [data-baseweb="radio"]:has(input:checked) {
      background: #F7F1E3; }
 .st-key-bi-finder [data-baseweb="radio"]:hover { background: #FBF6EC; }
 .st-key-bi-finder-preview { padding: 18px 20px 20px; }
+.st-key-bi-finder-preview [data-testid="stHorizontalBlock"],
+.st-key-bi-finder-preview .stHorizontalBlock { gap: 8px; }
+.st-key-bi-finder-preview [data-testid="stButton"] button { border-radius: 999px;
+     padding: 6px 16px; }
 .bi-fp-t { font-size: 17px; font-weight: 800; color: #1F2A24; }
 .bi-fp-s { font-size: 13.5px; color: #5E655F; margin: 2px 0 0; }
 .st-key-bi-finder-preview [data-testid="stCode"] pre { background: #FBF8F1
@@ -436,6 +442,31 @@ div[role="dialog"]:has(.st-key-bi-finder) > button[aria-label="Close"] {
 [data-baseweb="tab-list"] button[aria-selected="true"] p { color: #FFFFFF; }
 [data-baseweb="tab-highlight"], [data-baseweb="tab-border"] {
      display: none; }
+/* Records: the Baskets / Basket lines switch drawn like the tabs, and
+   the search box on the right. */
+.st-key-bi-records-row { margin-bottom: 4px; }
+.st-key-records_view [role="radiogroup"] { background: #FFFFFF;
+     border-radius: 999px; padding: 4px; gap: 0; flex-wrap: nowrap; }
+.st-key-records_view [role="radiogroup"] > label { margin: 0;
+     padding: 9px 20px; border-radius: 999px; cursor: pointer; }
+.st-key-records_view [role="radiogroup"] > label > div:first-child {
+     display: none; }
+.st-key-records_view [role="radiogroup"] > label p { font-weight: 700;
+     color: #5E655F; font-size: 14px; }
+.st-key-records_view [role="radiogroup"] > label:has(input:checked) {
+     background: #2F6B3F; }
+.st-key-records_view [role="radiogroup"] > label:has(input:checked) p {
+     color: #FFFFFF; }
+.st-key-records_search [data-baseweb="select"] > div {
+     background: #FFFFFF; border: 2px solid #E6DFD0; border-radius: 999px;
+     min-height: 44px; padding-left: 8px; }
+/* The chosen basket: its code smaller than a count, and Update, Delete
+   and Close on one line. */
+.st-key-bi-sidebox-basket .bi-n { font-size: 22px; }
+.st-key-bi-sidebox-basket [data-testid="stHorizontalBlock"],
+.st-key-bi-sidebox-basket .stHorizontalBlock { flex-wrap: nowrap; gap: 6px; }
+.st-key-bi-sidebox-basket button { padding: 4px 10px; min-height: 0; }
+.st-key-bi-sidebox-basket button p { font-size: 13px; }
 /* The green "Filter the page by ..." button under a description. */
 .bi-filter-gap { height: 6px; }
 /* A page's main button sits at the right end of the title row. */
@@ -467,7 +498,8 @@ div[role="dialog"]:has(.st-key-bi-finder) > button[aria-label="Close"] {
             ItemLinksPage(log, export, settings, algorithm_service,
                           visualisation_service, filters),
             SqlPage(log, export, input_validator, basket_repository),
-            RecordsPage(log, export, basket_repository, filters, form),
+            RecordsPage(log, export, basket_repository, filters, form,
+                        input_validator),
             self._dataset_page,
             ExportPage(log, export),
             ActivityLogPage(log, export, settings),

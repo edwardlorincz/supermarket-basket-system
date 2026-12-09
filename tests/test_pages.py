@@ -103,6 +103,14 @@ def page_script(folder, title, date_format):
         # The SQL page's pop-up, drawn above the page itself.
         interface._pages["SQL queries"]._find_pop_up()
         interface._pages["SQL queries"].draw()
+    elif title == "Records search":
+        # Text typed into the Records search box, which AppTest cannot
+        # type: put where the box keeps it, then its callback is run.
+        if st.session_state.get("test_typed") is not None:
+            st.session_state["records_search"] = st.session_state["test_typed"]
+            st.session_state["test_typed"] = None
+            records._searched()
+        records.draw()
     elif title == "Upload pop-up":
         with open(os.path.join(folder, "upload.csv"), "rb") as file:
             content = file.read()
@@ -189,15 +197,14 @@ class PageTestCase(unittest.TestCase):
         return tiles
 
     def select_first_basket(self, app):
-        """Click the first cell of the Records table.
+        """Click the first row of the Records table.
 
         AppTest cannot click a table, so the click is put where the
         table keeps it. It lasts one run, so it is put back before each
         later press of a button in the basket panel.
         """
         app.session_state["records_table_0"] = {
-            "selection": {"rows": [], "columns": [],
-                          "cells": [[0, "Basket"]]},
+            "selection": {"rows": [0], "columns": [], "cells": []},
         }
         return app
 
@@ -347,9 +354,14 @@ class TestEveryPageDraws(PageTestCase):
         self.no_errors(app)
         self.assertTrue("Records" in app.title[0].value)
         captions = [item.value for item in app.caption]
-        self.assertTrue(
-            "14,963 baskets. Click a basket to see its items." in captions
-        )
+        self.assertTrue("14,963 baskets from 3,898 members, newest first."
+                        in captions)
+        text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue(">Newest baskets first<" in text)
+        # Ten rows at first, newest first; All shows every basket.
+        self.assertEqual(len(app.dataframe[0].value), 10)
+        self.assertEqual(list(app.dataframe[0].value["Date"])[0],
+                         "2015-12-30")
 
     def test_dataset(self):
         app = self.open("Dataset")
@@ -1016,8 +1028,12 @@ class TestBasketLines(PageTestCase):
         table = app.dataframe[0].value
         self.assertEqual(list(table.columns),
                          ["Basket", "Member", "Date", "Item", "Quantity"])
-        self.assertEqual(len(table), 38006)
-        self.assertEqual(int(table["Quantity"].sum()), 38765)
+        self.assertEqual(len(table), 10)
+        text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue('<b>38,765</b>' in text)
+        [item for item in app.button
+         if item.key == "lines_rows_all"][0].click().run()
+        self.assertEqual(len(app.dataframe[0].value), 38006)
         captions = [item.value for item in app.caption]
         self.assertTrue("38,006 basket lines in 14,963 baskets." in captions)
 
@@ -1032,7 +1048,7 @@ class TestBasketLines(PageTestCase):
         app = self.lines_view(app)
         self.no_errors(app)
         table = app.dataframe[0].value
-        self.assertEqual(len(table), lines)
+        self.assertEqual(len(table), min(lines, 10))
         self.assertEqual(set(table["Member"]), {"1808"})
         captions = " ".join(item.value for item in app.caption)
         self.assertTrue("Every line of the " + str(len(baskets))
@@ -1049,6 +1065,9 @@ class TestBasketLines(PageTestCase):
         app = self.lines_view(self.open("Records"))
         app = app.radio(key="records_view").set_value("Baskets").run()
         self.no_errors(app)
+        self.assertEqual(len(app.dataframe[0].value), 10)
+        [item for item in app.button
+         if item.key == "records_rows_all"][0].click().run()
         self.assertEqual(len(app.dataframe[0].value), 14963)
 
 
@@ -1058,7 +1077,10 @@ class TestRecordsActions(PageTestCase):
     def test_selecting_a_basket_shows_it(self):
         app = self.select_first_basket(self.open("Records")).run()
         self.no_errors(app)
-        self.assertTrue(app.markdown[0].value.startswith("**Basket "))
+        text = " ".join(item.proto.body for item in app.get("html"))
+        first = self.repository().find_baskets(Filter())[0]
+        self.assertTrue('<span class="bi-n">' + first["basket_code"]
+                        + '</span>' in text)
         self.button(app, "Update")
         self.button(app, "Delete")
 
@@ -1688,6 +1710,32 @@ class TestFilterChips(PageTestCase):
         messages = " ".join(item.value for item in app.error)
         self.assertTrue("member number" in messages.lower())
         self.assertEqual(self.chip_labels(app), [])
+
+    def test_the_search_filters_by_an_item(self):
+        app = self.open("Records")
+        self.assertEqual(app.selectbox(key="records_search").options[0],
+                         "whole milk · 2,363 baskets")
+        app.selectbox(key="records_search").select("whole milk").run()
+        self.no_errors(app)
+        self.assertEqual(self.chip_labels(app), ["Item: whole milk"])
+        captions = [item.value for item in app.caption]
+        self.assertTrue("Showing only the 2,363 baskets that contain whole "
+                        "milk, from 1,786 members." in captions)
+
+    def test_the_search_takes_a_member_number(self):
+        app = self.open("Records search")
+        app.session_state["test_typed"] = "1808"
+        app = app.run()
+        self.no_errors(app)
+        self.assertEqual(self.chip_labels(app), ["Member 1808"])
+        app.session_state["test_typed"] = "12"
+        app = app.run()
+        self.assertTrue("Member numbers have 4 digits, 1000 to 9999"
+                        in app.error[0].value)
+        app.session_state["test_typed"] = "Whole Milk"
+        app = app.run()
+        self.assertEqual(self.chip_labels(app),
+                         ["Member 1808", "Item: whole milk", "Clear all"])
 
     def test_the_records_page_shares_the_filters(self):
         app = self.open("Records")
