@@ -694,6 +694,19 @@ class TestExportSections(PageTestCase):
                 return item.proto.label
         return None
 
+    def test_the_preview_is_laid_out_as_the_mockup(self):
+        # Build log entry 293: Items, Item associations and Years compared
+        # take the full width with their first 6 rows; a long section
+        # shows 8; shares in any "%" column have a % sign.
+        app = self.open("Export")
+        self.no_errors(app)
+        text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue('<div class="bi-sheet-s wide" id="bi-sec-3">'
+                        in text)
+        self.assertTrue("+ 161 more rows in the file" in text)
+        self.assertTrue("+ 12 more rows in the file" in text)
+        self.assertTrue('<td class="n">1.5%</td>' in text)
+
     def test_every_section_at_first(self):
         app = self.open("Export")
         self.no_errors(app)

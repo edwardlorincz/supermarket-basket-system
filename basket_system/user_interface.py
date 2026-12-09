@@ -642,33 +642,44 @@ div[role="dialog"]:has(.st-key-bi-finder) > div:nth-child(2) {
      align-items: center; justify-content: center; font-weight: 800; }
 /* Export (build log entry 270): the report preview as a sheet in two
    columns, the In the file list, and the two AI file cards. */
-.bi-sheet { border: 1px solid #E6DFD0; border-radius: 16px; padding: 18px; }
+/* The sheet as the mockup (build log entry 293). */
+.bi-sheet { border: 1px solid #E6DFD0; border-radius: 16px;
+     padding: 22px 24px 24px; }
 .bi-sheet-h { display: flex; justify-content: space-between;
-     align-items: baseline; border-bottom: 2px solid #1F2A24;
-     padding-bottom: 10px; margin-bottom: 14px; }
-.bi-sheet-h h3 { font-size: 19px; font-weight: 800; margin: 0;
-     padding: 0; }
-.bi-sheet-h span { font-size: 12px; color: #5E655F; }
+     align-items: flex-end; border-bottom: 2px solid #1F2A24;
+     padding-bottom: 12px; margin-bottom: 6px; }
+.bi-sheet-h h3 { font-size: 24px; font-weight: 700; margin: 0;
+     padding: 0; letter-spacing: -.02em; }
+.bi-sheet-h span { font-size: 13px; color: #5E655F; }
 .bi-sheet-flow { display: grid; grid-template-columns: 1fr 1fr;
-     column-gap: 24px; row-gap: 20px; align-items: start; }
-.bi-sheet-s { min-width: 0; }
+     column-gap: 34px; row-gap: 0; align-items: start;
+     grid-auto-flow: row dense; }
+.bi-sheet-s { min-width: 0; padding: 20px 0 6px;
+     border-bottom: 1px solid #FBF8F1; }
 .bi-sheet-s.wide { grid-column: 1 / -1; }
-.bi-sheet-t { font-size: 13.5px; font-weight: 800; color: #1F2A24;
-     display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.bi-sheet-t { font-size: 15px; font-weight: 700; color: #1F2A24;
+     display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
 .bi-sheet-t i { font-style: normal; font-size: 11px; color: #9A9384;
-     font-weight: 600; }
-.bi-sheet-t span { margin-left: auto; font-size: 11.5px; font-weight: 500;
+     font-weight: 500; font-family: ui-monospace, Menlo, monospace; }
+.bi-sheet-t span { margin-left: auto; font-size: 12px; font-weight: 400;
      color: #5E655F; }
-.bi-sheet .bi-table { font-size: 12px; width: 100%; }
-.bi-sheet .bi-table th { font-size: 11px; padding: 4px 6px !important; }
-.bi-sheet .bi-table td { padding: 4px 6px !important; }
-.bi-more { font-size: 11.5px; color: #5E655F; margin: 4px 0 0; }
+.bi-sheet .bi-table { font-size: 13px; width: 100%; }
+.bi-sheet .bi-table th { font-size: 11.5px; padding: 6px 8px !important;
+     border-bottom: 2px solid #1F2A24; color: #5E655F;
+     white-space: nowrap; }
+.bi-sheet .bi-table td { padding: 6px 8px !important;
+     border-bottom: 1px solid #FBF8F1; }
+.bi-sheet .bi-table tr:last-child td { border-bottom: 0; }
+.bi-more { font-size: 12px; color: #5E655F; margin: 0; padding: 6px 8px 0; }
+.bi-note { color: #5E655F; font-size: 14px; margin: -12px 0 0; }
 .bi-file-list { list-style: none; padding: 0; margin: 6px 0; }
-.bi-file-list a { display: flex; gap: 10px; padding: 5px 0;
-     font-size: 13px; color: #1F2A24 !important; text-decoration: none; }
+.bi-file-list a { display: flex; gap: 6px; padding: 6px 8px; margin: 0 -8px;
+     border-radius: 10px; align-items: center;
+     font-size: 14px; color: #1F2A24 !important; text-decoration: none; }
+.bi-file-list a:hover { background: #FFFFFF; }
 .bi-file-list a:hover { color: #2F6B3F !important; }
 .bi-file-list i { font-style: normal; font-size: 11px; color: #9A9384;
-     width: 16px; }
+     width: 24px; font-family: ui-monospace, Menlo, monospace; }
 .bi-file-list b { margin-left: auto; font-weight: 600; color: #5E655F; }
 [class*="st-key-bi-ai-card-"] { background: #FBF6EC; border-radius: 16px;
      padding: 16px; border: 1px solid #EFE8DA; }
@@ -685,6 +696,15 @@ div[role="dialog"]:has(.st-key-bi-finder) > div:nth-child(2) {
 [class*="st-key-bi-ai-card-"] [data-testid="stDownloadButton"] button {
      background: #FFFFFF; border-radius: 999px; min-height: 0;
      padding: 5px 13px; }
+/* The AI cards keep the bigger CSV button with its icon, as the mockup. */
+[class*="st-key-bi-ai-card-"] [data-testid="stDownloadButton"]
+     button[kind="secondary"] { height: 36px !important;
+     padding: 0 14px !important; gap: 6px; }
+[class*="st-key-bi-ai-card-"] [data-testid="stDownloadButton"]
+     button[kind="secondary"] > span:has([data-testid="stIconMaterial"]) {
+     display: flex; }
+[class*="st-key-bi-ai-card-"] [data-testid="stDownloadButton"]
+     button[kind="secondary"] p::before { content: none; }
 [class*="st-key-bi-export-tick-"] { gap: 6px; flex-wrap: nowrap; }
 [class*="st-key-bi-export-tick-"] > div:first-child { flex: 1 1 auto
      !important; }

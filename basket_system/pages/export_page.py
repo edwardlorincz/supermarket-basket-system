@@ -44,13 +44,15 @@ class ExportPage(Page):
         ("Links", ["Item associations", "Most connected items"]),
     ]
 
-    # How many rows of a section the preview shows: every row of a short
-    # section, the first few of a long one.
+    # How many rows of a section the preview shows, as the mockup: every
+    # row of a short section, the first 8 of a long one, the first 6 of a
+    # wide one.
     PREVIEW_ALL = 12
-    PREVIEW_FIRST = 6
+    PREVIEW_FIRST = 8
+    PREVIEW_WIDE = 6
 
-    # Sections whose tables are wide: they take the preview's full width.
-    WIDE = ["Item associations"]
+    # Sections whose tables take the preview's full width, as the mockup.
+    WIDE = ["Items", "Item associations", "Years compared"]
 
     # The two files for AI tools: (title, file name, tag, what it suits).
     AI_FILES = [
@@ -219,7 +221,7 @@ class ExportPage(Page):
                      "out, a sheet each.")
         with st.container(border=True, key="bi-box-export"):
             self._box_head("export", "Excel report", heading)
-            st.caption(about)
+            st.html('<p class="bi-note">' + about + '</p>')
             if len(chosen) == 0:
                 st.info("Every section is left out. Tick one in Filters, or "
                         "press Clear filters, to make a file.")
@@ -243,7 +245,9 @@ class ExportPage(Page):
         for name in chosen:
             rows = chosen[name]
             first = rows
-            if len(rows) > self.PREVIEW_ALL:
+            if name in self.WIDE:
+                first = rows[:self.PREVIEW_WIDE]
+            elif len(rows) > self.PREVIEW_ALL:
                 first = rows[:self.PREVIEW_FIRST]
             wide = ""
             if name in self.WIDE:
@@ -289,7 +293,7 @@ class ExportPage(Page):
                     text = str(value)
                 elif isinstance(value, float):
                     text = str(value)
-                    if name.startswith("%"):
+                    if "%" in name:
                         text = text + "%"
                 else:
                     text = self._number(value)
@@ -351,9 +355,9 @@ class ExportPage(Page):
         with st.container(border=True, key="bi-box-ai"):
             self._box_head("ai", "For AI tools",
                            "Every basket, ready for AI tools")
-            st.caption("Two CSV files shaped for the tools the report "
-                       "suggests for future work. Filters don't change "
-                       "these.")
+            st.html('<p class="bi-note">Two CSV files shaped for the tools '
+                    "the report suggests for future work. Filters don't "
+                    "change these.</p>")
             columns = st.columns(2, gap="medium")
             for number in range(len(self.AI_FILES)):
                 title, name, tag, use = self.AI_FILES[number]
