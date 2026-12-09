@@ -629,15 +629,16 @@ div[role="dialog"]:has(.st-key-bi-finder) > div:nth-child(2) {
    a line under the top row, each group heading and section on its own
    airy row, the row count at the right edge, level with the name. */
 div[data-testid="stPopoverBody"]:has([class*="st-key-bi-export-tick-"]) {
-     width: 370px; max-height: 460px; overflow-y: auto; padding: 6px 0 8px;
+     width: 370px; max-height: none !important; overflow: visible;
+     padding: 6px 0 8px;
      border-radius: 14px; }
 div[data-testid="stPopoverBody"]:has([class*="st-key-bi-export-tick-"])
      [data-testid="stVerticalBlock"] { gap: 0; }
 .st-key-bi-export-top { padding: 8px 16px 10px;
      border-bottom: 1px solid #EFE8DA; margin-bottom: 2px; }
 .st-key-bi-export-top p { font-size: 13px; white-space: nowrap; }
-[class*="st-key-bi-export-group-"] { padding: 10px 16px 4px; }
-[class*="st-key-bi-export-tick-"] { padding: 8px 16px; }
+[class*="st-key-bi-export-group-"] { padding: 8px 16px 2px; }
+[class*="st-key-bi-export-tick-"] { padding: 6px 16px; }
 [class*="st-key-bi-export-tick-"]:hover { background: #FBF6EC; }
 [class*="st-key-bi-export-tick-"] label p { font-size: 14.5px !important;
      color: #1F2A24; }
