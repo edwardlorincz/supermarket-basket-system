@@ -267,15 +267,17 @@ header[data-testid="stHeader"] { background: transparent !important;
 [class*="st-key-bi-sidebox-"] [data-testid="stBaseButton-secondary"] {
      border-radius: 999px; min-height: 0; padding: 8px 12px; }
 [class*="st-key-bi-sidebox-"] button p { font-size: 13px; font-weight: 700; }
+[class*="st-key-bi-sidebox-"] { align-items: stretch !important; }
+[class*="st-key-bi-sidebox-"] [data-testid="stElementContainer"] {
+     width: 100% !important; }
 [class*="st-key-bi-sidebox-"] [data-testid="stPageLink"] a {
-     justify-content: center; }
+     justify-content: center; width: 100%; }
 [class*="st-key-bi-sidebox-"] [data-testid="stPageLink"] p {
      color: #2F6B3F; font-size: 13px; font-weight: 700; }
 .bi-sub { color: #5E655F; padding: 0 0 4px; }
 /* A link to another page inside a section: text and arrow only, no
    page icon in front. */
-[class*="st-key-bi-"] [data-testid="stPageLink"] [data-testid="stIconMaterial"],
-[class*="st-key-bi-"] [data-testid="stPageLink"] [data-testid="stIconEmoji"]
+[class*="st-key-bi-"] [data-testid="stPageLink"] a > span:first-child:not(:last-child)
      { display: none; }
 .bi-item { font-size: 48px; font-weight: 800; letter-spacing: -.04em;
      line-height: 1.05; color: #1F2A24; margin-top: 4px; }
