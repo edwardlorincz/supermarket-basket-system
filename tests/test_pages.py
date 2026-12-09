@@ -298,17 +298,16 @@ class TestEveryPageDraws(PageTestCase):
 
     def test_statistics_explains_the_balanced_tree(self):
         app = self.open("Statistics")
-        explained = False
-        for item in app.markdown:
-            if item.value.startswith(
-                    "This tree holds 132 different counts in 8 levels, "
-                    "and the fewest possible is 8."):
-                explained = True
-                self.assertTrue(
-                    "the tree would have 132 levels, one per count"
-                    in item.value
-                )
-        self.assertTrue(explained)
+        text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue("This tree holds <b>132 different counts in 8 "
+                        "levels</b>, the fewest possible." in text)
+        self.assertTrue("it would need 132 levels and work like a list"
+                        in text)
+        # The drawing of the top five levels (build log entry 258).
+        self.assertTrue('alt="The top of the search tree"' in text)
+        captions = [item.value for item in app.caption]
+        self.assertTrue("The top 5 levels of the tree. Each number is a "
+                        "basket count." in captions)
 
     def test_item_links(self):
         app = self.open("Item links")

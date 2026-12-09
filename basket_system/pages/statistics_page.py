@@ -11,6 +11,8 @@ the green "Filter the page by ..." button under that description. When
 a filter is on, the page says so in words.
 """
 
+import base64
+
 import streamlit as st
 
 from basket_system.algorithm_service import AlgorithmServiceError
@@ -163,13 +165,17 @@ class StatisticsPage(Page):
             text_column, side_column = self._chart_and_side()
             with text_column:
                 self._how_the_ranking_works(result)
+            fewest = "the fewest possible"
+            if result["height"] != result["best_height"]:
+                fewest = ("the fewest possible is "
+                          + str(result["best_height"]))
             side_column.html(self._panel(
-                "Search tree", str(result["height"]),
-                self._word(result["height"], "level"), [
+                "Levels", str(result["height"]),
+                fewest + " for " + self._number(result["worst_height"])
+                + " counts", [
                     ("Different counts", self._number(result["worst_height"])),
-                    ("Fewest levels possible", str(result["best_height"])),
-                    ("Levels if added in order",
-                     self._number(result["worst_height"]))],
+                    ("Built as a list",
+                     self._count(result["worst_height"], "level"))],
                 [], "Both lists above come from one walk of this tree."))
 
     def _input_validator_reason(self, fewest, most):
@@ -332,37 +338,83 @@ class StatisticsPage(Page):
             "Click the bar again to go back.")
 
     def _how_the_ranking_works(self, result):
-        """Explain the search tree, using the tree just built."""
-        st.write(
-            "The items are kept in a binary search tree. Each node is a "
-            "number of baskets, and items bought in the same number of "
-            "baskets share a node. Smaller counts go to the left and "
-            "larger ones to the right, so reading the tree from left to "
-            "right (an in-order walk) gives the items from least to most "
-            "purchased. Both lists above come from that one walk."
-        )
-        st.write(
-            "This tree holds " + self._count(result["worst_height"],
-                                             "different count")
-            + " in " + self._count(result["height"], "level") + ", and "
-            "the fewest possible is " + str(result["best_height"]) + ". "
-            "The counts are sorted and the middle one is added first, "
-            "then the middle of each half, so every node has about as "
-            "many counts on its left as on its right. If the counts had "
-            "been added smallest first, the tree would have "
+        """Explain the search tree and draw its top levels, using the
+        tree just built (the mockup's drawing)."""
+        fewest = "the fewest possible"
+        if result["height"] != result["best_height"]:
+            fewest = "the fewest possible is " + str(result["best_height"])
+        st.html(
+            '<p class="bi-text">The items are kept in a binary search '
+            "tree. Each node is a number of baskets, and items bought in "
+            "the same number of baskets share a node. Smaller counts go "
+            "left and larger ones right, so reading the tree left to "
+            "right gives the items from least to most purchased. Both "
+            "lists come from that one walk.</p>"
+            '<p class="bi-text">This tree holds <b>'
+            + self._count(result["worst_height"], "different count")
+            + " in " + self._count(result["height"], "level") + "</b>, "
+            + fewest + ". The middle count is added first, then the "
+            "middle of each half. Added smallest first, it would need "
             + self._count(result["worst_height"], "level")
-            + ", one per count, and would work like a list."
-        )
-        levels = []
-        for number in range(len(result["levels"])):
-            if number == self.TREE_LEVELS_SHOWN:
-                break
-            counts = []
-            for count in result["levels"][number]:
-                counts.append(self._number(count))
-            levels.append({"Level": number + 1, "Counts": ", ".join(counts)})
-        st.caption("The top of the tree, level by level:")
-        st.dataframe(levels, hide_index=True, width="stretch")
+            + " and work like a list.</p>")
+        levels = result["levels"][:self.TREE_LEVELS_SHOWN]
+        st.html(self._tree_picture(levels))
+        st.caption("The top " + self._count(len(levels), "level")
+                   + " of the tree. Each number is a basket count.")
+
+    def _tree_picture(self, levels):
+        """Return a drawing of the tree's top levels: the root in leaf
+        green, every other node a pale green circle with its count, a
+        line from each node to its two children. Each level is spread
+        evenly across the width, which places a full level under its
+        parents; a level that is not full is drawn without lines."""
+        width = 900
+        gap = 46
+        height = 30 + gap * (len(levels) - 1) + 24
+        places = []
+        for depth in range(len(levels)):
+            row = []
+            for place in range(len(levels[depth])):
+                row.append(((place + 0.5) * width / len(levels[depth]),
+                            22 + depth * gap))
+            places.append(row)
+        drawing = ""
+        for depth in range(len(levels) - 1):
+            if len(levels[depth + 1]) != 2 * len(levels[depth]):
+                continue
+            for place in range(len(levels[depth])):
+                x, y = places[depth][place]
+                for child in [2 * place, 2 * place + 1]:
+                    to_x, to_y = places[depth + 1][child]
+                    drawing = (drawing + '<line x1="' + str(round(x))
+                               + '" y1="' + str(y) + '" x2="'
+                               + str(round(to_x)) + '" y2="' + str(to_y)
+                               + '" stroke="#CFC6B3" stroke-width="1"/>')
+        for depth in range(len(levels)):
+            radius = max(9, 16 - depth * 2)
+            size = max(8, 12 - depth)
+            fill = "#E3F0E5"
+            ink = "#1F2A24"
+            if depth == 0:
+                fill = "#2F6B3F"
+                ink = "#FFFFFF"
+            for place in range(len(levels[depth])):
+                x, y = places[depth][place]
+                drawing = (drawing + '<circle cx="' + str(round(x))
+                           + '" cy="' + str(y) + '" r="' + str(radius)
+                           + '" fill="' + fill + '"/><text x="'
+                           + str(round(x)) + '" y="' + str(y + size * 0.35)
+                           + '" text-anchor="middle" font-size="'
+                           + str(size) + '" font-weight="700" fill="' + ink
+                           + '">' + str(levels[depth][place]) + '</text>')
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '
+               + str(width) + ' ' + str(height) + '" font-family="'
+               'Helvetica, Arial, sans-serif">' + drawing + '</svg>')
+        # st.html does not draw SVG written into the page, so the drawing
+        # is given as a picture made from its text, as on the Overview.
+        encoded = base64.b64encode(svg.encode("utf-8")).decode("ascii")
+        return ('<img class="bi-tree" alt="The top of the search tree" '
+                'src="data:image/svg+xml;base64,' + encoded + '">')
 
     # The Members tab
 
@@ -398,7 +450,8 @@ class StatisticsPage(Page):
             with chart_column:
                 self._clickable(
                     self._visualisation_service.overview_ranking_chart(
-                        chart_rows, "Baskets", chosen), "members", self.STORE)
+                        chart_rows, "Baskets", chosen, "Member"), "members",
+                    self.STORE)
             with side_column:
                 if chosen is None:
                     first = members[0]

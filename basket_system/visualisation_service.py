@@ -212,7 +212,8 @@ class VisualisationService:
     # so a bar's number is written into its name ("whole milk · 2,363")
     # rather than drawn as a second layer of text.
 
-    def overview_ranking_chart(self, rows, count, selected=None):
+    def overview_ranking_chart(self, rows, count, selected=None,
+                               name="Item"):
         """Return sideways bars, first at the top, each labelled with its
         number. rows are {"Label", count, ...}: the Overview's most
         purchased items ("Baskets") or items bought again ("Members").
@@ -223,14 +224,17 @@ class VisualisationService:
             entry["Shown"] = self._shown(row["Label"], selected)
             entry["Name"] = row["Label"] + " · " + format(row[count], ",")
             data.append(entry)
-        # The hover box shows every field given; text as names, numbers
-        # as counts.
+        # The hover box shows every field given: the bar's name first
+        # (called name, such as "Item"), text as it is, numbers with
+        # commas.
         hover = []
         for field in rows[0]:
-            if isinstance(rows[0][field], str):
-                hover.append(field + ":N")
+            if field == "Label":
+                hover.append(alt.Tooltip("Label:N", title=name))
+            elif isinstance(rows[0][field], str):
+                hover.append(alt.Tooltip(field + ":N"))
             else:
-                hover.append(field + ":Q")
+                hover.append(alt.Tooltip(field + ":Q", format=","))
         click = alt.selection_point(name=self.CLICK, fields=["Label"])
         chart = alt.Chart(alt.Data(values=data)).mark_bar(
             color=self.COLOURS["bars"], cursor="pointer",

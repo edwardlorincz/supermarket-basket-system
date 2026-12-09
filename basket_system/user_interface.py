@@ -239,7 +239,15 @@ header[data-testid="stHeader"] { background: transparent !important;
 .st-key-items_most [data-testid="stNumberInputField"] { width: 46px; }
 .st-key-items_fewest [data-testid="stNumberInputField"],
 .st-key-items_most [data-testid="stNumberInputField"] {
-     background: #FFFFFF !important; border-radius: 999px; }
+     background: #FFFFFF !important; border-radius: 999px;
+     font-size: 13px !important; font-weight: 700 !important;
+     height: 26px; line-height: 26px; }
+.st-key-items_fewest [data-testid="stNumberInputField"]::placeholder,
+.st-key-items_most [data-testid="stNumberInputField"]::placeholder {
+     color: #5E655F; font-weight: 700; opacity: 1; }
+.bi-text { color: #1F2A24; font-size: 14.5px; line-height: 1.55;
+     margin: 0 0 10px; }
+.bi-tree { width: 100%; height: auto; display: block; margin-top: 6px; }
 /* Rows to show: the stepper and "All n" in one cream pill. */
 [class*="st-key-bi-rows-"] { background: #FBF8F1; border-radius: 999px;
      padding: 3px 4px 3px 0; width: fit-content !important; flex: 0 0 auto;
