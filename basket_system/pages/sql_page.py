@@ -271,6 +271,7 @@ class SqlPage(Page):
         """Open the Find a query pop-up."""
         @st.dialog("Find a query", width="medium")
         def finder():
+            """The pop-up's contents, redrawn on their own when clicked."""
             with st.container(key="bi-finder"):
                 self._find_pop_up()
         finder()

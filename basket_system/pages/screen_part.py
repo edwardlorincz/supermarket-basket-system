@@ -526,11 +526,14 @@ class ScreenPart:
         style = ' style="grid-template-columns:' + template + '"'
 
         def line(cells, extra=""):
+            """Return one row of the table as HTML, its cells side by side."""
             shown = ""
             for number in range(len(columns)):
                 place = ' class="n"' if columns[number][2] else ""
-                shown = shown + '<span' + place + '>' + cells[number] + '</span>'
-            return '<div class="bi-gr' + extra + '"' + style + '>' + shown + '</div>'
+                shown = (shown + '<span' + place + '>' + cells[number]
+                         + '</span>')
+            return ('<div class="bi-gr' + extra + '"' + style + '>' + shown
+                    + '</div>')
 
         with st.container(gap=None, key="bi-grt-" + key):
             st.html(line([self._name(heading) for heading, width, right

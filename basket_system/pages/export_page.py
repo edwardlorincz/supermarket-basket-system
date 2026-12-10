@@ -334,6 +334,7 @@ class ExportPage(Page):
         name = list(chosen)[0]
 
         def buttons():
+            """The buttons under the preview when one section is chosen."""
             st.html('<p class="bi-hint">Only one section: it can also be '
                     'saved as a CSV file.</p>')
             self._download_button(chosen[name], name, False,

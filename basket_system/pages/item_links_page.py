@@ -538,7 +538,8 @@ class ItemLinksPage(Page):
             start = places.get(row["through"], (0, 0))
             end = places[row["item"]]
             colour = "#2F6B3F" if row["step"] == 1 else "#A9CBB0"
-            drawing = (drawing + '<line x1="' + str(round(middle_x + start[0], 1))
+            drawing = (drawing + '<line x1="'
+                       + str(round(middle_x + start[0], 1))
                        + '" y1="' + str(round(middle_y + start[1], 1))
                        + '" x2="' + str(round(middle_x + end[0], 1))
                        + '" y2="' + str(round(middle_y + end[1], 1))
@@ -553,7 +554,8 @@ class ItemLinksPage(Page):
             right = x >= middle_x
             drawing = (drawing + '<circle cx="' + str(round(x, 1)) + '" cy="'
                        + str(round(y, 1)) + '" r="9" fill="' + colour
-                       + '"/><text x="' + str(round(x + (13 if right else -13), 1))
+                       + '"/><text x="'
+                       + str(round(x + (13 if right else -13), 1))
                        + '" y="' + str(round(y + 4, 1)) + '" text-anchor="'
                        + ("start" if right else "end") + '" font-size="12" '
                        'font-weight="600" fill="#1F2A24">'

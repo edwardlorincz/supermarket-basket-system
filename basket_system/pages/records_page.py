@@ -505,6 +505,8 @@ class RecordsPage(Page):
             "Click the basket again to go back.")
 
         def buttons():
+            """The basket's Update and Delete buttons, or the delete
+            pop-up once Delete has been pressed."""
             if self._deleting(basket["basket_code"]):
                 self._delete_pop_up(basket)
                 return
