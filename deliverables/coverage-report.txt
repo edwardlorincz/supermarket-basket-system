@@ -1,4 +1,4 @@
-Test coverage: 803 tests (python -m coverage run --source=basket_system -m unittest discover -s tests -t .), 9 December 2026
+Test coverage: 807 tests (python -m coverage run --source=basket_system -m unittest discover -s tests -t .), 11 December 2026
 
 Name                                       Stmts   Miss  Cover
 --------------------------------------------------------------
