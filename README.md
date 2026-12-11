@@ -139,7 +139,7 @@ From the project folder:
 python -m unittest
 ```
 
-The whole run takes one to two minutes. Most of that is
+The whole run can take five to ten minutes. Most of that is
 `tests/test_pages.py`, which opens every page with Streamlit's AppTest
 and uses its main controls. For each of those tests Streamlit prints a
 "missing ScriptRunContext" warning, which says itself that it can be
@@ -155,8 +155,8 @@ python -m coverage report
 
 `--source=basket_system` measures the program's own classes. Without it
 the report stops at a temporary file the page tests make. The last run
-(9 December 2026) covered 95% of the program's lines, and 100% of every
-class outside the pages; the report is saved as
+(11 December 2026) covered 95% of the program's statements, and 99% of
+those outside the interface; the report is saved as
 `deliverables/coverage-report.txt`.
 
 ## Timing evidence
