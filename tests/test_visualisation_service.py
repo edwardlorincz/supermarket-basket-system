@@ -280,8 +280,7 @@ class TestCompareYearsChart(ChartTestCase):
 
 
 class TestRelatedItemsChartSteps(ChartTestCase):
-    """Every step of the search gets its own ring (build log entry
-    218)."""
+    """Every step of the search gets its own ring."""
 
     def test_a_third_step_is_drawn_on_a_third_ring(self):
         related = [
@@ -449,7 +448,7 @@ class TestColours(ChartTestCase):
 
 
 class TestOverviewCharts(ChartTestCase):
-    """The Overview's clickable charts (build log entry 251)."""
+    """The Overview's clickable charts."""
 
     def test_a_chosen_bar_stays_and_the_rest_fade(self):
         spec = self.spec(self.charts.overview_ranking_chart(

@@ -1,9 +1,7 @@
 """The Item links page: how items go together, from the item graph of
-the baskets that pass the filters shared with Records and Statistics
-(build log entry 209).
+the baskets that pass the filters shared with Records and Statistics.
 
-Redesigned in build log entry 259 from the agreed mockup (build note
-18). The page opens on an overview of every item, laid out like the
+The page opens on an overview of every item, laid out like the
 Statistics page: Most connected (the items with the most strong links)
 and Common pairs (every trusted pair). Clicking a bar describes it in
 the side panel, and a green "See links for ..." button opens that item;
@@ -11,9 +9,9 @@ the search box opens any item at once. An item's view shows what its
 buyers also bought and the related items found by the breadth-first
 search, with "All items" to go back.
 
-Drawn as the mockup in build log entry 289: HTML bars, side panels that
+Drawn with HTML bars, side panels that
 open with what they count, lift marked in the tables, an item's tables
-whose rows move to that item, the rings drawn as the mockup, and How
+whose rows move to that item, the rings drawing, and How
 the item graph works as a fold.
 """
 
@@ -46,7 +44,7 @@ class ItemLinksPage(Page):
     # ScreenPart._picked).
     STORE = "links"
 
-    # The width of the names beside the bars, in pixels, as the mockup:
+    # The width of the names beside the bars, in pixels:
     # items, and the longer pairs of items.
     ITEM_LABELS = 176
     PAIR_LABELS = 297
@@ -113,12 +111,12 @@ class ItemLinksPage(Page):
 
     def _bold_count(self, count, word):
         """Return a count in bold and its word, such as "<b>167</b>
-        items", as the mockup's line under the title."""
+        items", for the line under the title."""
         return ("<b>" + self._number(count) + "</b> "
                 + self._word(count, word))
 
     def _cell(self, heading, value, commas=True):
-        """Mark each lift in a table as the mockup: a green chip for a
+        """Mark each lift in a table: a green chip for a
         strong link, a grey one otherwise; and a pair's "+" in grey."""
         if heading == "Lift" and isinstance(value, (int, float)):
             kind = "hi" if self._is_strong_lift(value) else "lo"
@@ -168,8 +166,8 @@ class ItemLinksPage(Page):
     def _overview(self, overview, items):
         """Show Most connected and Common pairs, each with its chart,
         side panel and table, and the search box above them."""
-        # The search box sits on the tabs' line, at the right (the
-        # mockup); the page's style places it there.
+        # The search box sits on the tabs' line, at the right;
+        # the page's style places it there.
         with st.container(key="bi-links-search"):
             self._search(items)
         tabs = st.tabs(["Most connected", "Common pairs"])
@@ -179,7 +177,7 @@ class ItemLinksPage(Page):
             self._common_pairs(overview)
 
     def _most_connected(self, overview):
-        """Every item by its strong links (build note 18)."""
+        """Every item by its strong links."""
         connected = overview["connected"]
         with st.container(border=True, key="bi-box-links-connected"):
             controls = self._box_head("links-connected", "Most connected",
@@ -385,8 +383,8 @@ class ItemLinksPage(Page):
 
     def _also_bought(self, item, also_bought):
         """Show what customers who bought item also bought, highest lift
-        first, as a table whose rows move the page to that item (the
-        mockup)."""
+        first, as a table whose rows move the page to that
+        item."""
         minimum = str(self._settings.link_minimum)
         with st.container(border=True, key="bi-box-links-also"):
             controls = self._box_head(
@@ -434,7 +432,7 @@ class ItemLinksPage(Page):
 
     def _related_items(self, item, related):
         """Show the breadth-first search from item: the rings drawing
-        beside the table, as the mockup. A click on a ring's item or on
+        beside the table. A click on a ring's item or on
         a row moves the page to that item."""
         with st.container(border=True, key="bi-box-links-related"):
             controls = self._box_head(
@@ -479,7 +477,7 @@ class ItemLinksPage(Page):
                     + " or more baskets). Click a row to move to that "
                     "item.</p>")
 
-    # The rings drawing's size and its rings' radii, as the mockup.
+    # The rings drawing's size and its rings' radii.
     RINGS_WIDTH = 640
     RINGS_HEIGHT = 420
     FIRST_RING = 105
@@ -488,8 +486,8 @@ class ItemLinksPage(Page):
     def _ring_places(self, related):
         """Return where each item of the drawing goes: step 1 evenly
         round the inner ring, from the top; each later item on the next
-        ring, close to the item it is linked through (the mockup's
-        layout). The chosen item is in the middle, at (0, 0)."""
+        ring, close to the item it is linked through.
+        The chosen item is in the middle, at (0, 0)."""
         places = {}
         first = [row for row in related if row["step"] == 1]
         for number in range(len(first)):

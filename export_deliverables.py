@@ -29,13 +29,12 @@ Run from the Project folder with:  python export_deliverables.py
    basket sizes and the most active members. The pages draw the same
    figures with Altair; these are drawn with matplotlib (the CUDA and
    GPU tutorial notebook) so they can be saved as images (plt.savefig,
-   agreed as an exception for timing.py, build log entry 132).
+   declared as an exception for timing.py).
 
 Each file is made by the same calls the pages make, so it shows what
 the program really does. Everything is done in a temporary database, so
 the program's own database is never touched. Like timing.py, this
-script is for the submission only; the program does not use it (build
-log entries 177, 197 and 204).
+script is for the submission only; the program does not use it.
 """
 
 import os
@@ -66,7 +65,7 @@ FOLDER = "deliverables"
 CHART_FOLDER = os.path.join(FOLDER, "charts")
 # How many bars the item and member charts show.
 CHART_BARS = 10
-# The program's own colours (build log entries 148 and 178).
+# The program's own colours.
 CHART_COLOUR = "#4D8DFF"
 DARK_STYLE = {
     "figure.facecolor": "#101216",

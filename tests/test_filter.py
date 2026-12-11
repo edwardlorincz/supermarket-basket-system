@@ -121,7 +121,7 @@ class TestHavingClause(unittest.TestCase):
 
 class TestItemJoin(unittest.TestCase):
     """The item filter is a sub query joined in the FROM part, so the
-    item index can be used (build log entry 228)."""
+    item index can be used."""
 
     def test_no_item_gives_nothing(self):
         self.assertEqual(Filter(member_number=2552).item_join(), ("", []))
@@ -193,7 +193,7 @@ EVERYTHING = Filter(member_number=2552, item="whole milk",
 
 class TestParts(unittest.TestCase):
     """parts() gives each applied filter on its own, for the chips on
-    the Records and Statistics pages (build log entries 184 and 185)."""
+    the Records and Statistics pages."""
 
     def test_no_filter_has_no_parts(self):
         self.assertEqual(Filter().parts(), [])

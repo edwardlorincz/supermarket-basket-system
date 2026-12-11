@@ -49,8 +49,7 @@ class AnalyticsTestCase(unittest.TestCase):
 class TestFilterTotals(AnalyticsTestCase):
 
     # "records" counts every item bought, a repeat again (the quantities
-    # added up); "basket_lines" counts one line per item in a basket
-    # (build log entries 174 and 175).
+    # added up); "basket_lines" counts one line per item in a basket.
 
     def test_totals_with_no_filter(self):
         # 16 lines in 8 baskets, from 5 members, holding 5 items. The

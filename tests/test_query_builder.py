@@ -1,5 +1,4 @@
-"""Tests for QueryBuilder, the SQL page's "Build a query" panel (build
-log entry 263).
+"""Tests for QueryBuilder, the SQL page's "Build a query" panel.
 
 Run from the Project folder with:  python -m unittest
 

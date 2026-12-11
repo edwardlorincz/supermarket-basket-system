@@ -2,14 +2,14 @@
 
 Run from the Project folder with:  python -m unittest
 
-These tests were written from the agreed specification (build log entry
-83) before the tree was written, so they check what the tree should do,
+These tests were written from the agreed specification
+before the tree was written, so they check what the tree should do,
 not what one version of it happens to do. The tree is a binary search
 tree as in the binary trees lab: the key is how many baskets an item is
 in, and a node keeps the names of every item with that count.
 
 The TestFill and TestTallTrees classes were added with the balanced
-build and the loop insert (build log entry 192).
+build and the loop insert.
 """
 
 import unittest
@@ -108,7 +108,7 @@ class TestInsert(unittest.TestCase):
 
     def test_names_keep_the_order_they_were_inserted_in(self):
         # The tree does not sort names: they arrive in name order from
-        # the database (build log entry 81).
+        # the database.
         tree = tree_of([(5, "soda"), (5, "bread"), (5, "eggs")])
         self.assertEqual(tree.in_order(),
                          [{"count": 5, "names": ["soda", "bread", "eggs"]}])
@@ -276,7 +276,7 @@ class TestTallTrees(unittest.TestCase):
 
 class TestAgainstAPlainList(unittest.TestCase):
     """The tree's walks give what filtering a sorted list gives, for
-    every range over a tree of 200 counts (build log entry 226)."""
+    every range over a tree of 200 counts."""
 
     def setUp(self):
         # 200 different counts in an order that is not sorted.
@@ -332,8 +332,8 @@ def counts_in_range(tree, low, high):
 
 class TestInRange(unittest.TestCase):
     """The range search: only counts from low to high, least first,
-    without opening branches that cannot hold a match (build log
-    entries 171 and 172). None leaves that end of the range open."""
+    without opening branches that cannot hold a match.
+    None leaves that end of the range open."""
 
     def test_both_ends_keep_only_the_counts_between(self):
         self.assertEqual(counts_in_range(tree_of(LAB_SAMPLE), 30, 60),

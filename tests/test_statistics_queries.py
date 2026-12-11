@@ -268,8 +268,8 @@ class TestSummaries(RepositoryTestCase):
 
 
 class TestBasketsWithAny(RepositoryTestCase):
-    """How many baskets hold at least one of some items (build log
-    entry 251). Bread is in 5 baskets, soda in 3 (all with bread), eggs
+    """How many baskets hold at least one of some items.
+    Bread is in 5 baskets, soda in 3 (all with bread), eggs
     in 3 (one with bread)."""
 
     def setUp(self):
@@ -296,7 +296,7 @@ class TestBasketsWithAny(RepositoryTestCase):
 
 
 class TestBuyersPerItem(RepositoryTestCase):
-    """How many members bought each item (build log entry 256). Bread:
+    """How many members bought each item. Bread:
     members 1000, 2000 and 4000; whole milk: 1000; eggs: 1000, 3000 and
     4000; soda: 1000 and 2000; butter: 4000 and 5000."""
 

@@ -1,7 +1,6 @@
 """The Activity log page: every line of the log, newest first.
 
-Redesigned in build log entry 271 from the agreed mockup (build note
-26). The log is listed as a timeline grouped by day. Filters choose the
+The log is listed as a timeline grouped by day. Filters choose the
 kinds of entry shown, and two new ways narrow the list (decided on 9
 December and declared in the report): a period switch (Last 7, 30 or 90
 days, or All time) and a search box. A cream side panel says what is
@@ -355,7 +354,7 @@ class ActivityLogPage(Page):
     def _detail(self, entry):
         """Return an entry's detail for its row: a query's row count
         first, then the query; codes and file names in a typewriter
-        font, as the mockup shows them."""
+        font."""
         detail = self._name(entry["detail"])
         if entry["action"] == ActivityLogger.SQL_RUN:
             query, rows = self._query_and_rows(entry["detail"])

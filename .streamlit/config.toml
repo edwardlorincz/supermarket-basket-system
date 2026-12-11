@@ -1,5 +1,5 @@
 # How Basket Insights looks: cream pages, white boxes, ink text and one
-# leaf green (build notes 11 and 14, chosen on 8 December 2026). This
+# leaf green. This
 # file belongs to Streamlit; the system's own settings (file locations,
 # list sizes) are in settings.ini.
 
@@ -21,7 +21,7 @@ base = "light"
 primaryColor = "#2F6B3F"
 # White, so tables (which take this colour for their cells) sit plainly
 # on the white boxes; the page itself is painted cream in the shared CSS
-# (UserInterface.LOOK), as in the mockups (build log entry 266).
+# (UserInterface.LOOK).
 backgroundColor = "#FFFFFF"
 secondaryBackgroundColor = "#FFFFFF"
 textColor = "#1F2A24"
@@ -40,7 +40,7 @@ yellowTextColor = "#6B4A0C"
 redColor = "#B3261E"
 redBackgroundColor = "#FCEDE9"
 redTextColor = "#8F2D1C"
-# Bricolage Grotesque, the mockups' font (build note 14), kept in the
+# Bricolage Grotesque, the app's font, kept in the
 # static folder with its licence so no internet is needed.
 font = "Bricolage Grotesque, sans-serif"
 headingFont = "Bricolage Grotesque, sans-serif"

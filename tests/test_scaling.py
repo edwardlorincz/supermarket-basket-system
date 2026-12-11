@@ -1,4 +1,4 @@
-"""Tests for the scaling script (scaling.py, build log entry 297).
+"""Tests for the scaling script (scaling.py).
 
 Run from the Project folder with:  python -m unittest
 

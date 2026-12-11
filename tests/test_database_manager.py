@@ -367,7 +367,7 @@ class TestRules(DatabaseTestCase):
 
 class TestSchema(DatabaseTestCase):
     """schema() gives back the statements the tables and indexes were
-    made with, for the schema.sql deliverable (build log entry 177)."""
+    made with, for the schema.sql deliverable."""
 
     def test_four_tables_then_two_indexes_in_the_order_made(self):
         statements = DatabaseManager.get_instance(self.path).schema()

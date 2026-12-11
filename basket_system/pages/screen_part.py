@@ -30,7 +30,7 @@ class ScreenPart:
         "Supermarket Basket Data Management and AI-Ready Analytics System"
     )
 
-    # The short name in the top bar and the browser tab (build note 14).
+    # The short name in the top bar and the browser tab.
     APP_NAME = "Basket Insights"
 
     # How dates are written inside the system, such as 2015-07-21.
@@ -100,7 +100,7 @@ class ScreenPart:
         name says what the table is; when filtered is True, the filters
         applied are added to the file's name, such as
         "most-purchased-member-2552.csv". label is the button's text; the
-        redesigned pages use the short "CSV" (build note 13). Each
+        most pages use the short "CSV". Each
         download is logged. kind "primary" makes it the green main button,
         as in a page's title row.
         """
@@ -191,7 +191,7 @@ class ScreenPart:
         """Return a whole number as text with commas, such as 38,765."""
         return format(value, ",")
 
-    # The redesigned pages' sections (build log entries 251 and 256):
+    # The pages' sections:
     # a white box with a grey label, a title and a row of pill controls
     # on the right; a chart beside a cream side panel; bars that can be
     # clicked to describe them in the panel.
@@ -217,7 +217,7 @@ class ScreenPart:
         """Return the chart's column and the side panel's column. The
         panel is wide enough for a button such as "Filter by
         preservation products" on one line."""
-        # The mockups' proportions: the chart 830 pixels, the panel 280.
+        # The proportions: the chart 830 pixels, the panel 280.
         return st.columns([830, 280], gap="small")
 
     def _chosen(self, chart, labels, store="overview"):
@@ -260,8 +260,8 @@ class ScreenPart:
     def _panel(self, heading, big, after, rows, notes, hint, plain=False):
         """Return a cream side panel: a heading, one big number and what
         it means, label and value rows, notes and a small grey hint.
-        plain gives the heading as plain grey words, as the Overview's
-        mockup draws it, not as a bold title; an empty hint leaves the
+        plain gives the heading as plain grey words, as on the
+        Overview, not as a bold title; an empty hint leaves the
         hint out."""
         title = '<div class="bi-side-t">' + heading + '</div>'
         if plain:
@@ -286,8 +286,8 @@ class ScreenPart:
             return shown + '</div>'
         return shown + '<hr><p class="bi-hint">' + hint + '</p></div>'
 
-    # Charts drawn as the mockups draw them (build log entry 287): HTML
-    # bars, each with a button that cannot be seen over it, so a click
+    # Charts drawn as HTML bars,
+    # each with a button that cannot be seen over it, so a click
     # anywhere on a bar chooses it, as on the Records rows. A Streamlit
     # chart that can be clicked cannot also show text such as a count at
     # the end of a bar or above a column.
@@ -311,7 +311,7 @@ class ScreenPart:
         return chosen.get(chart)
 
     def _ranking_bars(self, store, chart, rows, chosen, label_width=None):
-        """Draw rows as a ranking, as the mockup: the name on the left,
+        """Draw rows as a ranking: the name on the left,
         the bar, and the count just after it. rows is a list of (name,
         count); the longest bar is the largest count. label_width, in
         pixels, widens the names' column (for pairs of items)."""
@@ -340,7 +340,7 @@ class ScreenPart:
 
     def _column_bars(self, store, chart, columns, chosen, height,
                      with_values=False, colours=None):
-        """Draw columns as the mockup: rounded bars on faint lines, a name
+        """Draw columns: rounded bars on faint lines, a name
         under each, and (with_values) its value above it. columns is a
         list of (label, value, name under it, text above it); height is
         the bars' area in pixels; colours, if given, is each column's
@@ -374,7 +374,7 @@ class ScreenPart:
                               args=(store, chart, label))
 
     def _side_with_buttons(self, key, panel, buttons):
-        """Show a side panel with buttons inside it (build note 13): the
+        """Show a side panel with buttons inside it: the
         panel's text, then the buttons drawn by buttons (a function),
         then the panel's grey hint last. A panel drawn as HTML cannot
         hold buttons, so the cream box is a Streamlit container, found by
@@ -417,20 +417,20 @@ class ScreenPart:
         return str(round(part * 100 / whole, places)) + "%"
 
     # A table longer than this is split into two halves side by side, so
-    # a section stays short (build note 13).
+    # a section stays short.
     HALF = 12
 
     def _rows_control(self, key, available, starting):
         """Show Rows to show (typed, or stepped with − and +) with an
         "All n" button, and return the number chosen. It goes up to every
-        row there is (build note 13; the old page stopped at 20).
+        row there is.
         starting is how many it shows at first (settings.ini)."""
         start = min(starting, available)
         if key in st.session_state and st.session_state[key] > available:
             # Fewer rows than before, after a filter: the box would refuse
             # its own number.
             st.session_state[key] = available
-        # One cream pill: Rows to show − n + and All n (the mockup).
+        # One cream pill: Rows to show − n + and All n.
         with st.container(horizontal=True, vertical_alignment="center",
                           key="bi-rows-" + key, gap="small"):
             rows = st.number_input("Rows to show", min_value=1,
@@ -449,7 +449,7 @@ class ScreenPart:
     NAME_COLUMNS = ["Member", "Different items"]
 
     def _table(self, table, commas=True):
-        """Show a table under its chart as the mockup draws it: a plain
+        """Show a table under its chart: a plain
         table on the white section, grey headings over a line, numbers
         on the right with commas, every line and no inner scrolling. A
         long one is split into two halves side by side. The CSV button
@@ -504,7 +504,7 @@ class ScreenPart:
         """Return a cream side panel that opens with a bold heading and a
         sentence saying what it counts, then label and value rows, a
         small grey line under them (small, may be empty) and the hint
-        (may be empty), as the Item links mockup draws its panels."""
+        (may be empty), for the Item links page."""
         shown = ('<div class="bi-side"><div class="bi-side-t">' + heading
                  + '</div><p class="bi-intro">' + intro + '</p><hr>')
         for label, value in rows:
@@ -517,7 +517,7 @@ class ScreenPart:
         return shown + '<hr><p class="bi-hint">' + hint + '</p></div>'
 
     def _row_table(self, key, columns, rows, on_click):
-        """Draw a table whose every row can be clicked, as the mockup's
+        """Draw a table whose every row can be clicked, for the
         tables on an item's links: each row is drawn in HTML with a
         button that cannot be seen over it (as the Records rows).
         columns is a list of (heading, width, numbers on the right);
@@ -550,8 +550,7 @@ class ScreenPart:
     def _search_labels(self, counts):
         """Return the search list's label for each item, such as
         "whole milk · 2,363 baskets", padded with spaces at the end so
-        that, among equally close matches, the most bought comes first
-        (build log entry 282).
+        that, among equally close matches, the most bought comes first.
 
         counts holds each item's baskets, most bought first. Streamlit
         orders the matches by a closeness score in which every character

@@ -7,7 +7,7 @@ drew and press its buttons (Streamlit, 2026a). Each test gets its own
 temporary folder with its own database and activity log; the first run
 loads the real dataset into it, as the program does on its first start.
 Every page is opened, and the main thing a manager does on it is done
-through the screen (build log entry 182).
+through the screen.
 """
 
 import base64
@@ -251,8 +251,7 @@ class PageTestCase(unittest.TestCase):
 
 
 class TestEmptiedDatabase(PageTestCase):
-    """A database the user has emptied stays empty in a new session
-    (build log entry 214)."""
+    """A database the user has emptied stays empty in a new session."""
 
     def test_deleting_every_basket_is_not_undone(self):
         self.open("Overview")
@@ -336,7 +335,7 @@ class TestEveryPageDraws(PageTestCase):
         app = self.open("Overview")
         self.no_errors(app)
         self.assertTrue("Overview" in app.title[0].value)
-        # The five totals, drawn as the mockup's tiles.
+        # The five totals, drawn as tiles.
         text = " ".join(item.proto.body for item in app.get("html"))
         tiles = dict(re.findall(r'<span class="lab">([^<]+)</span>'
                                 r'<span class="val">([^<]+)</span>', text))
@@ -360,15 +359,14 @@ class TestEveryPageDraws(PageTestCase):
                         "levels</b>, the fewest possible." in text)
         self.assertTrue("it would need 132 levels and work like a list"
                         in text)
-        # The drawing of the top five levels (build log entry 258).
+        # The drawing of the top five levels.
         self.assertTrue('alt="The top of the search tree"' in text)
         captions = [item.value for item in app.caption]
         self.assertTrue("The top 5 levels of the tree. Each number is a "
                         "basket count." in captions)
 
     def test_item_links(self):
-        # It opens on the overview of every item, not on one item (build
-        # log entry 259).
+        # It opens on the overview of every item, not on one item.
         app = self.open("Item links")
         self.no_errors(app)
         self.assertTrue("Item links" in app.title[0].value)
@@ -414,7 +412,7 @@ class TestEveryPageDraws(PageTestCase):
         tiles = self.steps(app)
         self.assertEqual(tiles["Rows in the file"], "38,765")
         self.assertEqual(tiles["Basket lines kept"], "38,006")
-        # No green message on a normal visit (build note 23).
+        # No green message on a normal visit.
         self.assertEqual([item.value for item in app.success], [])
 
     def test_export(self):
@@ -442,8 +440,8 @@ class TestEveryPageDraws(PageTestCase):
         self.assertEqual(self.log_counts(app)["Loads and resets"], "1")
 
 
-class TestStatisticsRedesign(PageTestCase):
-    """The redesigned Statistics page (build log entry 256): sections
+class TestStatisticsSections(PageTestCase):
+    """The Statistics page: sections
     with a side panel, Rows to show up to every row, the basket range,
     choosing a bar, the Filter button, and a filter said in words."""
 
@@ -453,7 +451,7 @@ class TestStatisticsRedesign(PageTestCase):
 
     def first_table_rows(self, app):
         """Return the lines of the page's first table, as lists of cells
-        (the tables are drawn as HTML, as in the mockup)."""
+        (the tables are drawn as HTML)."""
         for item in app.get("html"):
             body = item.proto.body
             if body.startswith('<div class="bi-tablebox">'):
@@ -487,8 +485,7 @@ class TestStatisticsRedesign(PageTestCase):
                       "Basket sizes", "Baskets per month"]:
             self.assertTrue(">" + title + "<" in text, title)
         self.assertTrue("whole milk · 2,363" in text)
-        # The Activity section switches between its three views, as the
-        # mockup (build log entry 288).
+        # The Activity section switches between its three views.
         for view, title in [("Day", "Baskets per day"),
                             ("Compare years", "Years compared")]:
             app.radio(key="activity_view").set_value(view).run()
@@ -535,7 +532,7 @@ class TestStatisticsRedesign(PageTestCase):
         text = self.html(app)
         self.assertTrue("1 of 167" in text)
         # The three items it is most often bought with, as rows, and
-        # the buttons inside the same cream box (build log entry 260).
+        # the buttons inside the same cream box.
         self.assertTrue('<div class="bi-sub">Most often bought with</div>'
                         '<div class="bi-row"><span>other vegetables</span>'
                         '<b>222</b></div>' in text)
@@ -575,8 +572,8 @@ class TestStatisticsRedesign(PageTestCase):
         self.assertEqual((chosen.month, chosen.year), (5, 2014))
 
 
-class TestSqlRedesign(PageTestCase):
-    """The redesigned SQL page (build log entry 263): the Find a query
+class TestSqlPage(PageTestCase):
+    """The SQL page: the Find a query
     pop-up, the query builder, the tables read and the result panel."""
 
     def html(self, app):
@@ -584,7 +581,7 @@ class TestSqlRedesign(PageTestCase):
         return " ".join(item.proto.body for item in app.get("html"))
 
     def test_the_query_box_numbers_its_lines(self):
-        # Build log entry 290: the mockup's line numbers, drawn behind
+        # The query box's line numbers, drawn behind
         # the text, one for each line of the query.
         app = self.open("SQL queries")
         app.text_area(key="sql_text").input(
@@ -638,7 +635,7 @@ class TestSqlRedesign(PageTestCase):
             "SELECT items.name, COUNT(DISTINCT transactions.id) AS baskets"))
         self.assertTrue("Counts baskets for each item, highest first, "
                         "top 10." in self.html(app))
-        # Each choice has its line under it, as in the mockup.
+        # Each choice has its line under it.
         self.assertEqual(list(app.radio(key="qb_count").proto.captions),
                          ["How many shopping trips",
                           "Total quantity, repeats included",
@@ -679,9 +676,8 @@ class TestSqlRedesign(PageTestCase):
 
 
 class TestExportSections(PageTestCase):
-    """The Export page's section filter (build log entry 270, a new
-    feature): sections left out of the Excel file, their chips, and one
-    section offered as CSV."""
+    """The Export page's section filter: sections left out of the Excel
+    file, their chips, and one section offered as CSV."""
 
     def html(self, app):
         """Return everything the page drew with st.html, as one text."""
@@ -694,8 +690,8 @@ class TestExportSections(PageTestCase):
                 return item.proto.label
         return None
 
-    def test_the_preview_is_laid_out_as_the_mockup(self):
-        # Build log entry 293: Items, Item associations and Years compared
+    def test_the_preview_lays_out_each_section(self):
+        # Items, Item associations and Years compared
         # take the full width with their first 6 rows; a long section
         # shows 8; shares in any "%" column have a % sign.
         app = self.open("Export")
@@ -764,8 +760,8 @@ class TestExportSections(PageTestCase):
             "Every section is left out."))
 
 
-class TestActivityLogRedesign(PageTestCase):
-    """The redesigned Activity log (build log entry 271): the timeline by
+class TestActivityLogPage(PageTestCase):
+    """The Activity log: the timeline by
     day, the kinds filter, the period switch and search (both new, and
     declared), and an entry shown in full."""
 
@@ -862,7 +858,7 @@ class TestActivityLogRedesign(PageTestCase):
 
 
 class TestOverview(PageTestCase):
-    """The redesigned Overview (build log entry 251): six finding
+    """The Overview: six finding
     cards, the totals, and a section per finding whose side panel
     describes the whole chart or the bar chosen on it."""
 
@@ -891,7 +887,7 @@ class TestOverview(PageTestCase):
         app = self.open("Overview")
         labels = [item.label for item in app.get("download_button")]
         self.assertEqual(labels[0], "Key findings CSV")
-        # No Key findings table any more (build note 5).
+        # No Key findings table any more.
         self.assertEqual(len(app.dataframe), 0)
 
     def test_the_side_panels_start_with_the_whole_picture(self):
@@ -992,7 +988,7 @@ class TestOverview(PageTestCase):
         self.assertTrue("No pair is bought together often enough" in text)
         self.assertTrue("No member bought the same item twice." in text)
 
-    def test_the_charts_are_drawn_as_the_mockup(self):
+    def test_the_charts_are_drawn_with_their_labels(self):
         app = self.open("Overview")
         text = self.html(app)
         # The count after each bar, and sizes 6 and over together.
@@ -1021,8 +1017,7 @@ class TestOverview(PageTestCase):
 
 
 class TestItemLinksFilters(PageTestCase):
-    """Item links uses the filters shared with Records and Statistics
-    (build log entry 209)."""
+    """Item links uses the filters shared with Records and Statistics."""
 
     def apply(self, app, member=None, year=None):
         """Apply a member and/or year filter on the page and return it."""
@@ -1105,8 +1100,7 @@ class TestItemLinksFilters(PageTestCase):
 
 
 class TestLoadADifferentFile(PageTestCase):
-    """Loading a different CSV file once from the Dataset page (build
-    log entry 210)."""
+    """Loading a different CSV file once from the Dataset page."""
 
     GOOD_FILE = (
         "Member_number,Date,itemDescription\n"
@@ -1298,7 +1292,7 @@ class TestLoadADifferentFile(PageTestCase):
         app.radio(key="dataset_details").set_value("Rows left out").run()
         text = " ".join(item.proto.body for item in app.get("html"))
         self.assertTrue("No rows were left out." in text)
-        # The mockup's panel (build log entry 292): what the switch shows,
+        # The panel: what the switch shows,
         # in rows, with no big number.
         self.assertTrue("<span>Rows left out</span><b>0</b>" in text)
 
@@ -1321,7 +1315,7 @@ class TestLoadADifferentFile(PageTestCase):
 
 class TestBasketLines(PageTestCase):
     """The Records page's Basket lines view: the cleaned records one
-    line per item, only shown (build log entry 207)."""
+    line per item, only shown."""
 
     def lines_view(self, app):
         """Switch the Records page to Basket lines and return it."""
@@ -1389,8 +1383,8 @@ class TestRecordsActions(PageTestCase):
     """Adding, updating and deleting baskets through the Records page."""
 
     def test_a_heading_sorts_the_baskets(self):
-        # Build log entry 291: clicking a heading sorts the table, and a
-        # second click turns the order round, as the mockup.
+        # Clicking a heading sorts the table, and a
+        # second click turns the order round.
         app = self.open("Records")
         self.assertEqual(self.basket_rows(app)[0][2], "2015-12-30")
         self.button(app, "Sort by items").click().run()
@@ -1616,7 +1610,7 @@ class TestRecordsActions(PageTestCase):
 class TestFormKeepsItsLines(PageTestCase):
     """The basket form keeps what is in its item lines when the item
     list cannot be read, when it can be read again, and after Go back
-    from the new-item warning (build log entries 224 and 226).
+    from the new-item warning.
 
     AppTest only sends an item field's value back to the program when
     the value is one of the field's choices. The browser sends whatever
@@ -1779,7 +1773,7 @@ class TestOtherPageActions(PageTestCase):
         text = self.html(app)
         self.assertTrue("of 3 items" in text)
         items = [line[0] for line in
-                 TestStatisticsRedesign.first_table_rows(self, app)]
+                 TestStatisticsSections.first_table_rows(self, app)]
         self.assertEqual(len(items), 3)
         self.assertFalse("kitchen utensil" in items)
 
@@ -1959,8 +1953,8 @@ class TestOtherPageActions(PageTestCase):
                 if item.key is not None and item.key.startswith(start)
                 and item.label == label][0]
 
-    def test_item_links_is_drawn_as_the_mockup(self):
-        # Build log entry 289: lift chips, the side panel's wording, the
+    def test_item_links_draws_its_chips_panel_and_rings(self):
+        # Lift chips, the side panel's wording, the
         # rings' dots move to their item.
         app = self.open("Item links")
         self.no_errors(app)
@@ -1995,8 +1989,8 @@ class TestOtherPageActions(PageTestCase):
 
 class TestNothingUsable(PageTestCase):
     """A first start where no row of the file can be used says so; it
-    does not open on an empty program without a word (build log entry
-    196). The wrong setting here is the date format: the file's dates
+    does not open on an empty program without a word.
+    The wrong setting here is the date format: the file's dates
     are day first, and this format expects the year first."""
 
     WRONG_FORMAT = "%Y/%m/%d"
@@ -2045,8 +2039,7 @@ class TestNothingUsable(PageTestCase):
 
 
 class TestFilterChips(PageTestCase):
-    """The Filters button and the chips under the title (build log
-    entries 184 and 185)."""
+    """The Filters button and the chips under the title."""
 
     def filtered_statistics(self):
         """Open Statistics with member 1808 and the year 2015 applied."""
@@ -2140,8 +2133,7 @@ class TestFilterChips(PageTestCase):
 
 
 class TestPolish(PageTestCase):
-    """The four fixes from the polish pass (build log entries 187 and
-    188)."""
+    """The four fixes from the polish pass."""
 
 
     def test_the_load_line_counts_basket_lines(self):
@@ -2160,7 +2152,7 @@ class TestPolish(PageTestCase):
 
 class TestSearchLabels(unittest.TestCase):
     """The search lists' labels are padded so that, among equally close
-    matches, the most bought comes first (build log entry 282)."""
+    matches, the most bought comes first."""
 
     def test_labels_put_the_most_bought_first(self):
         part = ScreenPart(None, None)
@@ -2179,8 +2171,7 @@ class TestSearchLabels(unittest.TestCase):
 
 
 class TestPlain(unittest.TestCase):
-    """ScreenPart._plain stops Markdown, emoji codes and links (build
-    log entries 216, 218 and 220)."""
+    """ScreenPart._plain stops Markdown, emoji codes and links."""
 
     def setUp(self):
         self.part = ScreenPart(None, None)
@@ -2198,8 +2189,7 @@ class TestPlain(unittest.TestCase):
 
 
 class TestSentence(unittest.TestCase):
-    """ScreenPart._sentence ends a message with one full stop (build log
-    entry 222)."""
+    """ScreenPart._sentence ends a message with one full stop."""
 
     def setUp(self):
         self.part = ScreenPart(None, None)
@@ -2222,7 +2212,7 @@ def start_up_error_script():
 
 
 class TestStartUpError(unittest.TestCase):
-    """The start-up error is shown as written (build log entry 222)."""
+    """The start-up error is shown as written."""
 
     def test_it_is_shown_as_written(self):
         app = AppTest.from_function(start_up_error_script,
@@ -2235,7 +2225,7 @@ class TestStartUpError(unittest.TestCase):
 
 class TestColumnNames(unittest.TestCase):
     """The SQL queries page gives every column of a result its own
-    name, so none is lost (build log entry 196)."""
+    name, so none is lost."""
 
     def setUp(self):
         from basket_system.pages.sql_page import SqlPage

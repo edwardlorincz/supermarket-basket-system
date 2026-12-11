@@ -184,7 +184,7 @@ class InputValidator:
 
         length is a whole number from 1 to 20, or up to available when
         there are more rows than that to show: the Statistics page can
-        list every item or member (build log entry 256). This matters
+        list every item or member. This matters
         because the database treats a limit of -1 as "no limit", so a
         wrong length would quietly give every row.
         Returns None if it is valid, or the reason it is not.

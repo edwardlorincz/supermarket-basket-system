@@ -417,7 +417,7 @@ class TestItemLinks(AlgorithmTestCase):
             "strong_links": 6, "degree": 5,
         })
 
-    # Filtered links (build log entry 209)
+    # Filtered links
 
     def test_links_within_the_baskets_that_hold_apple(self):
         # The 9 baskets holding apple: yogurt in 3, kiwi and grapes in
@@ -470,8 +470,8 @@ class TestItemLinks(AlgorithmTestCase):
 
 
 class TestLinksOverview(AlgorithmTestCase):
-    """What the Item links page shows before an item is chosen (build
-    log entry 259): one graph, every item and every trusted pair. It
+    """What the Item links page shows before an item is chosen:
+    one graph, every item and every trusted pair. It
     must agree with item_links and item_associations. It uses the same
     baskets as TestItemLinks."""
 

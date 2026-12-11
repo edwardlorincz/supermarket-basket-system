@@ -8,7 +8,7 @@ ways, so every edge is stored from each end.
 
 One change from the tutorial: there, adding an edge sets its weight;
 here it adds 1, so the graph counts its own weights as baskets are
-added (build log entry 104).
+added.
 """
 
 

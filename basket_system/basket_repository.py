@@ -281,7 +281,7 @@ class BasketRepository(BasketStore):
         connection set to read only, so the database itself refuses any
         change to the baskets or the tables, however the query is
         written. (PRAGMA query_only is beyond the lecture materials;
-        agreed as an exception, build log entry 122.) Python already
+        declared as an exception.) Python already
         refuses two statements in one go. Read only does not stop
         every statement that is not a SELECT: a PRAGMA can still change
         a setting of the database file, and ATTACH can make an empty

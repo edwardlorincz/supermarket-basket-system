@@ -1,8 +1,7 @@
 """The SQL queries page: the user's own SELECT queries, read only, with
 ready-made queries to start from and a builder that writes one.
 
-Redesigned in build log entry 263 from the agreed mockup (design A,
-build note 19). One white panel holds the query: its title says where
+One white panel holds the query: its title says where
 it came from, "Find a query" opens a pop-up of ready-made queries with a
 search and a preview, and "Build a query" turns the side panel into the
 query builder (QueryBuilder, a new feature). Otherwise the side panel
@@ -114,7 +113,7 @@ class SqlPage(Page):
     # How many result rows show at first.
     FIRST_ROWS = 10
 
-    # The padlock beside Read only, a line icon as the mockup's. (st.html
+    # The padlock beside Read only, a line icon. (st.html
     # does not draw SVG written into the page, so it is a picture.)
     PADLOCK = ('<img alt="" width="12" height="12" style="margin-right:6px" '
                'src="data:image/svg+xml;base64,' + base64.b64encode(
@@ -124,7 +123,7 @@ class SqlPage(Page):
                    b'x="5" y="11" width="14" height="10" rx="2"/><path d="M8 '
                    b'11V7a4 4 0 0 1 8 0v4"/></svg>').decode("ascii") + '">')
 
-    # The query box's line numbers, as the mockup: the height of a line
+    # The query box's line numbers: the height of a line
     # and the space above the first, in pixels.
     LINE_HEIGHT = 21.6
     LINE_TOP = 12
@@ -135,7 +134,7 @@ class SqlPage(Page):
                           horizontal_alignment="distribute",
                           vertical_alignment="center"):
             st.title(self._page_title("SQL queries"), width="content")
-            # On the right with a padlock, as the mockup.
+            # On the right with a padlock.
             st.html('<span class="bi-pill">' + self.PADLOCK
                     + 'Read only</span>', width="content")
         try:
@@ -214,7 +213,7 @@ class SqlPage(Page):
 
     def _line_numbers(self, text):
         """Return the style that numbers the query's lines down the left
-        of the box, as the mockup: a picture of the numbers behind the
+        of the box: a picture of the numbers behind the
         text, which scrolls with it. Streamlit sends the box's text when
         Ctrl+Enter is pressed or the box is left, so a new line gets its
         number then."""
@@ -328,7 +327,7 @@ class SqlPage(Page):
         st.session_state["sql_run_now"] = run
         st.rerun()
 
-    # The query builder (a new feature, build log entry 263)
+    # The query builder (a new feature)
 
     def _toggle_builder(self):
         """Open or close the builder; opening it writes its query."""
@@ -338,7 +337,7 @@ class SqlPage(Page):
             self._apply_build()
 
     # What each of the builder's choices means, shown under it in its
-    # list (the mockup's wording).
+    # list.
     CHOICE_ABOUT = {
         "Baskets": "How many shopping trips",
         "Items bought": "Total quantity, repeats included",
@@ -400,7 +399,7 @@ class SqlPage(Page):
             st.caption("The query box updates as you choose.")
 
     def _choice(self, label, key, options, shown=str, about=None):
-        """Show one of the builder's choices as the mockup draws it: a
+        """Show one of the builder's choices: a
         box with the chosen option that opens a list, each option with a
         short line under it saying what it means. Returns the option
         chosen. (Streamlit's own drop-down list has no room for the
@@ -626,7 +625,7 @@ class SqlPage(Page):
         st.session_state["sql_result_name"] = name
         # A new result starts again at the first rows shown.
         st.session_state.pop("sql_rows", None)
-        # The whole query on one line (build note 26: the log keeps it in
+        # The whole query on one line (the log keeps it in
         # full), and how many rows it gave.
         short = " ".join(query.split())
         rows = self._count(len(result["rows"]), "row")

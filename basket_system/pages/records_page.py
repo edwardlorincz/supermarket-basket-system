@@ -3,9 +3,7 @@ bar, with the chosen basket beside it to update or delete. Adding and
 updating are done by BasketForm. A switch shows the same records one
 line per item instead: the cleaned records as they are stored.
 
-Redesigned in build log entry 265 from the agreed mockup (build notes 20
-and 21). Look only: adding, updating and deleting work as before. The
-title row has Filters and Add basket, a line under it says which
+The title row has Filters and Add basket, a line under it says which
 baskets are shown, and a search box filters by a member number or an
 item. One white panel holds the table, Rows to show and CSV, with a
 cream side panel that explains the view or shows the chosen basket.
@@ -34,7 +32,7 @@ class RecordsPage(Page):
     TITLE = "Records"
 
     # The two ways of showing the records. Baskets is where baskets are
-    # changed; Basket lines only shows them (build log entry 207).
+    # changed; Basket lines only shows them.
     BASKETS = "Baskets"
     LINES = "Basket lines"
 
@@ -106,7 +104,7 @@ class RecordsPage(Page):
         for basket in baskets:
             members.add(basket["member_number"])
         current = st.session_state["filter"]
-        # The numbers bold, as in the mockup.
+        # The numbers bold.
         shown_baskets = ("<b>" + self._number(len(baskets)) + "</b> "
                          + self._word(len(baskets), "basket"))
         shown_members = ("<b>" + self._number(len(members)) + "</b> "
@@ -117,7 +115,7 @@ class RecordsPage(Page):
                 + self._name(self._what(current)) + ", from "
                 + shown_members + ".")
 
-    # The search: a member number or an item (build note 21)
+    # The search: a member number or an item
 
     def _search(self):
         """Show the search box: pick an item (most bought first) or type
@@ -221,10 +219,10 @@ class RecordsPage(Page):
                 self._download_button(rows, "baskets", True, "CSV")
             form = self._open_form_code()
             if form is not False:
-                # The form needs a wider panel (build note 20).
+                # The form needs a wider panel.
                 left, side = st.columns([2.2, 1.3], gap="large")
             else:
-                # The mockup's proportions: the table 836 px, the side
+                # The proportions: the table 836 px, the side
                 # panel 280 px.
                 left, side = st.columns([836, 280], gap="small")
             with left:
@@ -239,19 +237,19 @@ class RecordsPage(Page):
                 else:
                     self._show_basket(chosen)
 
-    # The table, drawn as the mockup's: plain rows on the white panel,
+    # The table: plain rows on the white panel,
     # no lines between the columns, the items as small chips. Each row
     # holds a button that cannot be seen and covers the whole row, so a
     # click anywhere on it chooses the basket and the whole row turns
-    # green (build log entry 267). A Streamlit table can only be clicked
+    # green. A Streamlit table can only be clicked
     # cell by cell, with lines between its columns. Each row needs its
     # own button, so at most MOST_ROWS rows are drawn at once, and
     # Previous and Next move through the rest.
     MOST_ROWS = 100
     COLUMNS = ["Basket", "Member", "Date", "Items", "Contents"]
 
-    # The headings that sort the table when clicked (build log entry
-    # 291), as the mockup, and what each sorts by. The table starts in
+    # The headings that sort the table when clicked,
+    # and what each sorts by. The table starts in
     # the repository's order: newest date first, then member number.
     SORTS = {
         "Basket": lambda basket: basket["basket_code"],
@@ -417,7 +415,7 @@ class RecordsPage(Page):
             members.add(basket["member_number"])
             if newest is None or basket["date"] > newest:
                 newest = basket["date"]
-        # As the mockup: what a row is, then the three counts as rows.
+        # What a row is, then the three counts as rows.
         st.html('<div class="bi-side"><div class="bi-side-t">Baskets</div>'
                 '<p class="bi-side-p">One row for each shopping trip: one '
                 'member on one day.</p><hr><div class="bi-row"><span>Baskets'
@@ -440,7 +438,7 @@ class RecordsPage(Page):
                 names.append(line["item"])
         return names
 
-    # The Add and Update form, in the side panel (build note 20)
+    # The Add and Update form, in the side panel
 
     def _open_form(self, basket):
         """Open the form in the side panel: empty to add a basket (basket

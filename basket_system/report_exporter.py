@@ -17,7 +17,7 @@ contents are handed to the page, which gives them to the browser.
 ReportExporter also gathers the report itself: the key findings shown
 on the Overview page, and every section of the full report. And it
 lays the baskets out in the two shapes AI tools read (basket_list and
-basket_table, build log entry 204).
+basket_table).
 """
 
 from abc import ABC, abstractmethod
@@ -85,7 +85,7 @@ class ExcelFormat(ExportFormat):
         """Return every section as one Excel file, a sheet each.
 
         The file is built in memory (io.BytesIO is beyond the lecture
-        materials; agreed as an exception, build log entry 127), so it
+        materials; declared as an exception), so it
         can be handed straight to the browser.
         """
         memory = BytesIO()

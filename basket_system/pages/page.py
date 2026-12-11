@@ -36,5 +36,5 @@ class Page(ScreenPart, ABC):
 
     def _page_title(self, title):
         """Return a page's title as st.title shows it: the name alone,
-        large (build note 16). The icon stays in the top bar."""
+        large. The icon stays in the top bar."""
         return title

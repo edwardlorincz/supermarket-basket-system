@@ -256,7 +256,7 @@ class TestFrequencyRange(unittest.TestCase):
 
 
 class TestQuantity(unittest.TestCase):
-    """A basket line holds 1 to 99 of its item (build log entry 228).
+    """A basket line holds 1 to 99 of its item.
     Boundary values: 0 | 1 | 99 | 100."""
 
     def setUp(self):
@@ -321,7 +321,7 @@ class TestListLength(unittest.TestCase):
         for text in ["21", "1", "20"]:
             self.assertTrue(text in reason)
 
-    # More rows than 20 to show (build log entry 256): up to all of them.
+    # More rows than 20 to show: up to all of them.
 
     def test_every_row_can_be_shown_when_there_are_more(self):
         self.assertTrue(

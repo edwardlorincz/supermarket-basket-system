@@ -192,7 +192,7 @@ class AlgorithmService:
 
     def links_overview(self, basket_filter):
         """Return what the Item links page shows before an item is
-        chosen (build log entry 259), from one graph of the baskets that
+        chosen, from one graph of the baskets that
         pass basket_filter, as a dictionary.
 
         "connected": every item, most strong links first, ties in name
@@ -281,7 +281,7 @@ class AlgorithmService:
         first, ties in name order; an item with no strong link is left
         out. Counted over every link instead, the best-sellers would
         simply come first, because they share a basket with almost
-        everything (build log entry 205).
+        everything.
         Raises AlgorithmServiceError if how_many is not from 1 to 20.
         """
         reason = self._validator.check_list_length(how_many)

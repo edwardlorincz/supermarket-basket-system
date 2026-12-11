@@ -116,8 +116,8 @@ class TestExport(ReportTestCase):
 
 
 class TestKeyFindings(ReportTestCase):
-    """The six findings the Overview shows as cards (build log entry
-    251). The summary baskets by month: Dec 2014 1, Jan 2015 2, Feb 2015
+    """The six findings the Overview shows as cards.
+    The summary baskets by month: Dec 2014 1, Jan 2015 2, Feb 2015
     2, Mar 2015 3. By size: 1 item 2 baskets, 2 items 4, 3 items 2.
     Bought again: bread by members 1000 and 2000; whole milk by 1000;
     soda by 2000."""
@@ -219,8 +219,8 @@ class TestKeyFindings(ReportTestCase):
 
 
 class TestDataForAiTools(ReportTestCase):
-    """The baskets in the two shapes AI tools read (build log entry
-    204). The summary baskets, in member then date order:
+    """The baskets in the two shapes AI tools read.
+    The summary baskets, in member then date order:
         1000 2015-01-10  bread, whole milk
         1000 2015-02-03  eggs, whole milk
         1000 2015-03-20  bread, soda, whole milk

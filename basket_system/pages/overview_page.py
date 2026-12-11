@@ -1,12 +1,11 @@
 """The Overview page: six key findings, the five totals, and a section
 behind each finding with its chart and a side panel.
 
-Redesigned in build log entry 251 from the agreed mockup (layout 8,
-build notes 1 to 17): the six cards at the top are the six findings
+The six cards at the top are the six findings
 ReportExporter.key_findings gives, so the "Key findings CSV" button in
 the header downloads what the cards say. Every number and sentence is
 worked out from the baskets loaded, never typed in, so the page still
-reads correctly after another file is loaded (build note 17).
+reads correctly after another file is loaded.
 
 In each section a bar can be clicked: it stays in full colour, the rest
 fade, and the side panel describes it; clicking it again goes back to
@@ -48,13 +47,13 @@ class OverviewPage(Page):
     TITLE = "Overview"
 
     # The longest list a section can show (InputValidator's limit), and
-    # how many rows the two lists start with (build note 2).
+    # how many rows the two lists start with.
     MOST_ROWS = 20
     PURCHASED_ROWS = 10
     REPEATED_ROWS = 6
 
     # A link resting on fewer baskets than this is called a lead, not a
-    # rule (build note 10).
+    # rule.
     FEW_BASKETS = 10
 
     # The activity log's names for a change to the baskets; the newest
@@ -65,7 +64,7 @@ class OverviewPage(Page):
         ActivityLogger.DATABASE_RESET,
     ]
 
-    # Small whole numbers in words, as the mockup writes them ("two in
+    # Small whole numbers in words ("two in
     # every three", "hold exactly two items").
     WORDS = ["zero", "one", "two", "three", "four", "five", "six",
              "seven", "eight", "nine", "ten"]
@@ -172,7 +171,7 @@ class OverviewPage(Page):
         }
 
     def _findings_button(self, findings):
-        """Show the green Key findings CSV button (build note 5): the
+        """Show the green Key findings CSV button: the
         same rows the cards show, as a file. The download is logged."""
         file_name = "key-findings." + CsvFormat.extension
         content = self._report_exporter.export({"Key findings": findings},
@@ -231,7 +230,7 @@ class OverviewPage(Page):
 
     def _year_on_year_card(self, facts):
         """Return the change from the first year to the last, or a note
-        that it needs two years of data (build note 17)."""
+        that it needs two years of data."""
         comparison = facts["comparison"]
         years = comparison["years"]
         if len(years) < 2:
@@ -279,7 +278,7 @@ class OverviewPage(Page):
                 + self._name(top["item"]) + " again in a later basket.")
 
     def _totals(self, totals):
-        """Show the five totals as the mockup's tiles. The two counts of
+        """Show the five totals as tiles. The two counts of
         records explain themselves when pointed at."""
         tiles = [("Records", totals["records"], self.RECORDS_HINT),
                  ("Basket lines", totals["basket_lines"],
@@ -325,7 +324,7 @@ class OverviewPage(Page):
 
     def _most_purchased_side(self, facts, shown, chosen):
         """Return the side panel: the shown items together, or the
-        chosen item (build note 9)."""
+        chosen item."""
         totals = facts["totals"]
         top = facts["items"][0]
         if chosen is None:
@@ -542,7 +541,7 @@ class OverviewPage(Page):
                          + self._number(row["baskets"][first]) + " "
                          + moved + " " + self._number(row["baskets"][last])
                          + ".")
-        # As the mockup: each year's line and total, then the widest gap.
+        # Each year's line and total, then the widest gap.
         shown = '<div class="bi-side">'
         lines = []
         for label, value in rows:
@@ -580,7 +579,7 @@ class OverviewPage(Page):
     SIZES_SHOWN = 5
 
     def _size_columns(self, per_size):
-        """Return the sizes chart's columns, as the mockup: 1 to 5 items
+        """Return the sizes chart's columns: 1 to 5 items
         one by one and "6+ items" together, each with its baskets and
         share above it."""
         columns = []
@@ -604,7 +603,7 @@ class OverviewPage(Page):
         return columns
 
     def _usual_basket_side(self, facts, chosen):
-        """Return the side panel: the sizes overall, as the mockup, or the
+        """Return the side panel: the sizes overall, or the
         chosen size (or the larger sizes together)."""
         sizes = facts["sizes"]
         baskets = facts["totals"]["baskets"]
@@ -721,7 +720,7 @@ class OverviewPage(Page):
     def _circles(self, pair, first, second):
         """Return the two circles as an SVG drawing: each item's circle
         sized by its baskets, overlapping where baskets hold both, and
-        every label inside its own part (build note 1)."""
+        every label inside its own part."""
         width = 900
         middle = 130
         big = 115
@@ -877,12 +876,12 @@ class OverviewPage(Page):
         return self._box_head(anchor, dict(self.SECTIONS)[anchor], title)
 
     def _short_month(self, month):
-        """Return a month such as "2015-12" as "Dec 2015", as the mockup's
+        """Return a month such as "2015-12" as "Dec 2015", as the
         side panels write it."""
         return Filter.MONTHS[int(month[5:7]) - 1][:3] + " " + month[:4]
 
     def _month_under(self, month):
-        """Return the name under a month's column, as the mockup: "Jan '14"
+        """Return the name under a month's column: "Jan '14"
         for each January, the month's first three letters for April, July
         and October, nothing for the rest."""
         number = int(month[5:7])

@@ -1,7 +1,7 @@
 """Writing a SELECT query from a few choices.
 
-The QueryBuilder class is the SQL page's "Build a query" panel (build
-log entry 263, a new feature): the user picks what to count, what to
+The QueryBuilder class is the SQL page's "Build a query" panel:
+the user picks what to count, what to
 count it for, which baskets to include, the order and how many rows,
 and the builder writes the query into the query box, where it can be
 read, changed and run like any other. It also says in plain words what

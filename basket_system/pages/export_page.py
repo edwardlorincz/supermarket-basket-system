@@ -2,8 +2,7 @@
 chosen, or one section as a CSV file, and the baskets in the two shapes
 AI tools read.
 
-Redesigned in build log entry 270 from the agreed mockup (build note
-25). The green Download Excel button sits in the title row. Filters
+The green Download Excel button sits in the title row. Filters
 choose which of the report's sections go in the file (a new feature,
 declared in the report): each section left out shows as a chip under
 the title. The report panel previews the chosen sections, the first
@@ -44,14 +43,14 @@ class ExportPage(Page):
         ("Links", ["Item associations", "Most connected items"]),
     ]
 
-    # How many rows of a section the preview shows, as the mockup: every
+    # How many rows of a section the preview shows: every
     # row of a short section, the first 8 of a long one, the first 6 of a
     # wide one.
     PREVIEW_ALL = 12
     PREVIEW_FIRST = 8
     PREVIEW_WIDE = 6
 
-    # Sections whose tables take the preview's full width, as the mockup.
+    # Sections whose tables take the preview's full width.
     WIDE = ["Items", "Item associations", "Years compared"]
 
     # The two files for AI tools: (title, file name, tag, what it suits).
@@ -99,7 +98,7 @@ class ExportPage(Page):
         self._report_panel(sections, chosen)
         self._data_for_ai_tools()
 
-    # The section filter (a new feature, build log entry 270)
+    # The section filter (a new feature)
 
     def _filters(self, sections):
         """Show the Filters button: a list of the sections, in groups,
@@ -233,7 +232,7 @@ class ExportPage(Page):
 
     def _preview(self, sections, chosen):
         """Return the preview: the chosen sections, the first rows of
-        each, in two columns as the mockup draws them."""
+        each, in two columns."""
         numbers = list(sections)
         title = "Basket report"
         if len(chosen) < len(sections):

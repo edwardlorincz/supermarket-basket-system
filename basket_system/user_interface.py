@@ -4,7 +4,7 @@ UserInterface is the router. It makes the eight pages once, handing each
 only the objects it needs, sets up what the pages remember between
 clicks, draws the top bar, and runs the page the user picks by calling
 its draw(). The pages themselves are in the pages folder, one class per
-page (build log entries 180 to 182).
+page.
 
 The top bar has Overview on its own; Statistics, Item links and SQL
 queries under Analyse, which only read; Records and Dataset under Manage
@@ -54,8 +54,7 @@ class UserInterface:
     FIRST_PAGE = "Overview"
 
     # The logo in the top bar's corner: the basket mark on a green tile,
-    # "Basket Insights" and "Supermarket basket analytics" (build note
-    # 14).
+    # "Basket Insights" and "Supermarket basket analytics".
     LOGO = os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
         "static", "logo.svg",
@@ -79,7 +78,7 @@ class UserInterface:
         "vertical-align: -0.2em; font-weight: 400; }"
     )
 
-    # The shared look the theme file cannot set (build notes 11 to 16):
+    # The shared look the theme file cannot set:
     # large page titles, white boxes with rounded corners, the Overview's
     # finding cards, section headings and cream side panels. Boxes are
     # found by the key each page gives them, which starts "bi-box-".
@@ -101,7 +100,7 @@ h1 { font-size: 56px !important; letter-spacing: -0.035em;
 .bi-k { font-size: 12px; font-weight: 700; letter-spacing: .08em;
      text-transform: uppercase; color: #5E655F; }
 [data-testid="stMetricValue"] div { font-weight: 800; letter-spacing: -.02em; }
-/* The finding cards' sizes, as the mockup (build log entry 285). */
+/* The finding cards' sizes. */
 .bi-big { font-size: 62px; font-weight: 800; letter-spacing: -.04em;
      margin: 14px 0 0; line-height: .95; color: #1F2A24; }
 .bi-say { color: #1F2A24; font-size: 16px; font-weight: 600;
@@ -138,10 +137,9 @@ h1 { font-size: 56px !important; letter-spacing: -0.035em;
 /* The scrollbar takes room on the right of the page's scrolling area,
    which pushed the boxes about 5 px left of the top bar (which spans the
    whole window). The same room is kept on the left too, so the boxes and
-   the bar share one middle line whatever the scrollbar's width (build
-   log entry 286). */
+   the bar share one middle line whatever the scrollbar's width. */
 [data-testid="stMain"] { scrollbar-gutter: stable both-edges; }
-/* The page: 1240 px wide at most, in the middle, as in the mockups. */
+/* The page: 1240 px wide at most, in the middle. */
 [data-testid="stMainBlockContainer"] { max-width: 1240px;
      padding-left: 28px !important; padding-right: 28px !important;
      margin: 0 auto; }
@@ -218,7 +216,7 @@ header[data-testid="stHeader"] { background: transparent !important;
 [class*="st-key-bi-box-"] [data-testid="stDownloadButton"] button {
      min-height: 0; padding: 6px 13px; border-radius: 999px;
      border: 1px solid #E6DFD0; background: #FFFFFF; }
-/* As every mockup draws them: "↓ CSV", 32 pixels tall, no icon. */
+/* The CSV buttons: "↓ CSV", 32 pixels tall, no icon. */
 [class*="st-key-bi-box-"] [data-testid="stDownloadButton"]
      button[kind="secondary"] { height: 32px !important;
      padding: 0 13px !important; gap: 0; }
@@ -301,12 +299,12 @@ header[data-testid="stHeader"] { background: transparent !important;
 .st-key-bi-links-search { height: 0; overflow: visible; position: relative;
      z-index: 3; }
 /* The empty holder adds a gap of its own: the tabs go up by it, 14
-   pixels under the line above as the mockup. */
+   pixels under the line above. */
 [data-testid="stLayoutWrapper"]:has(> .st-key-bi-links-search)
      + [data-testid="stTabs"] { margin-top: -18px; }
 .st-key-bi-links-search > div { position: absolute; right: 0; top: -2px;
      width: 360px !important; }
-/* Search boxes: white, rounded, as in the mockup. */
+/* Search boxes: white, rounded. */
 .st-key-links_search [data-baseweb="select"] > div {
      background: #FFFFFF; border: 2px solid #E6DFD0; border-radius: 999px;
      min-height: 44px; padding-left: 8px; }
@@ -345,7 +343,7 @@ header[data-testid="stHeader"] { background: transparent !important;
      background-color: #FBF8F1 !important; padding: 12px 14px 12px 58px;
      background-repeat: no-repeat; background-attachment: local;
      background-position: 0 0; }
-/* The query box as the mockup: cream, a light edge, 14-pixel corners. */
+/* The query box: cream, a light edge, 14-pixel corners. */
 .st-key-sql_text [data-baseweb="textarea"] { border: 1px solid #E6DFD0;
      border-radius: 14px; background: #FBF8F1; }
 .bi-sql-ctx { font-size: 14px; line-height: 17px; margin: -4px 0 0; }
@@ -410,7 +408,7 @@ div[data-testid="stPopoverBody"] [data-testid="stRadio"]
 div[data-testid="stPopoverBody"] [data-testid="stRadio"]
      label:has(input:checked) p {
      color: #2F6B3F; font-weight: 700; }
-/* Find a query: the mockup's search pop-up. A white panel, the search
+/* Find a query: the search pop-up. A white panel, the search
    on top over a line, the list on the left as plain rows (the chosen
    one cream), the preview on the right. */
 div[role="dialog"]:has(.st-key-bi-finder) { background: #FFFFFF;
@@ -488,7 +486,7 @@ div[role="dialog"]:has(.st-key-bi-finder) > div:nth-child(2) {
 [class*="st-key-bi-box-"] [data-testid="stNumberInputContainer"] >
      div:first-child > div
      { height: 28px; display: flex; align-items: center; }
-/* Tables as the mockup draws them: plain, on the white section. */
+/* Tables: plain, on the white section. */
 .bi-tablebox { margin-top: 6px; border-top: 1px solid #E6DFD0;
      padding-top: 8px; }
 .bi-halves { display: grid; grid-template-columns: 1fr 1fr; gap: 36px;
@@ -518,7 +516,7 @@ div[role="dialog"]:has(.st-key-bi-finder) > div:nth-child(2) {
 [data-baseweb="tab-list"] button[aria-selected="true"] p { color: #FFFFFF; }
 [data-baseweb="tab-highlight"], [data-baseweb="tab-border"] {
      display: none; }
-/* Records: the baskets as plain rows (build log entry 267). Columns
+/* Records: the baskets as plain rows. Columns
    line up through a grid; only a line under each row; the items as
    chips; a hidden button over each row makes all of it clickable. */
 .bi-rec { display: grid;
@@ -562,7 +560,7 @@ div[role="dialog"]:has(.st-key-bi-finder) > div:nth-child(2) {
 .st-key-records_close button [data-testid="stMarkdownContainer"],
 .st-key-form_close button [data-testid="stMarkdownContainer"] {
      display: none; }
-/* The Add / Update form in the side panel (build note 20): white
+/* The Add / Update form in the side panel: white
    fields on the cream, the ✕ in the top right corner. */
 .st-key-bi-sidebox-form { position: relative; padding: 20px !important; }
 .st-key-form_close { position: absolute; top: 14px; right: 14px; z-index: 2;
@@ -603,7 +601,7 @@ div[role="dialog"]:has(.st-key-bi-finder) > div:nth-child(2) {
 .st-key-records_confirm_delete button p { white-space: nowrap; }
 .st-key-records_cancel_delete button { border-radius: 999px;
      background: #FFFFFF; padding: 6px 16px; }
-/* Dataset (build log entry 269): the line under the title, the four
+/* Dataset: the line under the title, the four
    steps with arrows, the proof line, the numbered rules, the Details
    switch and the question panel at the top. */
 .bi-context { font-size: 13px; color: #5E655F; margin: 0 0 4px; }
@@ -647,7 +645,7 @@ div[role="dialog"]:has(.st-key-bi-finder) > div:nth-child(2) {
 .st-key-dataset_load_button [data-testid="stIconMaterial"],
 .st-key-dataset_reset_button [data-testid="stIconMaterial"] {
      font-size: 15px; }
-/* Dataset's switch: each count in a small bubble, as the mockup. */
+/* Dataset's switch: each count in a small bubble. */
 .st-key-dataset_details label p span { background: rgba(31,42,36,.08)
      !important; color: inherit !important; border-radius: 999px;
      padding: 0 7px; font-size: 12px; margin-left: 4px; }
@@ -658,9 +656,8 @@ div[role="dialog"]:has(.st-key-bi-finder) > div:nth-child(2) {
 .bi-none span { display: inline-flex; width: 26px; height: 26px;
      border-radius: 50%; background: #E3F0E5; color: #1E4D2B;
      align-items: center; justify-content: center; font-weight: 800; }
-/* Export (build log entry 270): the report preview as a sheet in two
+/* Export: the report preview as a sheet in two
    columns, the In the file list, and the two AI file cards. */
-/* The sheet as the mockup (build log entry 293). */
 .bi-sheet { border: 1px solid #E6DFD0; border-radius: 16px;
      padding: 22px 24px 24px; }
 .bi-sheet-h { display: flex; justify-content: space-between;
@@ -714,7 +711,7 @@ div[role="dialog"]:has(.st-key-bi-finder) > div:nth-child(2) {
 [class*="st-key-bi-ai-card-"] [data-testid="stDownloadButton"] button {
      background: #FFFFFF; border-radius: 999px; min-height: 0;
      padding: 5px 13px; }
-/* The AI cards keep the bigger CSV button with its icon, as the mockup. */
+/* The AI cards keep the bigger CSV button with its icon. */
 [class*="st-key-bi-ai-card-"] [data-testid="stDownloadButton"]
      button[kind="secondary"] { height: 36px !important;
      padding: 0 14px !important; gap: 6px; }
@@ -737,7 +734,7 @@ div[role="dialog"]:has(.st-key-bi-finder) > div:nth-child(2) {
      font-weight: 700; color: #2F6B3F; }
 [class*="st-key-bi-export-group-"] button,
 .st-key-bi-export-top button { min-height: 0; padding: 0; }
-/* The Export Filters list, roomy like the log's (build log entry 273):
+/* The Export Filters list, roomy like the log's:
    a line under the top row, each group heading and section on its own
    airy row, the row count at the right edge, level with the name. */
 div[data-testid="stPopoverBody"]:has([class*="st-key-bi-export-tick-"]) {
@@ -763,10 +760,10 @@ div[data-testid="stPopoverBody"]:has([class*="st-key-bi-export-tick-"])
 .st-key-bi-export-chips button { border-radius: 999px; min-height: 0;
      padding: 4px 12px; background: #FFFFFF; }
 .st-key-bi-export-chips button p { font-size: 13px; }
-/* Activity log (build log entry 271): the day headings, the rows (each
+/* Activity log: the day headings, the rows (each
    clickable through a hidden button, as on Records), the period switch
    and search, and the chosen entry's panel. */
-/* As the mockup (build log entry 294): each day's name in capitals with
+/* Each day's name in capitals with
    its date and a line running to the right; rows 35 pixels tall. */
 .bi-log-day { display: flex; align-items: center; gap: 12px;
      margin: 18px 0 6px; font-weight: 800; font-size: 12px;
@@ -812,7 +809,7 @@ div[data-testid="stPopoverBody"]:has([class*="st-key-bi-export-tick-"])
 .st-key-log_period [role="radiogroup"] > label:has(input:checked) p {
      color: #FFFFFF; }
 /* The log's search: one cream pill, the magnifier inside it on the
-   left, wide enough for the whole hint (as the mockup). */
+   left, wide enough for the whole hint. */
 .st-key-bi-controls-log { flex-wrap: nowrap !important; }
 .st-key-bi-controls-log > .st-key-log_search { width: 300px !important;
      flex: 0 0 300px !important; }
@@ -847,7 +844,7 @@ div[data-testid="stPopoverBody"]:has([class*="st-key-bi-export-tick-"])
 .st-key-bi-log-top button p { font-size: 12px !important; font-weight: 700;
      color: #2F6B3F; }
 .st-key-bi-log-top button { min-height: 0; padding: 0; }
-/* The log's Filters list, roomy as in the mockup: 300 px wide, a line
+/* The log's Filters list, roomy: 300 px wide, a line
    under "Show only", each kind on its own airy row with its count at the
    right edge. */
 div[data-testid="stPopoverBody"]:has([class*="st-key-bi-log-tick-"]) {
@@ -868,9 +865,9 @@ div[data-testid="stPopoverBody"]:has([class*="st-key-bi-log-tick-"])
 [class*="st-key-bi-log-tick-"] > div:last-child,
 [class*="st-key-bi-log-tick-"] > div:last-child > div {
      height: auto !important; min-height: 24px; }
-/* The title row's buttons, as the mockup draws them (build log entry
-   277): pills with bold words. Filters is white with a thin edge, a thin
-   outline funnel (the mockup's own drawing: Streamlit's icon font fills
+/* The title row's buttons:
+   pills with bold words. Filters is white with a thin edge, a thin
+   outline funnel (its own drawing: Streamlit's icon font fills
    the funnel in black) and no arrow; the green main buttons are pills. */
 button[data-testid="stBaseButton-primary"],
 [data-testid="stDownloadButton"] button[kind="primary"] {
@@ -900,13 +897,13 @@ l-6 8v5l-4 2v-7z'/%3E%3C/svg%3E") center / 13px 13px
 [data-testid="stPopoverButton"]:has([data-testid="stIconMaterial"])
      > div:last-child:not(:has(p)) { display: none; }
 /* The funnel's holder: only as wide as the funnel, so it sits 7 px from
-   the word, as in the mockup. */
+   the word. */
 [data-testid="stPopoverButton"]:has([data-testid="stIconMaterial"])
      > span:first-child, [data-testid="stPopoverButton"]:has(
      [data-testid="stIconMaterial"]) span:has(> [data-testid="stIconMaterial"])
      { width: 13px !important; min-width: 0 !important;
      margin: 0 !important; }
-/* The title row's buttons sit 8 px apart, as in the mockup, each icon
+/* The title row's buttons sit 8 px apart, each icon
    6 px from its words. */
 [data-testid="stHorizontalBlock"]:has(h1) button
      span:has(> [data-testid="stIconMaterial"]) {
@@ -914,10 +911,10 @@ l-6 8v5l-4 2v-7z'/%3E%3C/svg%3E") center / 13px 13px
 [data-testid="stHorizontalBlock"]:has(h1) button
      [data-testid="stIconMaterial"] { width: 16px !important;
      margin: 0 !important; }
-/* The Records panel 12 px under the switch and search, as the mockup. */
+/* The Records panel 12 px under the switch and search. */
 .st-key-bi-records-row { margin-bottom: -5px !important; }
 .bi-rec-head > span { line-height: 16px; }
-/* Sorting by a heading (build log entry 291): the arrow after each one,
+/* Sorting by a heading: the arrow after each one,
    the one in use in dark ink, and a button that cannot be seen over each
    heading that sorts. */
 .bi-rec-head i { font-style: normal; margin-left: 4px; color: #9A9384;
@@ -934,7 +931,7 @@ l-6 8v5l-4 2v-7z'/%3E%3C/svg%3E") center / 13px 13px
 .bi-context { line-height: 17px; }
 [data-testid="stHorizontalBlock"]:has(h1) [data-testid="stHorizontalBlock"] {
      gap: 8px !important; }
-/* Two pill sizes, as the mockup (build log entries 280 and 283). On the
+/* Two pill sizes. On the
    page itself (the tabs, the Baskets / Basket lines switch and the two
    searches) a pill is 45 px tall with 4 px inside, so the green pill in
    it is 37 px. Inside a panel (Rows to show, the basket range, CSV, the
@@ -951,7 +948,7 @@ l-6 8v5l-4 2v-7z'/%3E%3C/svg%3E") center / 13px 13px
      height: 37px !important; min-height: 0 !important; display: flex;
      align-items: center; padding: 0 20px !important;
      box-sizing: border-box; }
-/* 14 pixels from the tabs to the box under them, as the mockups (the
+/* 14 pixels from the tabs to the box under them (the
    tabs' own gap of 16 pixels is taken back). */
 [data-baseweb="tab-list"] { margin-bottom: -2px; }
 .st-key-log_period [role="radiogroup"],
@@ -987,8 +984,8 @@ l-6 8v5l-4 2v-7z'/%3E%3C/svg%3E") center / 13px 13px
      height: 46px !important; min-height: 46px !important;
      box-sizing: border-box; border: 2px solid #E6DFD0 !important;
      border-radius: 999px !important; }
-/* The Item links and Records searches, as the mockup (build log entry
-   281): the magnifier inside on the left, the hint in a darker grey and
+/* The Item links and Records searches:
+   the magnifier inside on the left, the hint in a darker grey and
    semibold, and no arrow on the right (the list still opens on a click). */
 .st-key-links_search [data-baseweb="select"] > div,
 .st-key-records_search [data-baseweb="select"] > div {
@@ -1010,7 +1007,7 @@ rg/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235E655F' stroke-width='\
 .st-key-links_search [data-baseweb="select"] input,
 .st-key-records_search [data-baseweb="select"] input {
      color: #1F2A24 !important; font-weight: 600; }
-/* Charts drawn as the mockup (build log entry 287): ranking bars with
+/* Charts: ranking bars with
    the name on the left and the count after the bar; columns on faint
    lines with a name under each and, for sizes, the value above. A button
    that cannot be seen covers each bar, so a click anywhere on it chooses
@@ -1054,19 +1051,19 @@ rg/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235E655F' stroke-width='\
 [class*="st-key-bi-col-"] > div:has(button) button {
      width: 100% !important; height: 100% !important; opacity: 0;
      cursor: pointer; }
-/* Open in Item links: a white pill, as the mockup. */
+/* Open in Item links: a white pill. */
 .st-key-bi-pill-link a { background: #FFFFFF; border: 1px solid #E6DFD0;
      border-radius: 999px; padding: 7px 14px !important;
      text-decoration: none !important; }
 .st-key-bi-pill-link a p, .st-key-bi-pill-link a span {
      font-size: 13px !important; font-weight: 700 !important;
      color: #1F2A24 !important; }
-/* The Overview's side panels: a plain grey heading, as the mockup. */
+/* The Overview's side panels: a plain grey heading. */
 .bi-side-h { font-size: 14px; color: #5E655F; }
 .bi-context.bi-right { text-align: right; margin: -10px 0 -2px; }
-/* Table rows as tall as the mockup's (32 pixels): its line spacing. */
+/* Table rows 32 pixels tall: its line spacing. */
 .bi-table td, .bi-table th { line-height: 1.25 !important; }
-/* Item links as the mockup (build log entry 289). */
+/* Item links. */
 .bi-links-ctx { font-size: 14px; line-height: 17px; margin: -4px 0 0; }
 .bi-side p.bi-intro { margin: 6px 0 0; }
 .bi-side p.bi-small { margin-top: 4px; }
@@ -1115,7 +1112,7 @@ rg/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235E655F' stroke-width='\
      font-size: 15px; }
 .st-key-links_back button:hover { border-color: #2F6B3F; color: #1F2A24; }
 .st-key-links_back button p { font-size: 13.5px; font-weight: 700; }
-/* How the item graph works: a white fold, as the mockup. */
+/* How the item graph works: a white fold. */
 .st-key-bi-links-how [data-testid="stExpander"] details {
      background: #FFFFFF; border: 0; border-radius: 22px; }
 .st-key-bi-links-how [data-testid="stExpander"] summary {
@@ -1125,16 +1122,16 @@ rg/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235E655F' stroke-width='\
 .st-key-bi-links-how [data-testid="stExpanderDetails"] {
      padding: 16px 22px 16px !important; }
 .st-key-bi-links-how .bi-text { color: #5E655F; font-size: 14px; }
-/* The Activity switch: the chosen view in leaf green, as the mockup. */
+/* The Activity switch: the chosen view in leaf green. */
 .st-key-activity_view [role="radiogroup"] > label:has(input:checked) {
      background: #2F6B3F !important; }
 .bi-side p { font-size: 14px; line-height: 1.45; margin: 0; }
-/* The Overview's side panels are 279 px wide, a pixel under the mockup's
-   280, which wrapped "more likely than in an average basket"; the right
-   padding gives that pixel back. */
+/* The Overview's side panels are 279 px wide, because 280
+   wrapped "more likely than in an average basket"; the right
+   padding allows for that pixel. */
 [class*="st-key-bi-box-"] .bi-side { padding-right: 16px; }
 .bi-side p.bi-hint { font-size: 12.5px; }
-/* The Overview's five totals as the mockup's tiles. */
+/* The Overview's five totals as tiles. */
 .bi-tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px;
      margin-top: 8px; }
 .bi-tile { background: #FFFFFF; border-radius: 20px; padding: 16px 18px;
@@ -1313,8 +1310,8 @@ rg/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235E655F' stroke-width='\
 
     def _current_menu_style(self, title):
         """Return the CSS that marks the menu holding the page open, such
-        as Manage data on Records, as the mockup does: dark words on a
-        soft cream pill (build log entry 283). Streamlit marks only a page
+        as Manage data on Records: dark words on a
+        soft cream pill. Streamlit marks only a page
         with no menu (Overview) as the one open. Empty for such a page."""
         place = 0
         for heading, titles in self.PAGE_GROUPS:

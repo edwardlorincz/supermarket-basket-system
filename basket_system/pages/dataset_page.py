@@ -4,8 +4,7 @@ DatasetPage shows what cleaning the file found and offers to reset the
 database to the file. It also does the loading itself, which UserInterface
 asks for once when the program opens (start_up). A different file can be
 loaded once from the page; it replaces the baskets, but the dataset file
-in settings.ini stays the program's dataset, and a reset goes back to it
-(build log entry 210).
+in settings.ini stays the program's dataset, and a reset goes back to it.
 """
 
 import os
@@ -237,9 +236,7 @@ class DatasetPage(Page):
         """Show what cleaning the dataset file found, and the two ways to
         change the data: Load a different file and Reset to dataset file.
 
-        Redesigned in build log entry 269 from the agreed mockup (build
-        notes 23 and 24). Look only: loading, resetting and cleaning work
-        as before. Both buttons sit in the title row; each asks first in
+        Both buttons sit in the title row; each asks first in
         a white panel at the top of the page.
         """
         file_name = os.path.basename(self._settings.dataset_path)
@@ -301,7 +298,7 @@ class DatasetPage(Page):
 
     def _context_line(self, file_name, report):
         """Return the line under the title: the file, when it was last
-        loaded, and whether every row was used (build note 23)."""
+        loaded, and whether every row was used."""
         line = ('<p class="bi-context"><b>' + self._name(file_name)
                 + '</b> · ' + self._name(self._last_loaded()))
         if report is not None:
@@ -470,8 +467,8 @@ class DatasetPage(Page):
         return "Last loaded: " + self._shown_time(when)
 
     def _show_verdict(self, report):
-        """Say what just happened, once, straight after a load or reset
-        (build note 23); and, on every visit, that rows were left out,
+        """Say what just happened, once, straight after a load or reset;
+        and, on every visit, that rows were left out,
         since they still need fixing in the file."""
         just = st.session_state.get("just_loaded")
         if just is not None:
@@ -572,7 +569,7 @@ class DatasetPage(Page):
                 st.radio("Details", [self.NAMES, self.LEFT_OUT],
                          horizontal=True, key="dataset_details",
                          label_visibility="collapsed",
-                         # The count in a small bubble, as the mockup
+                         # The count in a small bubble
                          # (Streamlit draws :gray-background[...] as a
                          # span, which the page's style rounds).
                          format_func=lambda option: (

@@ -7,9 +7,8 @@ writes no SQL.
 
 The charts are drawn with Altair, the chart library Streamlit itself
 uses, so that hovering over a bar or point shows more about it. Altair
-is beyond the lecture materials, which teach matplotlib; agreed as an
-exception because a matplotlib chart in a web page is a still picture
-(build log entry 97).
+is beyond the lecture materials, which teach matplotlib; it is a
+declared exception because a matplotlib chart in a web page is a still picture.
 """
 
 import math
@@ -29,7 +28,7 @@ class VisualisationService:
     items charts."""
 
     # The colours the charts set themselves; the background, text and
-    # grid come from the page's light theme (build note 11). Leaf green
+    # grid come from the page's light theme. Leaf green
     # is the one brand colour; amber is used only for the second thing
     # in a comparison, such as the later year.
     COLOURS = {
@@ -43,7 +42,7 @@ class VisualisationService:
     }
 
     # How strongly the bars that are not chosen are faded, once a bar
-    # has been clicked (build notes 6 to 8).
+    # has been clicked.
     FADED = 0.3
 
     # The name under which a clicked bar is reported to the page.
@@ -205,7 +204,7 @@ class VisualisationService:
         ).encode(x=month_axis, tooltip=hover)
         return self._finish(line + column, self.HEIGHT)
 
-    # The Overview's charts (build log entry 251). Each is clickable
+    # The Overview's charts. Each is clickable
     # where it lists things: a click reports the clicked "Label", and
     # the page draws the chart again with that bar chosen and the rest
     # faded. Streamlit cannot report clicks on a chart made of layers,
@@ -280,7 +279,7 @@ class VisualisationService:
     def overview_sizes_chart(self, per_size, selected=None):
         """Return upright bars of how many baskets have each size, each
         named with its size, such as "2 items"; the share is in the hover
-        box and the page's side panel (build note 4).
+        box and the page's side panel.
         A click reports the size as "Label" (text, such as "2")."""
         data = []
         for row in per_size:
@@ -349,7 +348,7 @@ class VisualisationService:
         months = []
         for name in Filter.MONTHS:
             months.append(name)
-        # As the mockup (build log entry 287): no numbers up the side and
+        # No numbers up the side and
         # no key (the side panel names the years), points with a white
         # edge, the months' first three letters underneath.
         chart = alt.Chart(alt.Data(values=lines)).mark_line(
@@ -625,7 +624,7 @@ class VisualisationService:
     def _finish(self, chart, height):
         """Give a chart its height and its trimmed corner menu, and a
         see-through background, so it takes the colour of the white box
-        it sits in rather than the cream page (build note 11)."""
+        it sits in rather than the cream page."""
         return chart.properties(height=height, usermeta=self.MENU,
                                 background="transparent")
 

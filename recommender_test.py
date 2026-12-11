@@ -42,11 +42,9 @@ The results are printed as a table and drawn as a bar chart, saved in
 the deliverables folder, which is made if it is not there.
 Horizontal bars (barh) are used in
 the CUDA and GPU programming tutorial notebook; plt.savefig is beyond
-the lecture materials, the same agreed exception as timing.py (build
-log entry 132).
+the lecture materials, the same declared exception as timing.py.
 
-This script is for the report only; the program does not use it
-(build log entries 193 and 194).
+This script is for the report only; the program does not use it.
 """
 
 import os

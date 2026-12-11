@@ -6,8 +6,7 @@ timing.py measures single algorithms against slower ways of doing the
 same job. This script asks a different question: how does each stage of
 the program itself grow when there are 2, 5 and 10 times as many rows?
 It is for the report's scalability discussion (section 9), so the
-answer rests on measured numbers rather than guesses (build log entry
-297).
+answer rests on measured numbers rather than guesses.
 
 The dataset is copied, as timing.py does (copied_records): each extra
 copy has its own member numbers, its dates moved on four years and its
@@ -37,8 +36,8 @@ several seconds, so one run is enough to see the growth):
 
 The times are printed as a table with how many times longer each stage
 took at 10 copies than at 1, then drawn as a chart; both are saved in
-the deliverables folder (plt.savefig is agreed as an exception for the
-timing scripts, build log entry 132). This script is for the report
+the deliverables folder (plt.savefig is declared as an exception for the
+timing scripts). This script is for the report
 only; the program does not use it.
 """
 

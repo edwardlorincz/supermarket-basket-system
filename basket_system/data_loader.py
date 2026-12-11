@@ -66,7 +66,7 @@ class DataLoader:
                     # line, because the reader does not hand those out.
                     # (line_num and csv.Error, below, are from the csv
                     # module's own documentation, not the lecture
-                    # materials; build log entry 196.)
+                    # materials.)
                     line = reader.line_num
                     self._rows_read += 1
 

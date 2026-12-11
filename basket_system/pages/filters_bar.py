@@ -3,7 +3,7 @@
 FiltersBar draws two things a page places: a Filters button for the
 page's title row, which opens the filter fields, and a row of chips
 under the title, one for each filter applied, each removing just its
-own filter (build log entries 184 and 185). It checks the fields with
+own filter. It checks the fields with
 InputValidator and keeps the chosen Filter in the session, so all
 three pages follow it.
 """

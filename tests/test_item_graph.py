@@ -2,8 +2,8 @@
 
 Run from the Project folder with:  python -m unittest
 
-These tests were written from the agreed specification (build log entry
-105) before the graph was written. The graph is an undirected graph on
+These tests were written from the agreed specification
+before the graph was written. The graph is an undirected graph on
 an adjacency list, as in the graphs tutorial: each item is a node, and
 the weight of the edge between two items is how many baskets hold both.
 """

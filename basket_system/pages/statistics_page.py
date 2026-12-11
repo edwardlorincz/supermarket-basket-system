@@ -1,8 +1,7 @@
 """The Statistics page: four tabs of statistics (Items, Members, Baskets,
 Activity), all following the Filters bar.
 
-Redesigned in build log entry 256 from the agreed mockup (build note
-13). Every statistic is a white section like the Overview's: a grey
+Every statistic is a white section like the Overview's: a grey
 label, a title and pill controls on the right, the chart beside a cream
 side panel, and the table under them, split into two halves when it is
 long. One rule runs through the whole page: clicking a bar chooses it
@@ -51,8 +50,8 @@ class StatisticsPage(Page):
     TREE_LEVELS_SHOWN = 5
 
     def _panel(self, *args, **kwargs):
-        """Return a side panel with its heading in plain grey words, as
-        the Statistics mockup draws them (build log entry 288)."""
+        """Return a side panel with its heading in plain grey
+        words."""
         kwargs.setdefault("plain", True)
         return super()._panel(*args, **kwargs)
 
@@ -87,7 +86,7 @@ class StatisticsPage(Page):
                        + self._count(totals["baskets"], "basket") + " "
                        + self._what(basket_filter) + ", from "
                        + self._count(totals["members"], "member"))
-        # On the right, under Filters, as the mockup.
+        # On the right, under Filters.
         st.html('<p class="bi-context bi-right">' + self._name(context)
                 + '</p>')
 
@@ -112,7 +111,7 @@ class StatisticsPage(Page):
         reason = self._input_validator_reason(fewest, most)
         everything = self._algorithm_service.all_items(basket_filter)
         # The filtered item would be in every basket counted, so it is
-        # left out of the lists (build note 13).
+        # left out of the lists.
         item = basket_filter.item
         listed = 0
         for row in everything:
@@ -187,7 +186,7 @@ class StatisticsPage(Page):
                 [], ""))
 
     def _on_screen(self, table):
-        """Return an item table as the mockup shows it, without the
+        """Return an item table without the
         Quantity column (the CSV file keeps it)."""
         shown = []
         for row in table:
@@ -199,12 +198,12 @@ class StatisticsPage(Page):
         return shown
 
     # Items bought in fewer baskets than this are counted in the least
-    # purchased panel, as the mockup's "Items in under 10 baskets".
+    # purchased panel: "Items in under 10 baskets".
     FEW = 10
 
     def _least_side(self, rows, everything, fewest, most, item):
-        """Return the side panel for the least purchased items, as the
-        mockup: the smallest count and the items that have it, and how
+        """Return the side panel for the least purchased items:
+        the smallest count and the items that have it, and how
         many items are in under 10 baskets."""
         smallest = rows[0]["baskets"]
         names = sorted([row["item"] for row in rows
@@ -278,7 +277,7 @@ class StatisticsPage(Page):
 
     def _item_table(self, rows, basket_filter, totals):
         """Return item rows as table rows. With an item filter the
-        columns say what is counted (build note 13): baskets with both
+        columns say what is counted: baskets with both
         items, their share of the filtered item's baskets, and the item's
         share of every basket."""
         table = []
@@ -384,7 +383,7 @@ class StatisticsPage(Page):
 
     def _how_the_ranking_works(self, result):
         """Explain the search tree and draw its top levels, using the
-        tree just built (the mockup's drawing)."""
+        tree just built."""
         fewest = "the fewest possible"
         if result["height"] != result["best_height"]:
             fewest = "the fewest possible is " + str(result["best_height"])
@@ -765,8 +764,8 @@ class StatisticsPage(Page):
 
     # The Activity tab
 
-    # The Activity tab's three views, as the mockup: one section with a
-    # switch (build log entry 288).
+    # The Activity tab's three views: one section with a
+    # switch.
     VIEWS = ["Month", "Day", "Compare years"]
 
     def _activity_tab(self, basket_filter, totals):
@@ -797,7 +796,7 @@ class StatisticsPage(Page):
 
     def _activity_months(self, basket_filter, controls):
         """Baskets per month: each year's months in its own colour, the
-        first year green and the last amber, as the mockup."""
+        first year green and the last amber."""
         months = self._basket_analytics.activity(basket_filter,
                                                  BasketAnalytics.MONTH)
         table = []
@@ -908,7 +907,7 @@ class StatisticsPage(Page):
         return Filter.MONTHS[int(month[5:7]) - 1][:3] + " " + month[:4]
 
     def _month_under(self, month):
-        """Return the name under a month's column, as the mockup: "Jan '14"
+        """Return the name under a month's column: "Jan '14"
         for each January, the first three letters for April, July and
         October, nothing for the rest."""
         number = int(month[5:7])
@@ -1015,7 +1014,7 @@ class StatisticsPage(Page):
         """Show "Bought in [ ] to [ ] baskets" with a Clear button while a
         range is set. The two boxes are the same items_fewest and
         items_most as before, checked by InputValidator."""
-        # One cream pill that reads as a sentence (build note 13).
+        # One cream pill that reads as a sentence.
         with st.container(horizontal=True, vertical_alignment="center",
                           key="bi-range", gap="small"):
             st.number_input("Bought in", value=None, min_value=1, step=1,

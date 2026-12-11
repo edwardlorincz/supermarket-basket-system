@@ -6,8 +6,7 @@ Four experiments, each at growing sizes, timed with time.time() as the
 algorithms lecture shows, repeated and averaged. The times are printed
 as a table and drawn as a chart; both are saved in the deliverables
 folder, which is made if it is not there (plt.savefig is beyond the
-lecture materials; agreed as an exception for this script, build log
-entry 132).
+lecture materials; declared as an exception for this script).
 
 1. Merging repeated rows. DataCleaner.clean, the program's own code,
    finds each (member, date, item) in a dictionary: one look-up per row,
@@ -38,7 +37,7 @@ entry 132).
    table without the UNIQUE rule. SQLite's own account of each search
    (EXPLAIN QUERY PLAN) is printed, naming the index it used. (DROP
    INDEX and EXPLAIN QUERY PLAN are beyond the lecture materials and
-   used only here; build log entry 208.)
+   used only here.)
 
 This script is for the report only; the program does not use it.
 """
@@ -79,8 +78,8 @@ SEARCH_ITEM = "whole milk"
 CHART = os.path.join("deliverables", "timing-chart.png")
 # Everything printed is also saved here, so the results are kept.
 RESULTS = os.path.join("deliverables", "timing-results.txt")
-# The chart is drawn in the program's own colours (build log entries 148
-# and 178): the program's way in blue, the slower way in amber.
+# The chart is drawn in the program's own colours:
+# the program's way in blue, the slower way in amber.
 PROGRAM_COLOUR = "#4D8DFF"
 SLOWER_COLOUR = "#F5A524"
 # A third line, where a chart compares three ways: grey.

@@ -61,7 +61,7 @@ class DatabaseManager:
     # and nothing for anything else. IS, not =, so that "nothing" is a
     # refusal and not let through. InputValidator checks every date
     # first; this is the second lock. (date() is beyond the lecture
-    # materials; build log entry 206.)
+    # materials.)
     CREATE_TRANSACTIONS = """
         CREATE TABLE IF NOT EXISTS "transactions" (
             "id"            INTEGER NOT NULL,

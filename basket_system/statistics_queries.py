@@ -7,7 +7,7 @@ _chosen_baskets), so every filter works on every summary. It only
 reads; saving and changing baskets is BasketRepository's work.
 
 These queries were part of BasketRepository until that class grew too
-long for one job. They moved here unchanged (build log entry 191).
+long for one job.
 """
 
 from basket_system.basket_store import BasketStore
