@@ -370,7 +370,7 @@ class StatisticsPage(Page):
                 ("Members who bought it", self._number(buyers))]
         if buyers > 0:
             rows.append(("Bought it again", self._number(again) + " · "
-                         + self._percent(again, buyers, 0)))
+                         + self._percent(again, buyers)))
         if len(together) > 0:
             rows.append(("", None))
             rows.append(("Most often bought with", None))

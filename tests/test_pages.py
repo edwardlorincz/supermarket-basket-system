@@ -531,6 +531,8 @@ class TestStatisticsSections(PageTestCase):
         self.no_errors(app)
         text = self.html(app)
         self.assertTrue("1 of 167" in text)
+        # The return rate to one decimal place, as on the Overview.
+        self.assertTrue("459 · 25.7%" in text)
         # The three items it is most often bought with, as rows, and
         # the buttons inside the same cream box.
         self.assertTrue('<div class="bi-sub">Most often bought with</div>'
