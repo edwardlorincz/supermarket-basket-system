@@ -547,6 +547,9 @@ class TestStatisticsSections(PageTestCase):
         self.assertTrue("Showing only the 2,363 baskets that contain whole "
                         "milk, from 1,786 members" in self.html(app))
         self.assertTrue(">Bought with whole milk<" in self.html(app))
+        # Salad dressing is in 6 of 14,963 baskets: "under 0.1%" in the
+        # share of all baskets, as on the unfiltered tab, never "0.0%".
+        self.assertFalse("0.0%" in self.html(app))
 
     def test_a_chosen_member_can_filter_the_page(self):
         app = self.open("Statistics")

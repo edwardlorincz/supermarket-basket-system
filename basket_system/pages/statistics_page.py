@@ -289,8 +289,10 @@ class StatisticsPage(Page):
                     Filter())["per_size"]:
                 all_baskets = all_baskets + row["baskets"]
             for row in self._algorithm_service.all_items(Filter()):
-                every[row["item"]] = self._percent(row["baskets"],
-                                                   all_baskets)
+                # The same wording as the other column, so an item in
+                # fewer than 1 in 1,000 baskets reads "under 0.1%".
+                every[row["item"]] = self._visualisation_service.share_text(
+                    round(row["baskets"] * 100 / all_baskets, 1))
         for row in rows:
             share = self._visualisation_service.share_text(row["share"])
             if item is None:
