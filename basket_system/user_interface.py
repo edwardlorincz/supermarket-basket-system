@@ -269,6 +269,16 @@ header[data-testid="stHeader"] { background: transparent !important;
 [class*="st-key-bi-box-"] [data-testid="stNumberInputStepDown"],
 [class*="st-key-bi-box-"] [data-testid="stNumberInputStepUp"] {
      background-color: #FFFFFF !important; }
+/* Minus and plus while pointed at, pressed or just clicked: Streamlit
+   turns the icon white, which vanishes on a white button, so the icon
+   stays dark on a light cream. */
+[data-testid="stNumberInputStepDown"]:hover:not(:disabled),
+[data-testid="stNumberInputStepUp"]:hover:not(:disabled),
+[data-testid="stNumberInputStepDown"]:focus:not(:disabled),
+[data-testid="stNumberInputStepUp"]:focus:not(:disabled),
+[data-testid="stNumberInputStepDown"]:active:not(:disabled),
+[data-testid="stNumberInputStepUp"]:active:not(:disabled) {
+     background-color: #EFE9DC !important; color: #1F2A24 !important; }
 /* Small text buttons in a controls row ("All 167", "Clear"): white
    pills. */
 [class*="st-key-bi-controls-"] [data-testid="stBaseButton-tertiary"] {
