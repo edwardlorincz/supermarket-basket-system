@@ -1094,6 +1094,10 @@ rg/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235E655F' stroke-width='\
      background: #2F6B3F; transition: opacity .15s; }
 .bi-hb .t b { font-size: 13px; font-weight: 700; margin-left: 7px;
      white-space: nowrap; }
+/* A note after the count (the return rate on What members buy again):
+   grey and lighter, so the count still reads first. */
+.bi-hb .t em { font-size: 13px; font-style: normal; font-weight: 500;
+     color: #5E655F; margin-left: 6px; white-space: nowrap; }
 .bi-hb.off .t i { opacity: .3; }
 .bi-hb:hover .t i { opacity: .85; }
 .bi-cb { display: flex; flex-direction: column; cursor: pointer; }

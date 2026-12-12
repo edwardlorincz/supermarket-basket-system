@@ -819,24 +819,38 @@ class OverviewPage(Page):
                                       "CSV")
             chosen = self._picked("overview", "repeat",
                                   [row["item"] for row in shown])
+            rates = self._return_rates(shown)
+            notes = {}
+            for item in rates:
+                notes[item] = "· " + str(round(rates[item], 1)) + "%"
             chart_column, side_column = self._chart_and_side()
             with chart_column:
                 self._ranking_bars("overview", "repeat", [
-                    (row["item"], row["members"]) for row in shown], chosen)
-            side_column.html(self._most_repeated_side(facts, shown, chosen))
+                    (row["item"], row["members"]) for row in shown], chosen,
+                    notes=notes)
+            side_column.html(self._most_repeated_side(facts, shown, chosen,
+                                                      rates))
 
-    def _most_repeated_side(self, facts, shown, chosen):
+    def _return_rates(self, shown):
+        """Return each shown item's return rate: the members who bought it
+        in two or more baskets, as a percentage of all its buyers."""
+        rates = {}
+        for row in shown:
+            buyers = self._basket_analytics.filter_totals(
+                Filter(item=row["item"]))["members"]
+            rates[row["item"]] = row["members"] * 100 / buyers
+        return rates
+
+    def _most_repeated_side(self, facts, shown, chosen, rates):
         """Return the side panel: repeat buyers overall, or the chosen
-        item."""
+        item. rates holds each shown item's return rate."""
         repeats = facts["repeats"]
         members = repeats["members"]
         if chosen is None:
             highest = None
             lowest = None
             for row in shown:
-                buyers = self._basket_analytics.filter_totals(
-                    Filter(item=row["item"]))["members"]
-                rate = (row["members"] * 100 / buyers, row["item"])
+                rate = (rates[row["item"]], row["item"])
                 if highest is None or rate[0] > highest[0]:
                     highest = rate
                 if lowest is None or rate[0] < lowest[0]:
@@ -852,8 +866,9 @@ class OverviewPage(Page):
                      + str(round(highest[0], 1)) + "%"),
                     ("Lowest", self._name(lowest[1]) + " · "
                      + str(round(lowest[0], 1)) + "%")],
-                ["Return rate is the share of an item's buyers who bought "
-                 "it again."],
+                ["Each bar counts the members who came back for an item. "
+                 "The grey figure after it is its return rate: the share of "
+                 "the item's buyers who bought it again."],
                 "Click a bar to see one item.", plain=True)
         bought_again = 0
         for row in shown:
@@ -863,7 +878,7 @@ class OverviewPage(Page):
             Filter(item=chosen))["members"]
         most = self._basket_analytics.most_active_members(
             Filter(item=chosen), 1)[0]["baskets"]
-        rate = bought_again * 100 / buyers
+        rate = rates[chosen]
         return self._panel(
             self._name(chosen), self._number(bought_again),
             self._word(bought_again, "member")

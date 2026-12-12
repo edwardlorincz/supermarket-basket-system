@@ -907,6 +907,10 @@ class TestOverview(PageTestCase):
         self.assertTrue("Based on only 5 baskets" in text)
         # The lift sum adds up: 4.7% / 0.32% = 14.7, not 4.7% / 0.3%.
         self.assertTrue("Lift: 4.7% ÷ 0.32%." in text)
+        # Each repeated item's bar ends with its return rate, so the
+        # lowest rate is not mistaken for the shortest bar.
+        self.assertTrue("· 25.7%" in text)
+        self.assertTrue("· 14.0%" in text)
 
     def test_a_chosen_bar_is_described(self):
         app = self.open("Overview")

@@ -310,30 +310,39 @@ class ScreenPart:
             chosen[chart] = None
         return chosen.get(chart)
 
-    def _ranking_bars(self, store, chart, rows, chosen, label_width=None):
+    def _ranking_bars(self, store, chart, rows, chosen, label_width=None,
+                      notes=None):
         """Draw rows as a ranking: the name on the left,
         the bar, and the count just after it. rows is a list of (name,
         count); the longest bar is the largest count. label_width, in
-        pixels, widens the names' column (for pairs of items)."""
+        pixels, widens the names' column (for pairs of items). notes, if
+        given, maps a name to a short text shown in grey after its count
+        (such as its return rate); the bars are then shortened to leave
+        room for it."""
         width = ""
         if label_width is not None:
             width = (' style="grid-template-columns:' + str(label_width)
                      + 'px 1fr"')
         largest = max([count for name, count in rows] + [1])
+        longest = 87.7 if notes is None else 78
         with st.container(gap=None, key="bi-rank-" + chart):
             for number in range(len(rows)):
                 name, count = rows[number]
                 mark = ""
                 if chosen is not None:
                     mark = " on" if name == chosen else " off"
+                note = ""
+                if notes is not None and name in notes:
+                    note = '<em>' + self._name(notes[name]) + '</em>'
                 with st.container(key="bi-rank-row-" + chart + "-"
                                   + str(number)):
                     st.html('<div class="bi-hb' + mark + '"' + width
                             + '><span class="l">'
                             + self._name(name) + '</span><span class="t">'
                             '<i style="width:' + str(round(
-                                count * 87.7 / largest, 2)) + '%"></i><b>'
-                            + self._number(count) + '</b></span></div>')
+                                count * longest / largest, 2)) + '%"></i><b>'
+                            + self._number(count) + '</b>' + note
+                            + '</span></div>')
                     st.button("Choose " + name, key=store + "_" + chart
                               + "_bar_" + str(number), on_click=self._pick,
                               args=(store, chart, name))
