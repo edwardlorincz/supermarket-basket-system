@@ -896,6 +896,20 @@ l-6 8v5l-4 2v-7z'/%3E%3C/svg%3E") center / 13px 13px
      no-repeat; margin-right: 0 !important; }
 [data-testid="stPopoverButton"]:has([data-testid="stIconMaterial"])
      > div:last-child:not(:has(p)) { display: none; }
+/* The Filters pop-up opens under its button with the two right edges
+   lined up, so it stays inside the page. Streamlit centres it under the
+   button, which left it hanging about 150 px past the page's right edge.
+   The open button is the anchor; the pop-up is fixed to the window so
+   the anchor can be used. Browsers without anchor positioning keep
+   Streamlit's own placement. */
+[aria-expanded="true"]:has(> [data-testid="stPopoverButton"]
+     [data-testid="stIconMaterial"]) { anchor-name: --bi-open-filters; }
+body:has([aria-expanded="true"] > [data-testid="stPopoverButton"]
+     [data-testid="stIconMaterial"]) div[data-testid="stPopoverBody"] {
+     position: fixed !important; position-anchor: --bi-open-filters;
+     left: auto !important; right: anchor(right) !important;
+     top: calc(anchor(bottom) + 8px) !important; margin: 0 !important;
+     transform: none !important; }
 /* The funnel's holder: only as wide as the funnel, so it sits 7 px from
    the word. */
 [data-testid="stPopoverButton"]:has([data-testid="stIconMaterial"])
