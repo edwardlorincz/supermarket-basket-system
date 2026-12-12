@@ -713,9 +713,17 @@ class OverviewPage(Page):
                      + str(second["share"]) + "%")],
                 notes,
                 "Lift: " + str(pair["confidence first to second"]) + "% ÷ "
-                + str(second["share"]) + "%. Above 1 means bought together "
+                + self._exact_share(second["baskets"],
+                                    facts["totals"]["baskets"])
+                + "%. Above 1 means bought together "
                 "more than chance. The Item links page lists every pair.",
                 plain=True))
+
+    def _exact_share(self, part, whole):
+        """Return part as a percentage of whole to two decimal places,
+        so that a small share such as 0.32% is not rounded to 0.3% and
+        the lift sum on the panel adds up."""
+        return "{:.2f}".format(part * 100 / whole)
 
     def _circles(self, pair, first, second):
         """Return the two circles as an SVG drawing: each item's circle
