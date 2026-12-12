@@ -910,6 +910,55 @@ body:has([aria-expanded="true"] > [data-testid="stPopoverButton"]
      left: auto !important; right: anchor(right) !important;
      top: calc(anchor(bottom) + 8px) !important; margin: 0 !important;
      transform: none !important; }
+/* Inside the Filters pop-up: room around the fields, and each field a
+   cream box with a fine border, so it stands out from the white pop-up
+   (white fields with white borders blended into it). Labels in bold, as
+   on the Add basket form; the field being typed in gets a green border.
+   */
+div[data-testid="stPopoverBody"]:has([class*="st-key-filters_"]) {
+     padding: 20px 22px 18px !important; width: 820px;
+     max-width: calc(100vw - 48px);
+     box-shadow: 0 12px 32px -12px rgba(0, 0, 0, .22); }
+div[data-testid="stPopoverBody"]:has([class*="st-key-filters_"])
+     [data-testid="stHorizontalBlock"] { gap: 14px !important; }
+div[data-testid="stPopoverBody"]:has([class*="st-key-filters_"])
+     [data-testid="stWidgetLabel"] p {
+     font-size: 13px; font-weight: 700; color: #1F2A24; }
+div[data-testid="stPopoverBody"]:has([class*="st-key-filters_"])
+     [data-baseweb="input"],
+div[data-testid="stPopoverBody"]:has([class*="st-key-filters_"])
+     [data-baseweb="select"] > div,
+div[data-testid="stPopoverBody"]:has([class*="st-key-filters_"])
+     [data-testid="stNumberInputContainer"] {
+     background: #FBF6EC !important; border: 1px solid #E6DFD0 !important;
+     border-radius: 12px !important; }
+div[data-testid="stPopoverBody"]:has([class*="st-key-filters_"])
+     [data-baseweb="input"] input,
+div[data-testid="stPopoverBody"]:has([class*="st-key-filters_"])
+     [data-baseweb="base-input"],
+div[data-testid="stPopoverBody"]:has([class*="st-key-filters_"])
+     [data-testid="stNumberInputContainer"] input,
+div[data-testid="stPopoverBody"]:has([class*="st-key-filters_"])
+     [data-testid="stNumberInputContainer"] > div {
+     background: transparent !important; }
+div[data-testid="stPopoverBody"]:has([class*="st-key-filters_"])
+     [data-testid="stNumberInputContainer"] [data-baseweb="input"] {
+     border: none !important; background: transparent !important; }
+div[data-testid="stPopoverBody"]:has([class*="st-key-filters_"])
+     [data-baseweb="input"]:focus-within,
+div[data-testid="stPopoverBody"]:has([class*="st-key-filters_"])
+     [data-baseweb="select"] > div:focus-within,
+div[data-testid="stPopoverBody"]:has([class*="st-key-filters_"])
+     [data-testid="stNumberInputContainer"]:focus-within {
+     border-color: #2F6B3F !important; }
+div[data-testid="stPopoverBody"]:has([class*="st-key-filters_"])
+     [data-testid="stNumberInputStepDown"],
+div[data-testid="stPopoverBody"]:has([class*="st-key-filters_"])
+     [data-testid="stNumberInputStepUp"] {
+     background: transparent !important; color: #1F2A24; }
+div[data-testid="stPopoverBody"]:has([class*="st-key-filters_"])
+     [data-testid="stFormSubmitButton"] button {
+     border-radius: 999px; padding: 6px 18px; }
 /* The funnel's holder: only as wide as the funnel, so it sits 7 px from
    the word. */
 [data-testid="stPopoverButton"]:has([data-testid="stIconMaterial"])
