@@ -322,7 +322,7 @@ class StatisticsPage(Page):
                 return
             self._side_with_buttons(
                 chart, self._item_profile(chosen, basket_filter, totals),
-                lambda: (self._filter_button(chosen, item=chosen),
+                lambda: (self._filter_button(chart, chosen, item=chosen),
                          self._page_link("Item links", "Open in Item links")))
 
     def _items_side(self, rows, listed, totals, basket_filter, which):
@@ -523,7 +523,8 @@ class StatisticsPage(Page):
                         "members", self._member_profile(int(chosen),
                                                         basket_filter, totals),
                         lambda: self._filter_button(
-                            "member " + chosen, member_number=int(chosen)))
+                            "members", "member " + chosen,
+                            member_number=int(chosen)))
             self._table(table)
 
         per_member = self._basket_analytics.baskets_per_member(basket_filter)
@@ -616,7 +617,8 @@ class StatisticsPage(Page):
                     self._side_with_buttons(
                         "repeat", self._item_profile(chosen, basket_filter,
                                                      totals),
-                        lambda: self._filter_button(chosen, item=chosen))
+                        lambda: self._filter_button("repeat", chosen,
+                                                    item=chosen))
             self._table(table)
 
     def _member_profile(self, member_number, basket_filter, totals):
@@ -735,7 +737,7 @@ class StatisticsPage(Page):
                         "sizes", self._size_profile(size, summary,
                                                     basket_filter),
                         lambda: self._filter_button(
-                            str(size) + "-item baskets",
+                            "sizes", str(size) + "-item baskets",
                             smallest_basket=size, largest_basket=size))
             self._table(table)
 
@@ -833,7 +835,7 @@ class StatisticsPage(Page):
                 self._side_with_buttons(
                     "months", panel,
                     lambda: self._filter_button(
-                        self._when(chosen), month=int(chosen[5:7]),
+                        "months", self._when(chosen), month=int(chosen[5:7]),
                         year=int(chosen[:4])))
         shown = []
         for row in months:
@@ -1036,14 +1038,16 @@ class StatisticsPage(Page):
         st.session_state["items_fewest"] = None
         st.session_state["items_most"] = None
 
-    def _filter_button(self, what, **changes):
+    def _filter_button(self, place, what, **changes):
         """Show the green "Filter by ..." button under a chosen bar's
-        description. Pressing it adds the choice to the filters already
-        set and the whole page follows. The text stays on one line in
-        the side panel; a long name is cut with "..." and the hover box
-        gives it in full."""
+        description. place names the chart it belongs to, so the same
+        item chosen on two charts (Items and Repeat purchases) gives two
+        buttons with different keys. Pressing it adds the choice to the
+        filters already set and the whole page follows. The text stays
+        on one line in the side panel; a long name is cut with "..." and
+        the hover box gives it in full."""
         if st.button("Filter by " + what, type="primary",
-                     key="filter_by_" + what, width="stretch",
+                     key="filter_by_" + place + "_" + what, width="stretch",
                      help="Filter the page by " + what):
             st.session_state["filter"] = self._with(
                 st.session_state["filter"], **changes)

@@ -551,6 +551,18 @@ class TestStatisticsSections(PageTestCase):
         # share of all baskets, as on the unfiltered tab, never "0.0%".
         self.assertFalse("0.0%" in self.html(app))
 
+    def test_one_item_chosen_on_two_charts_does_not_crash(self):
+        # Whole milk chosen on Items and on Repeat purchases gives two
+        # "Filter by whole milk" buttons; each needs its own key.
+        app = self.open("Statistics")
+        self.click(app, "most", "whole milk")
+        self.click(app, "repeat", "whole milk")
+        self.no_errors(app)
+        self.assertEqual(
+            [item.label for item in app.button
+             if item.label == "Filter by whole milk"],
+            ["Filter by whole milk", "Filter by whole milk"])
+
     def test_a_chosen_member_can_filter_the_page(self):
         app = self.open("Statistics")
         self.click(app, "members", "3737")
