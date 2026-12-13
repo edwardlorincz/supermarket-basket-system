@@ -123,7 +123,7 @@ def page_script(folder, title, date_format):
 
 def shown(text):
     """Return text as the browser shows it: a backslash before a mark,
-    and the zero-width space after a colon (ScreenPart._plain), are not
+    and the zero-width space and word joiner (ScreenPart._plain), are not
     seen."""
     result = ""
     escaped = False
@@ -132,7 +132,7 @@ def shown(text):
             escaped = True
             continue
         escaped = False
-        if character != "\u200b":
+        if character not in "\u200b\u2060":
             result = result + character
     return result
 
@@ -1871,12 +1871,12 @@ class TestOtherPageActions(PageTestCase):
             "\\*\\*DROP\\*\\*"))
 
     def test_a_name_copied_from_the_page_still_matches(self):
-        # The page shows "artif. sweetener" with a zero-width space
-        # before the full stop; a copied name carries it.
+        # The page shows "artif. sweetener" with a word joiner before the
+        # full stop; a copied name carries it.
         app = self.open("SQL queries")
         app.text_area(key="sql_text").input(
             "SELECT COUNT(*) AS n FROM items "
-            "WHERE name = 'artif\u200b. sweetener'").run()
+            "WHERE name = 'artif\u2060. sweetener'").run()
         app = self.button(app, "Run query").click().run()
         self.no_errors(app)
         self.assertEqual(app.session_state["sql_result"]["rows"], [(1,)])
@@ -2240,9 +2240,16 @@ class TestPlain(unittest.TestCase):
 
     def test_an_email_address_and_a_www_name_are_broken_up(self):
         self.assertEqual(self.part._plain("orders@shop.com"),
-                         "orders@\u200bshop\u200b\\.com")
+                         "orders@\u200bshop\u2060\\.com")
         self.assertEqual(self.part._plain("www.a.b"),
-                         "www\u200b\\.a\u200b\\.b")
+                         "www\u2060\\.a\u2060\\.b")
+
+    def test_a_full_stop_is_never_left_alone_on_a_line(self):
+        # A zero-width space before a full stop lets the line break
+        # there; the word joiner does not.
+        text = self.part._plain("Baskets are changed on the Records page.")
+        self.assertFalse("\u200b\\." in text)
+        self.assertTrue(text.endswith("page\u2060\\."))
 
     def test_it_reads_as_written(self):
         for text in ["a*b*", "size:large", "2015. baskets.csv",

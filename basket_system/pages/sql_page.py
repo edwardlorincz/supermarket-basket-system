@@ -605,14 +605,14 @@ class SqlPage(Page):
         """Check and run query, keep its result, and log it.
 
         An item name copied from the page carries the zero-width space
-        ScreenPart._plain adds (which is not seen); it is taken out
+        and word joiner ScreenPart._plain adds (not seen); they are taken out
         before the query is checked and run, so the name matches the
         one stored.
         """
         st.session_state["sql_result"] = None
         # The box's own text is kept, so the result stays shown under it.
         typed = query
-        query = query.replace("​", "")
+        query = query.replace("\u200b", "").replace("\u2060", "")
         reason = self._input_validator.check_select_query(query)
         if reason is not None:
             st.error(self._plain(reason))

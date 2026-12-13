@@ -27,6 +27,9 @@ class TestTidyItemName(unittest.TestCase):
     def test_a_zero_width_space_copied_from_the_page_is_removed(self):
         self.assertEqual(self.cleaner.tidy_item_name(" size:\u200blarge "),
                          "size:large")
+        # The word joiner the pages put before a full stop goes too.
+        self.assertEqual(self.cleaner.tidy_item_name("artif\u2060. sweetener"),
+                         "artif. sweetener")
 
     def test_spaces_at_the_ends_are_removed(self):
         tidy = self.cleaner.tidy_item_name

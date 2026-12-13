@@ -161,10 +161,13 @@ class ScreenPart:
         and &, which make a list or a symbol at the start of a line. A
         backslash does not stop an emoji code such as :smile: or a link
         made from an e-mail address or a www name, so a zero-width space
-        (which is not seen) goes after each colon and @, and before each
-        full stop. A name copied from the page and typed back in has it
-        removed again: by DataCleaner.tidy_item_name in the basket form,
-        and by SqlPage in a query. Used wherever a typed value, a file
+        (which is not seen) goes after each colon and @, and a word
+        joiner (also not seen) before each full stop. A word joiner,
+        unlike a zero-width space, never lets a line break there, so a
+        full stop is not left alone on a new line. A name copied from
+        the page and typed back in has both removed again: by
+        DataCleaner.tidy_item_name in the basket form, and by SqlPage in
+        a query. Used wherever a typed value, a file
         name or a message holding one is shown.
 
         A static method (the OOP lab), as it needs nothing from the
@@ -173,7 +176,7 @@ class ScreenPart:
         shown = ""
         for character in text:
             if character == ".":
-                shown = shown + "\u200b"
+                shown = shown + "\u2060"
             if character in "\\*_`#[]<>~|$.)+-&":
                 shown = shown + "\\"
             shown = shown + character

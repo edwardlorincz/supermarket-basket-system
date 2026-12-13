@@ -48,12 +48,12 @@ class DataCleaner:
 
         Spaces at the start and end are removed, several spaces in a row
         become one, and capitals become small letters, so that
-        " Whole  Milk " and "whole milk" are the same item. A zero-width
-        space (U+200B), which the pages put after a colon or an @ and
-        before a full stop (ScreenPart._plain) and which comes with a
-        name copied from them, is removed.
+        " Whole  Milk " and "whole milk" are the same item. The zero-width
+        space (U+200B) the pages put after a colon or an @, and the word
+        joiner (U+2060) they put before a full stop (ScreenPart._plain),
+        come with a name copied from them and are removed.
         """
-        words = name.replace("\u200b", "").split()
+        words = name.replace("\u200b", "").replace("\u2060", "").split()
         return " ".join(words).lower()
 
     def clean(self, rows):
