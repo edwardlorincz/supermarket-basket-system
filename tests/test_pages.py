@@ -1973,6 +1973,10 @@ class TestOtherPageActions(PageTestCase):
         self.assertTrue("<b>sausage, 9</b>" in text)
         self.assertTrue("Strong links in all" in text)
         self.assertTrue('<span class="bi-lift lo">0.77</span>' in text)
+        # Every lift has two decimals: rolls/buns + whole milk is 0.80,
+        # not 0.8 beside 0.77.
+        self.assertTrue('<span class="bi-lift lo">0.80</span>' in text)
+        self.assertFalse('<span class="bi-lift lo">0.8</span>' in text)
         app.selectbox(key="links_search").select("whole milk").run()
         self.links_button(app, "links_ring_",
                           "Move to brandy").click().run()

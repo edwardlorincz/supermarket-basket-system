@@ -115,12 +115,19 @@ class ItemLinksPage(Page):
         return ("<b>" + self._number(count) + "</b> "
                 + self._word(count, word))
 
+    def _lift_text(self, lift):
+        """Return a lift to two decimal places, such as "1.80", so a
+        column of lifts lines up and 1.8 does not look less exact than
+        1.84."""
+        return "{:.2f}".format(lift)
+
     def _cell(self, heading, value, commas=True):
         """Mark each lift in a table: a green chip for a
         strong link, a grey one otherwise; and a pair's "+" in grey."""
         if heading == "Lift" and isinstance(value, (int, float)):
             kind = "hi" if self._is_strong_lift(value) else "lo"
-            return ('<span class="bi-lift ' + kind + '">' + str(value)
+            return ('<span class="bi-lift ' + kind + '">'
+                    + self._lift_text(value)
                     + '</span>')
         if heading == "Pair" and " + " in str(value):
             first, second = str(value).split(" + ", 1)
@@ -235,7 +242,8 @@ class ItemLinksPage(Page):
                     strongest = []
                     for link in row["strongest"]:
                         strongest.append((self._name(link["item"]),
-                                          "lift " + str(link["lift"])))
+                                          "lift "
+                                          + self._lift_text(link["lift"])))
                     notes = []
                     if len(strongest) == 0:
                         notes = ["No strong links: nothing is bought with "
@@ -322,7 +330,7 @@ class ItemLinksPage(Page):
                              str(pair["confidence first to second"]) + "%"),
                             ("Of " + self._name(pair["second"]) + " baskets",
                              str(pair["confidence second to first"]) + "%"),
-                            ("Lift", str(pair["lift"]))],
+                            ("Lift", self._lift_text(pair["lift"]))],
                         [self._lift_words(pair["lift"])],
                         "Click the bar again to see all pairs."),
                         lambda: (self._see_links_button(pair["first"]),
