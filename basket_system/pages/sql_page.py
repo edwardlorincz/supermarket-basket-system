@@ -194,7 +194,7 @@ class SqlPage(Page):
             with editor:
                 st.html(self._line_numbers(text))
                 query = st.text_area(
-                    "Query", height=192, key="sql_text",
+                    "Query", height=self._box_height(text), key="sql_text",
                     placeholder="Type a SELECT query…",
                     label_visibility="collapsed")
                 with st.container(horizontal=True,
@@ -210,6 +210,14 @@ class SqlPage(Page):
                 else:
                     st.html(self._tables_panel(query))
         return query
+
+    def _box_height(self, text):
+        """Return the query box's height in pixels: room for 8 lines, or
+        tall enough for every line of a longer query (a built query with
+        a WHERE line has 9), so its last line is never hidden."""
+        lines = max(1, len(text.split("\n")))
+        return max(192, round(self.LINE_TOP * 2 + lines * self.LINE_HEIGHT)
+                   + 4)
 
     def _line_numbers(self, text):
         """Return the style that numbers the query's lines down the left

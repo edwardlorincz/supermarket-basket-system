@@ -665,6 +665,29 @@ class TestSqlPage(PageTestCase):
         self.no_errors(app)
         self.assertEqual(app.session_state["sql_result"]["rows"], [(7981,)])
 
+    def test_the_query_box_grows_to_show_every_line(self):
+        # A built query with a WHERE line has 9 lines; the box grows so
+        # LIMIT 10 is not hidden under its bottom edge.
+        app = self.open("SQL queries")
+        self.button(app, "Build a query").click().run()
+        short = app.text_area(key="sql_text").value
+        self.assertEqual(len(short.split("\n")), 8)
+        app.radio(key="qb_only").set_value("One year").run()
+        app.radio(key="qb_year").set_value("2015").run()
+        self.no_errors(app)
+        long = app.text_area(key="sql_text").value
+        self.assertEqual(len(long.split("\n")), 9)
+        self.assertTrue(long.endswith("LIMIT 10"))
+        # AppTest does not report a box's height, so ask the page what
+        # height it gives each query: every line fits, and an empty box
+        # keeps its 192 px.
+        from basket_system.pages.sql_page import SqlPage
+        self.assertEqual(SqlPage._box_height(SqlPage, ""), 192)
+        self.assertTrue(SqlPage._box_height(SqlPage, short)
+                        >= 12 * 2 + 8 * 21.6)
+        self.assertTrue(SqlPage._box_height(SqlPage, long)
+                        >= 12 * 2 + 9 * 21.6)
+
     def test_the_builder_says_why_it_cannot_write_a_query(self):
         app = self.open("SQL queries")
         self.button(app, "Build a query").click().run()
