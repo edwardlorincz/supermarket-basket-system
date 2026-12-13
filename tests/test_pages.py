@@ -1983,6 +1983,18 @@ class TestOtherPageActions(PageTestCase):
         self.no_errors(app)
         self.assertEqual(app.session_state["links_shown"], "brandy")
 
+    def test_an_item_ending_in_s_has_a_plain_possessive(self):
+        # "other vegetables' baskets", not "other vegetables's".
+        app = self.open("Item links")
+        app.selectbox(key="links_search").select("other vegetables").run()
+        self.no_errors(app)
+        text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue("the share of other vegetables' baskets" in text)
+        self.assertFalse("vegetables's" in text)
+        app.selectbox(key="links_search").select("sausage").run()
+        text = " ".join(item.proto.body for item in app.get("html"))
+        self.assertTrue("the share of sausage's baskets" in text)
+
     def test_the_reset_warning_appears(self):
         app = self.open("Dataset")
         app = self.button(app, "Reset to dataset file").click().run()

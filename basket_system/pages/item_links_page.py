@@ -115,6 +115,13 @@ class ItemLinksPage(Page):
         return ("<b>" + self._number(count) + "</b> "
                 + self._word(count, word))
 
+    def _possessive(self, item):
+        """Return an item's name as a possessive: "sausage's", but
+        "other vegetables'" for a name ending in s."""
+        if item.endswith("s"):
+            return self._name(item) + "'"
+        return self._name(item) + "'s"
+
     def _lift_text(self, lift):
         """Return a lift to two decimal places, such as "1.80", so a
         column of lifts lines up and 1.8 does not look less exact than
@@ -433,7 +440,7 @@ class ItemLinksPage(Page):
                 lines, self._open)
             st.html('<p class="bi-cap">Highest lift first. Lift above 1: '
                     "bought together more often than chance. Confidence: "
-                    "the share of " + self._name(item) + "'s baskets that "
+                    "the share of " + self._possessive(item) + " baskets that "
                     "also hold the item. Only items bought together in "
                     + minimum + " or more baskets. Click a row to move to "
                     "that item.</p>")
