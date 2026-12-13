@@ -54,6 +54,14 @@ class TestBuiltQueries(BuilderTestCase):
                               value="whole milk")
         self.assertEqual(rows[0], ("whole milk", 4))
 
+    def test_the_summary_says_one_item_is_counted_alone(self):
+        # Only the item's own rows are kept, so the sentence must not
+        # say "in baskets with" it.
+        text = self.builder.summary("Items bought", "Member", "One item",
+                                    "artif. sweetener", "Highest first", 10)
+        self.assertEqual(text, "Counts items bought for each member, only "
+                         "for artif. sweetener, highest first, top 10.")
+
     def test_members_for_each_item(self):
         rows = self.run_built(count="Members", only="One item",
                               value="bread")

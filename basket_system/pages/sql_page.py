@@ -346,7 +346,7 @@ class SqlPage(Page):
         "Member": "One row per member",
         "Day": "One row per day",
         "Total only": "A single number",
-        "One item": "Baskets with that item",
+        "One item": "That item only",
         "One member": "That member's baskets",
         "One year": "2014 or 2015",
         "Highest first": "Biggest numbers at the top",

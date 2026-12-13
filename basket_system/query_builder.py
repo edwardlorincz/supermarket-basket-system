@@ -134,7 +134,9 @@ class QueryBuilder:
         text = "Counts " + counted + " " + for_each
         value = str(value).strip() if value is not None else ""
         if only == "One item":
-            text = text + ", only in baskets with " + value
+            # The WHERE line keeps only that item's rows, so the count is
+            # of that item alone, not of everything in its baskets.
+            text = text + ", only for " + value
         elif only == "One member":
             text = text + ", only for member " + value
         elif only == "One year":
