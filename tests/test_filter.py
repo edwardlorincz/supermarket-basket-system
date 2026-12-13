@@ -159,6 +159,8 @@ class TestDescribe(unittest.TestCase):
     def test_basket_size_wording(self):
         both = Filter(smallest_basket=3, largest_basket=5)
         self.assertEqual(both.describe(), "Basket size: 3 to 5")
+        one = Filter(smallest_basket=2, largest_basket=2)
+        self.assertEqual(one.describe(), "Basket size: 2")
         self.assertEqual(
             Filter(smallest_basket=3).describe(), "Basket size: 3 or more"
         )

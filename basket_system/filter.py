@@ -157,7 +157,11 @@ class Filter:
 
         smallest = self._smallest_basket
         largest = self._largest_basket
-        if smallest is not None and largest is not None:
+        if smallest is not None and smallest == largest:
+            # One size (from "Filter by 2-item baskets"): "Basket size: 2",
+            # not "2 to 2".
+            parts.append(("size", "Basket size: " + str(smallest)))
+        elif smallest is not None and largest is not None:
             parts.append(("size", "Basket size: " + str(smallest) + " to "
                           + str(largest)))
         elif smallest is not None:
